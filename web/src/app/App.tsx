@@ -1,4 +1,13 @@
-/** Placeholder until the AppShell lands in Phase 1 slice 6. */
+import { BrowserRouter } from "react-router";
+import { ToastProvider } from "../components/ui/Toast";
+import { AppRoutes } from "./router";
+
 export function App() {
-  return <main>TroubleCouple</main>;
+  return (
+    <BrowserRouter>
+      <ToastProvider>
+        <AppRoutes />
+      </ToastProvider>
+    </BrowserRouter>
+  );
 }
