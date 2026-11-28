@@ -112,11 +112,14 @@ const RADII: [string, string][] = [
   ["20", "Modals, phone"],
 ];
 
-const RESPONSIVE: [string, string, IconName][] = [
-  ["Desktop · 1100px and up", "Expanded sidebar with labels, collapsible to a 76px rail. Two-column page grids, full tables.", "monitor"],
-  ["Tablet · 681 to 1100px", "Icon rail with hover labels. Page grids stack to one column, KPI rows go to two, search collapses to an icon.", "tablet"],
-  ["Mobile · up to 680px", "Sidebar becomes a drawer, bottom tab bar with a create button, tables become stacked rows, modals become bottom sheets.", "phone"],
+const RESPONSIVE: [string, string, IconName, [number, number]][] = [
+  ["Desktop · 1100px and up", "Expanded sidebar with labels, collapsible to a 76px rail. Two-column page grids, full tables.", "monitor", [1440, 900]],
+  ["Tablet · 681 to 1100px", "Icon rail with hover labels. Page grids stack to one column, KPI rows go to two, search collapses to an icon.", "tablet", [834, 1112]],
+  ["Mobile · up to 680px", "Sidebar becomes a drawer, bottom tab bar with a create button, tables become stacked rows, modals become bottom sheets.", "phone", [390, 844]],
 ];
+
+/** Opens this page in a window of the device size: the real-app counterpart of the prototype's device switch. */
+const preview = ([w, h]: [number, number]) => window.open(window.location.href, "_blank", `popup,width=${w},height=${h}`);
 
 const INVENTORY: [string, string, string][] = [
   ["AppShell, Sidebar, TopBar, MobileTabBar", "collapsed, activeRoute, badges, integrationStatus", "Every page"],
@@ -414,9 +417,9 @@ export function DesignSystemPage() {
         <TwitchDisconnectedBanner lastSync="today, 14:32" />
       </Section>
 
-      <Section id="responsive" title="Responsive" intro="Desktop is the full experience. Resize the window to see each layout: the breakpoints are container queries on the app frame.">
+      <Section id="responsive" title="Responsive" intro="Desktop is the full experience. Use the Desktop / Tablet / Mobile buttons below to open this page in a window of that size.">
         <div className="g c3">
-          {RESPONSIVE.map(([title, text, icon]) => (
+          {RESPONSIVE.map(([title, text, icon, size]) => (
             <div key={title} style={{ border: "1px solid var(--line)", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
               <span className="nico" style={{ background: "color-mix(in srgb,var(--acc) 18%,transparent)", color: "var(--acc2)" }}>
                 <Icon name={icon} />
@@ -425,6 +428,9 @@ export function DesignSystemPage() {
               <p className="mut" style={{ fontSize: 13 }}>
                 {text}
               </p>
+              <Button size="sm" style={{ alignSelf: "flex-start", marginTop: "auto" }} onClick={() => preview(size)}>
+                Preview
+              </Button>
             </div>
           ))}
         </div>
