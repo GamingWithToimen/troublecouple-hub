@@ -1,5 +1,9 @@
-@import "tailwindcss";
+/* Tailwind without Preflight: the prototype ships its own base styles, and Preflight would change them (ADR-009). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 @import "./tokens.css";
+@import "./components.css";
 
 /* Self-hosted fonts (no third-party requests; keeps the CSP simple): Inter 400–700, Sora 500–700 */
 @import "@fontsource/inter/400.css";
