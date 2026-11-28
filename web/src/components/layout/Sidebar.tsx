@@ -1,7 +1,39 @@
 import { NavLink } from "react-router";
 import { NAV } from "../../app/navigation";
 import { Icon } from "../ui/Icon";
+import { useIntegrations } from "../../features/settings/api";
+import { useUpcoming } from "../../features/streams/api";
+import { fd, ft, rel } from "../../features/streams/format";
 import { IntegrationStatusPill } from "./IntegrationBanner";
+
+/** Nav badges only ever mean "needs your attention" (prototype counts()). */
+function useNavCounts(): Record<string, [number, string]> {
+  const upcoming = useUpcoming();
+  const integrations = useIntegrations();
+  const drafts = upcoming.data?.filter((s) => s.status === "draft").length ?? 0;
+  const states = integrations.data ?? [];
+  const attention = integrations.data
+    ? states.filter((i) => i.state === "error").length + ["twitch", "discord"].filter((p) => states.find((i) => i.provider === p)?.state !== "connected").length
+    : 0;
+  return { "/streams": [drafts, "drafts to publish"], "/settings": [attention, "integrations need attention"] };
+}
+
+/** The sidebar card with the next planned stream (prototype #nextcard). */
+function NextCard() {
+  const next = useUpcoming().data?.[0];
+  if (!next) return null;
+  const d = new Date(next.startsAt);
+  const r = rel(d);
+  return (
+    <NavLink className="nextcard" to={`/streams?stream=${next.id}`}>
+      <span className="dim">Next stream · {r === "Today" || r === "Tomorrow" ? r : fd(d)}</span>
+      <b>{next.title}</b>
+      <span className="dim">
+        {ft(d)} · {next.category.name}
+      </span>
+    </NavLink>
+  );
+}
 
 interface SidebarProps {
   collapsed: boolean;
@@ -10,6 +42,9 @@ interface SidebarProps {
 
 /** Full sidebar, 76px icon rail (collapsed or ≤ 1100 px) or drawer (≤ 680 px); the CSS container queries pick the mode. */
 export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
+  const counts = useNavCounts();
+  const integrations = useIntegrations().data;
+  const twitchConnected = integrations?.find((i) => i.provider === "twitch")?.state === "connected";
   return (
     <aside className="side" aria-label="Main navigation sidebar">
       <NavLink className="brand" to="/">
@@ -28,17 +63,23 @@ export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
               <NavLink key={item.path} to={item.path} end={item.path === "/"} className={({ isActive }) => (isActive ? "ni on" : "ni")} data-label={item.label}>
                 <Icon name={item.icon} />
                 <span>{item.label}</span>
+                {(counts[item.path]?.[0] ?? 0) > 0 && (
+                  <b className={item.path === "/settings" ? "ct warn" : "ct"} title={`${counts[item.path]?.[0]} ${counts[item.path]?.[1]}`} aria-label={`${counts[item.path]?.[0]} ${counts[item.path]?.[1]}`}>
+                    {counts[item.path]?.[0]}
+                  </b>
+                )}
               </NavLink>
             ))}
           </div>
         ))}
       </nav>
       <div className="sfoot">
-        {/* Real integration states arrive with Phase 4 (Twitch) and Phase 7 (Discord). */}
+        {/* Discord follows in Phase 7. */}
         <div className="istats" aria-label="Integration status">
-          <IntegrationStatusPill name="Twitch" connected={false} href="/settings/integrations" />
+          <IntegrationStatusPill name="Twitch" connected={twitchConnected} href="/settings/integrations" />
           <IntegrationStatusPill name="Discord" connected={false} href="/settings/integrations" />
         </div>
+        <NextCard />
         <button type="button" className="collapse-btn" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={onToggleCollapsed}>
           <Icon name="panel" />
           <span>Collapse</span>

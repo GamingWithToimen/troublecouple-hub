@@ -107,8 +107,9 @@ export function StreamDetail({ stream: s, onEdit, onDuplicate, onPublish, onRetr
             </>
           )
         )}
-        <dt>Twitch</dt>
-        <dd>
+        {/* Not in the prototype: the sync status the roadmap asks for (marked so the visual check can skip it). */}
+        <dt data-added="sync-status">Twitch</dt>
+        <dd data-added="sync-status">
           <TwitchSync stream={s} onRetry={() => onRetrySync(s)} busy={busy} />
         </dd>
       </dl>

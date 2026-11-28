@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { APP, FULL_PAGE, HIDE_SAMPLE_DATA, MAX_DIFF_RATIO, PROTOTYPE, attach, diffRatio, prepare } from "./compare";
+import { PROTOTYPE_NOW, PROTOTYPE_STREAMS } from "./streams-fixture";
 
 // Phase 1 exit: the design system page and the empty shell match the prototype at 1440, 900 and 390 px.
 const WIDTHS = [1440, 900, 390];
@@ -38,3 +39,30 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+// Phase 4: Stream Management with the prototype's sample streams served by the stubbed API, at the prototype's NOW.
+test.describe("Stream Management", () => {
+  for (const width of WIDTHS) {
+    test(`matches the prototype at ${width}px`, async ({ browser }, testInfo) => {
+      // Left out on both sides: game art (drawn from each side's own ids), the account name (real vs sample), gaming
+      // sessions (Phase 9) and the sync-status row this phase adds to the detail panel.
+      const css = `${HIDE_SAMPLE_DATA} ${FULL_PAGE} .view .th svg, .view .th img { visibility: hidden !important; } .me .who, .cal .ev.sess, [data-added] { display: none !important; }`;
+      const options = { viewport: { width, height: 900 }, timezoneId: "Europe/Amsterdam" };
+      const proto = await browser.newPage(options);
+      const app = await browser.newPage(options);
+      await app.clock.setFixedTime(PROTOTYPE_NOW);
+      await prepare(proto, `${PROTOTYPE}#streams`, css);
+      const upcoming = PROTOTYPE_STREAMS.filter((s) => (s.status === "scheduled" || s.status === "draft") && s.startsAt > PROTOTYPE_NOW.toISOString());
+      await prepare(app, `${APP}/streams`, css, {
+        "/api/streams": { streams: PROTOTYPE_STREAMS.filter((s) => s.date.startsWith("2026-11") || s.date <= "2026-12-06"), sessions: [] },
+        "/api/streams/upcoming": upcoming,
+      });
+
+      const a = await proto.screenshot({ fullPage: true, animations: "disabled" });
+      const b = await app.screenshot({ fullPage: true, animations: "disabled" });
+      const { ratio, diff } = diffRatio(a, b);
+      await attach(testInfo, `streams-${width}`, a, b, diff);
+      expect(ratio, `differing pixels: ${(ratio * 100).toFixed(2)} %`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
+    });
+  }
+});

@@ -10,6 +10,9 @@ import { Icon, type IconName } from "../../components/ui/Icon";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { ApiError } from "../../lib/api/client";
 import { greeting } from "../../lib/greeting";
+import { useUpcoming, type Stream } from "../streams/api";
+import { durf, fd, ft, rel, until } from "../streams/format";
+import { TwitchBanner } from "../streams/TwitchBanner";
 import { useWorkspace } from "../workspace/api";
 
 const KPIS: [string, IconName][] = [
@@ -41,6 +44,7 @@ export function OverviewPage() {
   const workspace = useWorkspace();
   const ws = workspace.data;
   const channel = ws?.twitchChannelLogin ?? "troublecouple";
+  const next = useUpcoming().data?.find((s) => s.status === "scheduled");
 
   return (
     <>
@@ -53,15 +57,21 @@ export function OverviewPage() {
               {greeting(new Date(), ws?.timeZone ?? "Europe/Amsterdam")}, {ws?.name ?? "TroubleCouple"}
             </h2>
           )}
-          <p>Twitch and Discord are not connected yet, so there is nothing to report. Your next stream, clips and community will show up here.</p>
+          <p>
+            {next
+              ? `Next stream ${rel(new Date(next.startsAt)).toLowerCase()} at ${ft(new Date(next.startsAt))}. Clips and community activity show up here as they arrive.`
+              : "No stream planned yet. Your next stream, clips and community will show up here."}
+          </p>
         </div>
         <div className="acts">
-          <Link className="btn pri" to="/streams">
+          <Link className="btn pri" to="/streams?new=1">
             <Icon name="plus" />
             Schedule stream
           </Link>
         </div>
       </div>
+
+      <TwitchBanner />
 
       {workspace.isError && (
         <Alert
@@ -79,37 +89,7 @@ export function OverviewPage() {
       )}
 
       <div className="g c84">
-        <section className="card console" aria-label="Stream status">
-          <div className="art">
-            <div className="th">
-              <GameArt game="Variety" seed={3} />
-            </div>
-            <div className="liveband">
-              <div className="row">
-                <Badge status="ended" style={{ background: "rgba(0,0,0,.55)", color: "#fff", borderColor: "transparent" }}>
-                  Offline
-                </Badge>
-              </div>
-              <div>
-                <div className="gname">TroubleCouple</div>
-                <span className="pill" style={{ background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 12, padding: "2px 8px", borderRadius: 6, fontWeight: 600 }}>
-                  twitch.tv/{channel}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="cbody">
-            <span className="dim">Next stream</span>
-            <h3>No stream planned yet</h3>
-            <p className="mut">Once Twitch is connected you plan streams in Stream Management. The next one shows here with a countdown to go-live.</p>
-            <div className="row" style={{ marginTop: "auto" }}>
-              <Link className="btn" to="/streams">
-                <Icon name="radio" />
-                Go to Stream Management
-              </Link>
-            </div>
-          </div>
-        </section>
+        <StreamConsole next={next} channel={channel} />
 
         <Card aria-label="Last 7 days">
           <CardHeader title="Last 7 days" subtitle="Compared with the 7 days before" action={<CardLink to="/analytics">Analytics</CardLink>} />
@@ -179,5 +159,91 @@ export function OverviewPage() {
         </Card>
       </div>
     </>
+  );
+}
+
+/** The offline console (prototype overview): the next scheduled stream with a countdown, or how to plan one. */
+function StreamConsole({ next, channel }: { next: Stream | undefined; channel: string }) {
+  const start = next ? new Date(next.startsAt) : null;
+  return (
+    <section className="card console" aria-label="Stream status">
+      <div className="art">
+        <div className="th">
+          <GameArt game={next?.category.name ?? "Variety"} seed={3} />
+        </div>
+        <div className="liveband">
+          <div className="row">
+            <Badge status="ended" style={{ background: "rgba(0,0,0,.55)", color: "#fff", borderColor: "transparent" }}>
+              Offline
+            </Badge>
+          </div>
+          <div>
+            <div className="gname">{next?.category.name ?? "TroubleCouple"}</div>
+            <span className="pill" style={{ background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 12, padding: "2px 8px", borderRadius: 6, fontWeight: 600 }}>
+              twitch.tv/{channel}
+            </span>
+          </div>
+        </div>
+      </div>
+      {next && start ? (
+        <div className="cbody">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <span className="dim">
+              Next stream · {rel(start)}, {fd(start)}
+            </span>
+            <Badge status="scheduled" />
+          </div>
+          <h3>{next.title}</h3>
+          <div className="countdown">
+            <span className="big">{until(start)}</span>
+            <span className="mut">until go-live at {ft(start)}</span>
+          </div>
+          <div className="meta">
+            <span>
+              <Icon name="pad" size="sm" />
+              {next.category.name}
+            </span>
+            <span>
+              <Icon name="clock" size="sm" />
+              {ft(start)} to {ft(new Date(start.getTime() + next.durationMin * 6e4))}
+              <span className="dim"> · {durf(next.durationMin)}</span>
+            </span>
+            {next.postDiscordAlert && (
+              <span>
+                <Icon name="discord" size="sm" />
+                Alert posts to #announcements
+              </span>
+            )}
+          </div>
+          {next.tags.length > 0 && (
+            <div className="tags">
+              {next.tags.map((t) => (
+                <span className="tag" key={t}>
+                  {t}
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="row" style={{ marginTop: "auto" }}>
+            <Link className="btn" to={`/streams?stream=${next.id}&edit=1`}>
+              <Icon name="edit" />
+              Edit stream
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="cbody">
+          <span className="dim">Next stream</span>
+          <h3>No stream planned yet</h3>
+          <p className="mut">Plan your next stream in Stream Management. It shows here with a countdown to go-live, and on your Twitch schedule.</p>
+          <div className="row" style={{ marginTop: "auto" }}>
+            <Link className="btn" to="/streams?new=1">
+              <Icon name="plus" />
+              Schedule stream
+            </Link>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
