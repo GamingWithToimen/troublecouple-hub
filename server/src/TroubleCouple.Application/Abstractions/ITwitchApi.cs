@@ -5,6 +5,9 @@ public sealed record TwitchCategory(string Id, string Name, string BoxArtUrl);
 /// <summary>One schedule segment. Description and tags are hub-only (decision D8).</summary>
 public sealed record TwitchSegment(DateTimeOffset StartsAt, int DurationMin, string Title, string? CategoryId);
 
+/// <summary>A past broadcast (VOD, type archive). Twitch does not say which game was played.</summary>
+public sealed record TwitchPastBroadcast(string VideoId, string? StreamId, string Title, DateTimeOffset StartedAt, TimeSpan Length, int ViewCount);
+
 public sealed record TokenValidation(bool Valid, IReadOnlyList<string> Scopes, TimeSpan? ExpiresIn);
 
 public sealed record TwitchCredentials(string BroadcasterId, string AccessToken);
@@ -22,6 +25,9 @@ public interface ITwitchApi
     Task CancelSegmentAsync(string segmentId, CancellationToken cancellationToken);
 
     Task DeleteSegmentAsync(string segmentId, CancellationToken cancellationToken);
+
+    /// <summary>The channel's past broadcasts Twitch still keeps (7 days for Affiliates), newest first.</summary>
+    Task<IReadOnlyList<TwitchPastBroadcast>> GetPastBroadcastsAsync(CancellationToken cancellationToken);
 
     Task<TokenValidation> ValidateAsync(CancellationToken cancellationToken);
 

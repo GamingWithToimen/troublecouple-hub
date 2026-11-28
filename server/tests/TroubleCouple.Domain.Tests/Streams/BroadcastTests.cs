@@ -170,3 +170,48 @@ public sealed class WorkspaceTimeTests
         time.ShouldBe(new TimeOnly(20, 0));
     }
 }
+
+public sealed class BroadcastImportTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 28, 14, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Started = new(2026, 11, 26, 19, 4, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void A_past_broadcast_becomes_an_ended_stream_without_a_category()
+    {
+        var b = Broadcast.FromTwitchBroadcast("40000001", "Nightmare difficulty, no flashlights", Started, TimeSpan.FromMinutes(195), Guid.CreateVersion7());
+
+        b.Status.ShouldBe(BroadcastStatuses.Ended);
+        b.CategoryId.ShouldBeNull();
+        b.TwitchStreamId.ShouldBe("40000001");
+        b.StartsAt.ShouldBe(Started);
+        b.ActualStartedAt.ShouldBe(Started);
+        b.ActualEndedAt.ShouldBe(Started.AddMinutes(195));
+        b.DurationMin.ShouldBe(195);
+        b.NeedsTwitch.ShouldBeFalse();
+        b.SyncStatus.ShouldBe(SyncStatuses.NotSynced);
+    }
+
+    [Fact]
+    public void Short_long_and_untitled_broadcasts_are_kept_as_they_happened()
+    {
+        Broadcast.FromTwitchBroadcast("1", "  ", Started, TimeSpan.FromMinutes(12), Guid.CreateVersion7()).Title.ShouldBe("Untitled broadcast");
+        Broadcast.FromTwitchBroadcast("2", "Marathon", Started, TimeSpan.FromHours(14), Guid.CreateVersion7()).DurationMin.ShouldBe(840);
+    }
+
+    [Fact]
+    public void A_planned_stream_that_was_broadcast_is_completed_instead_of_duplicated()
+    {
+        var details = new BroadcastDetails("Planned", Guid.CreateVersion7(), Started.AddMinutes(-4), 180, "", [], true);
+        var planned = Broadcast.Create(details, BroadcastStatuses.Scheduled, Guid.CreateVersion7(), Now.AddDays(-5));
+
+        planned.MatchesBroadcast(Started).ShouldBeTrue();
+        planned.MatchesBroadcast(Started.AddMinutes(-130)).ShouldBeFalse(); // went live more than an hour before the plan
+        planned.MarkBroadcast("40000001", Started, TimeSpan.FromMinutes(201));
+
+        planned.Status.ShouldBe(BroadcastStatuses.Ended);
+        planned.TwitchStreamId.ShouldBe("40000001");
+        planned.ActualEndedAt.ShouldBe(Started.AddMinutes(201));
+        planned.Title.ShouldBe("Planned");
+    }
+}

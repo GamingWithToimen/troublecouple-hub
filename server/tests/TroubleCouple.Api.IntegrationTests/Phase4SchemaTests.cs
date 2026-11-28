@@ -29,7 +29,7 @@ public sealed class Phase4SchemaTests(PostgresFixture db)
 
     [Theory]
     [InlineData("UPDATE streams SET status = 'paused'", "ck_streams_status")]
-    [InlineData("UPDATE streams SET duration_min = 30", "ck_streams_duration")]
+    [InlineData("UPDATE streams SET duration_min = 0", "ck_streams_duration")]
     [InlineData("UPDATE outbox_messages SET status = 'lost'", "ck_outbox_messages_status")]
     public async Task Stream_and_outbox_rules_are_checked_by_the_database(string update, string constraint)
     {

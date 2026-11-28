@@ -10,7 +10,7 @@ namespace TroubleCouple.Api.Controllers;
 [ApiController]
 [Route("api/streams")]
 [Authorize(Policy = Permissions.StreamsRead)]
-public sealed class StreamsController(StreamService streams) : ControllerBase
+public sealed class StreamsController(StreamService streams, TwitchImportService import) : ControllerBase
 {
     [HttpGet]
     public Task<CalendarDto> Range([FromQuery] string? from, [FromQuery] string? to, CancellationToken ct) => streams.GetRangeAsync(from, to, ct);
@@ -60,6 +60,11 @@ public sealed class StreamsController(StreamService streams) : ControllerBase
     [HttpPost("{id:guid}/sync")]
     [Authorize(Policy = Permissions.StreamsWrite)]
     public async Task<StreamDto> Sync(Guid id, CancellationToken ct) => WithEtag(await streams.RetrySyncAsync(id, ct));
+
+    /// <summary>Decision D27: past broadcasts Twitch still keeps become ended streams.</summary>
+    [HttpPost("import")]
+    [Authorize(Policy = Permissions.StreamsWrite)]
+    public Task<ImportResultDto> Import(CancellationToken ct) => import.ImportAsync(User.UserId(), ct);
 
     private StreamDto WithEtag(StreamDto stream)
     {

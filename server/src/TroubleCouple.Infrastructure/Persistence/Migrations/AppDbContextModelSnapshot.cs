@@ -394,7 +394,7 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("cancel_reason");
 
-                    b.Property<Guid>("CategoryId")
+                    b.Property<Guid?>("CategoryId")
                         .HasColumnType("uuid")
                         .HasColumnName("category_id");
 
@@ -504,7 +504,7 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_streams_description", "char_length(description) <= 300");
 
-                            t.HasCheckConstraint("ck_streams_duration", "duration_min BETWEEN 60 AND 720");
+                            t.HasCheckConstraint("ck_streams_duration", "duration_min BETWEEN 1 AND 2880");
 
                             t.HasCheckConstraint("ck_streams_status", "status IN ('draft', 'scheduled', 'live', 'ended', 'cancelled')");
 
@@ -997,7 +997,6 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_streams_categories_category_id");
 
                     b.HasOne("TroubleCouple.Infrastructure.Identity.User", null)

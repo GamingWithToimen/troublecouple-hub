@@ -255,6 +255,65 @@ public sealed class StreamsEndpointsTests(PostgresFixture db) : IAsyncLifetime
         (await Outbox()).ShouldHaveSingleItem().Status.ShouldBe(OutboxStatuses.Pending);
     }
 
+    private const string Videos = "GET api.twitch.tv/helix/videos";
+
+    // Two past broadcasts on Twitch: one that was planned in the hub (26 Nov 20:00 Amsterdam) and one that was not.
+    private const string PastJson = """
+        {"data":[
+          {"id":"2000","stream_id":"40000001","title":"Nightmare difficulty, no flashlights","created_at":"2026-11-26T19:04:00Z","duration":"3h15m0s","view_count":812},
+          {"id":"2001","stream_id":"40000002","title":"Surprise Just Chatting","created_at":"2026-11-24T18:00:00Z","duration":"1h30m0s","view_count":240},
+          {"id":"2002","stream_id":"40000003","title":"Live right now","created_at":"2026-11-28T13:00:00Z","duration":"0h50m0s","view_count":90}
+        ]}
+        """;
+
+    [Fact]
+    public async Task Import_adds_past_broadcasts_and_completes_the_streams_they_belong_to()
+    {
+        var planned = await Db(async c =>
+        {
+            var plannedAt = new DateTimeOffset(2026, 11, 26, 19, 0, 0, TimeSpan.Zero);
+            var details = new BroadcastDetails("Phasmo nightmare", _categoryId, plannedAt, 180, "", [], true);
+            var stream = Broadcast.Create(details, BroadcastStatuses.Scheduled, await c.Users.Select(u => u.Id).SingleAsync(), plannedAt.AddDays(-3));
+            c.Streams.Add(stream);
+            await c.SaveChangesAsync();
+            return stream.Id;
+        });
+        _factory.Twitch.On(Videos, HttpStatusCode.OK, PastJson);
+
+        var result = await Json(await _client.PostAsync(new Uri("/api/streams/import", UriKind.Relative), null));
+
+        result.GetProperty("added").GetInt32().ShouldBe(1);
+        result.GetProperty("completed").GetInt32().ShouldBe(1);
+        var streams = await Db(c => c.Streams.AsNoTracking().OrderBy(s => s.StartsAt).ToListAsync());
+        streams.Count.ShouldBe(2); // the broadcast that is still going is left for later
+        streams[0].Title.ShouldBe("Surprise Just Chatting");
+        streams[0].Status.ShouldBe(BroadcastStatuses.Ended);
+        streams[0].CategoryId.ShouldBeNull();
+        var completed = streams.Single(s => s.Id == planned);
+        completed.Status.ShouldBe(BroadcastStatuses.Ended);
+        completed.TwitchStreamId.ShouldBe("40000001");
+        completed.DurationMin.ShouldBe(195);
+
+        var past = await _client.GetFromJsonAsync<JsonElement>(new Uri("/api/streams/past", UriKind.Relative));
+        past.GetProperty("items").GetArrayLength().ShouldBe(2);
+        past.GetProperty("items")[1].GetProperty("category").ValueKind.ShouldBe(JsonValueKind.Null);
+
+        var again = await Json(await _client.PostAsync(new Uri("/api/streams/import", UriKind.Relative), null));
+        again.GetProperty("added").GetInt32().ShouldBe(0);
+        again.GetProperty("alreadyKnown").GetInt32().ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task Import_explains_when_twitch_is_not_connected()
+    {
+        await Db(c => c.Database.ExecuteSqlRawAsync("UPDATE integrations SET state = 'disconnected'"));
+
+        var response = await _client.PostAsync(new Uri("/api/streams/import", UriKind.Relative), null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await Json(response)).GetProperty("title").GetString().ShouldBe("Twitch is not connected. Reconnect it in Settings to import past broadcasts.");
+    }
+
     [Fact]
     public async Task Streams_need_a_session()
     {

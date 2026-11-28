@@ -131,4 +131,18 @@ public sealed class TwitchApiTests
 
         (await Should.ThrowAsync<TwitchApiException>(() => Api().CancelSegmentAsync("seg-1", CancellationToken.None))).IsTransient.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task Past_broadcasts_come_with_their_stream_id_start_and_length()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"data":[{"id":"2000","stream_id":"40000001","title":"Nightmare difficulty","created_at":"2026-11-26T19:04:00Z","duration":"3h15m2s","view_count":812,"type":"archive"},{"id":"2001","stream_id":null,"title":"","created_at":"2026-11-25T19:00:00Z","duration":"42s","view_count":3,"type":"archive"}]}""");
+
+        var result = await Api().GetPastBroadcastsAsync(CancellationToken.None);
+
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/videos?user_id=1357020422&type=archive&first=100");
+        result.Count.ShouldBe(2);
+        result[0].ShouldBe(new TwitchPastBroadcast("2000", "40000001", "Nightmare difficulty", new DateTimeOffset(2026, 11, 26, 19, 4, 0, TimeSpan.Zero), new TimeSpan(3, 15, 2), 812));
+        result[1].StreamId.ShouldBeNull();
+        result[1].Length.ShouldBe(TimeSpan.FromSeconds(42));
+    }
 }

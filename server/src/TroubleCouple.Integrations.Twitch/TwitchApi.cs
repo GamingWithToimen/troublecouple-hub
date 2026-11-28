@@ -63,6 +63,39 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
         using var _ = await SendAsync(b => new HttpRequestMessage(HttpMethod.Delete, $"schedule/segment?broadcaster_id={b}&id={Uri.EscapeDataString(segmentId)}"), cancellationToken);
     }
 
+    public async Task<IReadOnlyList<TwitchPastBroadcast>> GetPastBroadcastsAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Get, $"videos?user_id={b}&type=archive&first=100"), cancellationToken);
+        var page = await response.Content.ReadFromJsonAsync<Page<VideoJson>>(cancellationToken);
+        return [.. (page?.Data ?? []).Select(v => new TwitchPastBroadcast(v.Id, string.IsNullOrEmpty(v.StreamId) ? null : v.StreamId, v.Title ?? string.Empty, v.CreatedAt, ParseDuration(v.Duration), v.ViewCount))];
+    }
+
+    /// <summary>Twitch writes durations like "3h15m2s".</summary>
+    private static TimeSpan ParseDuration(string? value)
+    {
+        var total = TimeSpan.Zero;
+        var number = 0;
+        foreach (var ch in value ?? string.Empty)
+        {
+            if (char.IsAsciiDigit(ch))
+            {
+                number = (number * 10) + (ch - '0');
+                continue;
+            }
+
+            total += ch switch
+            {
+                'h' => TimeSpan.FromHours(number),
+                'm' => TimeSpan.FromMinutes(number),
+                's' => TimeSpan.FromSeconds(number),
+                _ => TimeSpan.Zero,
+            };
+            number = 0;
+        }
+
+        return total;
+    }
+
     public async Task<TokenValidation> ValidateAsync(CancellationToken cancellationToken)
     {
         var credentials = await tokens.GetAsync(cancellationToken);
@@ -163,6 +196,14 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("box_art_url")] string BoxArtUrl);
+
+    private sealed record VideoJson(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("stream_id")] string? StreamId,
+        [property: JsonPropertyName("title")] string? Title,
+        [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt,
+        [property: JsonPropertyName("duration")] string? Duration,
+        [property: JsonPropertyName("view_count")] int ViewCount);
 
     private sealed record ScheduleJson([property: JsonPropertyName("data")] ScheduleData? Data);
 

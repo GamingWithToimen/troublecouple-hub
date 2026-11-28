@@ -28,7 +28,8 @@ internal sealed class BroadcastConfiguration : IEntityTypeConfiguration<Broadcas
         {
             t.HasCheckConstraint("ck_streams_status", UserPreferencesConfiguration.In("status", BroadcastStatuses.All));
             t.HasCheckConstraint("ck_streams_sync_status", UserPreferencesConfiguration.In("sync_status", SyncStatuses.All));
-            t.HasCheckConstraint("ck_streams_duration", $"duration_min BETWEEN {Broadcast.MinDuration} AND {Broadcast.MaxDuration}");
+            // Planned streams are 1–12 h (domain rule); a broadcast imported from Twitch keeps its real length.
+            t.HasCheckConstraint("ck_streams_duration", "duration_min BETWEEN 1 AND 2880");
             t.HasCheckConstraint("ck_streams_title", $"char_length(title) BETWEEN 1 AND {Broadcast.MaxTitle}");
             t.HasCheckConstraint("ck_streams_description", $"char_length(description) <= {Broadcast.MaxDescription}");
             t.HasCheckConstraint("ck_streams_tags", $"cardinality(tags) <= {Broadcast.MaxTags}");

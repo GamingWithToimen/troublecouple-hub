@@ -45,7 +45,8 @@ public sealed class Broadcast : Entity, IAuditable
 
     public string Title { get; private set; } = string.Empty;
 
-    public Guid CategoryId { get; private set; }
+    /// <summary>Null only for broadcasts imported from Twitch: past broadcasts (VODs) do not say which game was played.</summary>
+    public Guid? CategoryId { get; private set; }
 
     public DateTimeOffset StartsAt { get; private set; }
 
@@ -156,6 +157,40 @@ public sealed class Broadcast : Entity, IAuditable
 
         DeletedAt = null;
         Revision++;
+    }
+
+    /// <summary>
+    /// A past broadcast found on Twitch with no planned stream (decision D27). Twitch keeps past broadcasts for
+    /// 7 days on Affiliate channels, so older history comes from the Creator Dashboard CSV (Phase 5).
+    /// </summary>
+    public static Broadcast FromTwitchBroadcast(string twitchStreamId, string title, DateTimeOffset startedAt, TimeSpan length, Guid byUserId)
+    {
+        var trimmed = title.Trim();
+        var broadcast = new Broadcast
+        {
+            Title = trimmed.Length == 0 ? "Untitled broadcast" : trimmed[..Math.Min(trimmed.Length, MaxTitle)],
+            Status = BroadcastStatuses.Ended,
+            StartsAt = startedAt,
+            CreatedByUserId = byUserId,
+        };
+        broadcast.MarkBroadcast(twitchStreamId, startedAt, length);
+        return broadcast;
+    }
+
+    /// <summary>Decision D10: a broadcast belongs to the scheduled stream planned 60 min before to 120 min after it went live.</summary>
+    public bool MatchesBroadcast(DateTimeOffset startedAt) =>
+        Status == BroadcastStatuses.Scheduled && DeletedAt is null && startedAt >= StartsAt.AddMinutes(-60) && startedAt <= StartsAt.AddMinutes(120);
+
+    /// <summary>Records what actually happened on Twitch; the stream is over.</summary>
+    public void MarkBroadcast(string twitchStreamId, DateTimeOffset startedAt, TimeSpan length)
+    {
+        TwitchStreamId = twitchStreamId;
+        ActualStartedAt = startedAt;
+        ActualEndedAt = startedAt + length;
+        DurationMin = Math.Max(1, (int)Math.Round(length.TotalMinutes));
+        Status = BroadcastStatuses.Ended;
+        SyncStatus = SyncStatuses.NotSynced;
+        SyncError = null;
     }
 
     public void SetSegment(string? segmentId) => TwitchSegmentId = segmentId;

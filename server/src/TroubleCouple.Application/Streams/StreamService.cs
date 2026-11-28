@@ -9,7 +9,7 @@ using TroubleCouple.Domain.Streams;
 namespace TroubleCouple.Application.Streams;
 
 public sealed record StreamDto(
-    Guid Id, string Title, CategoryDto Category, DateTimeOffset StartsAt, string Date, string Time, int DurationMin, string Status,
+    Guid Id, string Title, CategoryDto? Category, DateTimeOffset StartsAt, string Date, string Time, int DurationMin, string Status,
     string Description, IReadOnlyList<string> Tags, bool PostDiscordAlert, string? CancelReason, string SyncStatus, string? SyncError,
     object? Stats, string Etag);
 
@@ -268,14 +268,14 @@ public sealed class StreamService(IAppDbContext db, TimeProvider clock)
 
     private async Task<IReadOnlyList<StreamDto>> ToDtosAsync(IReadOnlyList<Broadcast> streams, string zone, CancellationToken cancellationToken)
     {
-        var ids = streams.Select(s => s.CategoryId).Distinct().ToList();
+        var ids = streams.Where(s => s.CategoryId != null).Select(s => s.CategoryId!.Value).Distinct().ToList();
         var categories = await db.Categories.AsNoTracking().Where(c => ids.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => new CategoryDto(c.Id, c.TwitchCategoryId, c.Name, c.BoxArtUrl), cancellationToken);
         return [.. streams.Select(s =>
         {
             var (date, time) = WorkspaceTime.ToLocal(s.StartsAt, zone);
             return new StreamDto(
-                s.Id, s.Title, categories[s.CategoryId], s.StartsAt, date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                s.Id, s.Title, s.CategoryId is { } c ? categories[c] : null, s.StartsAt, date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 time.ToString("HH:mm", CultureInfo.InvariantCulture), s.DurationMin, s.Status, s.Description, s.Tags, s.PostDiscordAlert,
                 s.CancelReason, s.SyncStatus, s.SyncError, null, s.Revision.ToString(CultureInfo.InvariantCulture));
         })];
