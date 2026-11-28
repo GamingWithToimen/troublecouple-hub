@@ -73,9 +73,10 @@ This builds on the endpoint list in the developer handoff and adjusts it where t
 | POST | `/api/streams/{id}/cancel` | **new:** scheduled/draft → cancelled with optional reason (the design shows cancelled streams; the cancel action is in the design-system dropdown) | `streams.write` |
 | DELETE | `/api/streams/{id}` | Soft delete; removes the Twitch segment | `streams.write` |
 | POST | `/api/streams/{id}/restore` | **new:** Undo for delete (within 24 h) | `streams.write` |
+| POST | `/api/streams/{id}/sync` | **new (Phase 4):** Retry a failed Twitch sync ("Twitch sync failed" → Retry) | `streams.write` |
 | GET | `/api/categories?q=` | **new:** Twitch category search for the Category select (cached) | `streams.read` |
 
-`StreamDto`: `id, title, category {id, name, boxArtUrl}, startsAt, durationMin, status, description, tags, postDiscordAlert, syncStatus, stats? {avgViewers, peakViewers, followersGained, chatMessages}, etag`.
+`StreamDto`: `id, title, category {id, twitchId, name, boxArtUrl}, startsAt, date, time, durationMin, status, description, tags, postDiscordAlert, cancelReason, syncStatus, syncError, stats? {avgViewers, peakViewers, followersGained, chatMessages}, etag`. `date` (yyyy-mm-dd) and `time` (HH:mm) are in workspace time; create and edit send them instead of a UTC instant.
 
 Duplicate / Reschedule are client-side (prefill the form) and use `POST /api/streams`.
 

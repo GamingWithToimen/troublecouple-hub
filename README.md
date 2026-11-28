@@ -40,6 +40,14 @@ Only the troublecouple channel account can sign in (decision D2c, ADR-010). Unti
 
 `DataProtection__KeyEncryptionKey` (32 random bytes, base64) encrypts the key ring that protects the stored Twitch tokens. Keep it with your other secrets. Changing it means signing in again.
 
+## Twitch schedule sync (outbox)
+
+Changes to streams reach Twitch through the outbox (ADR-003, ADR-011). The API delivers `outbox_messages` every few seconds:
+
+- A stream shows **Synced to Twitch**, **Waiting to sync** or **Twitch sync failed** (with Retry) in its detail panel.
+- While Twitch is unreachable, messages retry after 1, 5, 15 and 60 minutes before they fail.
+- Look at the queue in the database: `docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select type, status, attempts, next_attempt_at, last_error from outbox_messages order by created_at desc limit 20"`.
+
 ## Database
 
 PostgreSQL 17 runs in the `db` service; data lives in the `pgdata` volume.
