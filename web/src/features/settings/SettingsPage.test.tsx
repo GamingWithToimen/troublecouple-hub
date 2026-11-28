@@ -1,0 +1,115 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AppRoutes } from "../../app/router";
+import { SESSION, jsonResponse, renderWithProviders, signedIn } from "../../test/render";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const PROFILE = { displayName: "TroubleCouple", twitchLogin: "troublecouple", avatarUrl: null, bio: "", language: "en", timeZone: "Europe/Amsterdam", pronouns: null };
+const EVENTS = ["stream_starts_soon", "new_follower", "new_subscriber", "new_clip", "automod_held", "session_joined", "integration_attention", "weekly_report"];
+
+const open = (path: string, extra: Parameters<typeof signedIn>[0] = {}) => {
+  const api = signedIn(extra);
+  renderWithProviders(<AppRoutes />, { path, session: SESSION });
+  return api;
+};
+
+test("the sub navigation has the five sections and follows the address", async () => {
+  open("/settings/appearance");
+  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Profile", "Integrations", "Notifications", "Appearance", "Account"]);
+  expect(within(nav).getByRole("link", { name: "Appearance" })).toHaveAttribute("aria-current", "page");
+});
+
+test("profile loads, shows server field errors under the fields, and saves", async () => {
+  let saved: unknown;
+  open("/settings/profile", {
+    "GET /api/me/profile": () => jsonResponse(PROFILE),
+    "PUT /api/me/profile": (init) => {
+      const body = JSON.parse(String(init?.body)) as { displayName: string };
+      if (!body.displayName.trim()) return jsonResponse({ status: 400, title: "Check the highlighted fields", errors: { displayName: ["Display name cannot be empty"] } }, 400);
+      saved = body;
+      return jsonResponse({ ...PROFILE, ...body });
+    },
+  });
+
+  const name = await screen.findByLabelText("Display name");
+  expect(name).toHaveValue("TroubleCouple");
+  expect(screen.getByLabelText("Twitch handle")).toBeDisabled();
+  expect(screen.queryByText(/Upload image/)).not.toBeInTheDocument();
+  expect(screen.getByText("Shown to your team · 300 characters max")).toBeInTheDocument();
+
+  await userEvent.clear(name);
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByText("Display name cannot be empty")).toBeInTheDocument();
+  expect(name).toHaveAttribute("aria-invalid", "true");
+
+  await userEvent.type(name, "Trouble");
+  await userEvent.type(screen.getByLabelText("Bio"), "Co-op chaos.");
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(saved).toEqual({ displayName: "Trouble", bio: "Co-op chaos.", language: "en", timeZone: "Europe/Amsterdam", pronouns: "" }));
+  expect(await screen.findByText("Profile saved")).toBeInTheDocument();
+});
+
+test("integrations show the real state and account, without invented sync times", async () => {
+  open("/settings/integrations", {
+    "GET /api/integrations": () =>
+      jsonResponse([
+        { provider: "twitch", state: "connected", accountName: "troublecouple", connectedAt: "2026-11-28T17:00:00Z", permissionCount: 10, lastErrorMessage: null },
+        { provider: "discord", state: "disconnected", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null },
+        { provider: "youtube", state: "unavailable", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null },
+        { provider: "streamelements", state: "disconnected", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null },
+        { provider: "kick", state: "unavailable", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null },
+      ]),
+  });
+
+  const twitch = (await screen.findByRole("heading", { name: /Twitch/ })).closest(".integ") as HTMLElement;
+  expect(twitch).toHaveClass("connected");
+  expect(within(twitch).getByText("troublecouple")).toBeInTheDocument();
+  expect(within(twitch).getByText("10 permissions")).toBeInTheDocument();
+  expect(screen.queryByText(/Synced 4 min ago/)).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /YouTube/ }).closest(".integ")).toHaveClass("unavailable");
+});
+
+test("notifications: email is shown but cannot be turned on; changes are saved", async () => {
+  let saved: { events: { event: string; inApp: boolean }[]; quietHoursEnabled: boolean } | undefined;
+  open("/settings/notifications", {
+    "GET /api/me/notification-preferences": () =>
+      jsonResponse({ events: EVENTS.map((event) => ({ event, inApp: true, email: false, discordDm: false })), quietHoursEnabled: true, quietHoursStart: "01:00", quietHoursEnd: "09:00" }),
+    "PUT /api/me/notification-preferences": (init) => {
+      saved = JSON.parse(String(init?.body)) as typeof saved;
+      return jsonResponse({ ...saved, quietHoursStart: "01:00", quietHoursEnd: "09:00" });
+    },
+  });
+
+  const follower = await screen.findByRole("checkbox", { name: "New follower, In-app" });
+  expect(screen.getByRole("checkbox", { name: "New follower, Email" })).toBeDisabled();
+  await userEvent.click(follower);
+  await userEvent.click(screen.getByRole("switch", { name: "Quiet hours" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save preferences" }));
+
+  await waitFor(() => expect(saved?.quietHoursEnabled).toBe(false));
+  expect(saved?.events.find((e) => e.event === "new_follower")?.inApp).toBe(false);
+  expect(await screen.findByText("Notification settings saved")).toBeInTheDocument();
+});
+
+test("appearance applies instantly", async () => {
+  open("/settings/appearance");
+  await userEvent.click(screen.getByRole("button", { name: "Magenta" }));
+  expect(document.documentElement.dataset.accent).toBe("magenta");
+  await userEvent.click(screen.getByRole("button", { name: /OLED black/ }));
+  expect(document.documentElement.dataset.bg).toBe("oled");
+  expect(screen.getByRole("button", { name: /Light \(coming soon\)/ })).toBeDisabled();
+});
+
+test("account: Twitch sign-in instead of email and password, and the team list from the API", async () => {
+  open("/settings/account", {
+    "GET /api/team": () => jsonResponse([{ id: "u1", displayName: "TroubleCouple", avatarUrl: null, teamRole: "owner", access: "Full access" }]),
+  });
+
+  expect(await screen.findByText("Full access")).toBeInTheDocument();
+  expect(screen.getByText("Owner", { selector: ".bd" })).toBeInTheDocument();
+  expect(screen.getByText(/Signed in with Twitch as troublecouple/)).toBeInTheDocument();
+  expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Invite/ })).not.toBeInTheDocument();
+});
