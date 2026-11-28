@@ -28,6 +28,18 @@ when the API is listening.
 
 Other commands (`make <name>` or `./dev.ps1 <name>`): `down`, `logs`, `migrate`, `test`, `test-server`, `test-web`, `lint`, `e2e`.
 
+## Sign-in with Twitch
+
+Only the troublecouple channel account can sign in (decision D2c, ADR-010). Until the steps below are done, the hub runs but the sign-in button answers "Twitch sign-in is not configured".
+
+1. Create an application at <https://dev.twitch.tv/console/apps>. Use the OAuth redirect URL `http://localhost:5173/api/auth/callback/twitch` and category "Website Integration".
+2. Put its client id and a new client secret in `.env` as `Twitch__ClientId` and `Twitch__ClientSecret`. Never commit them; `.env` is git-ignored.
+3. Set `Bootstrap__OwnerTwitchUserId` to the numeric Twitch user id of the troublecouple account (not the login name).
+4. Restart the API: `docker compose restart api`.
+5. Open <http://localhost:5173>, choose **Continue with Twitch** and approve the permissions. The first sign-in lands on the setup step.
+
+`DataProtection__KeyEncryptionKey` (32 random bytes, base64) encrypts the key ring that protects the stored Twitch tokens. Keep it with your other secrets. Changing it means signing in again.
+
 ## Database
 
 PostgreSQL 17 runs in the `db` service; data lives in the `pgdata` volume.

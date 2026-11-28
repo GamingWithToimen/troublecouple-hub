@@ -331,3 +331,5 @@ ADRs live in `docs/adr/NNN-title.md` (Context, Decision, Consequences). Initial 
 - ADR-006 Container queries and CSS-variable tokens (Tailwind v4 `@theme`) to reproduce the prototype's responsive behaviour
 - ADR-007 Port the prototype's SVG chart renderer instead of adopting a chart library
 - ADR-008 Our own analytics from per-minute polling (Twitch has no historical viewer API)
+- ADR-009 Port the prototype's component CSS and icon sprite
+- ADR-010 Sign-in, session and token storage
