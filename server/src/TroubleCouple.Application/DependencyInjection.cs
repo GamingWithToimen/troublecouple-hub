@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TroubleCouple.Application.Auth;
 using TroubleCouple.Application.Integrations;
 using TroubleCouple.Application.Me;
+using TroubleCouple.Application.Streams;
 using TroubleCouple.Application.Team;
 using TroubleCouple.Application.Workspaces;
 
@@ -18,6 +19,8 @@ public static class DependencyInjection
         services.AddScoped<MeService>();
         services.AddScoped<TeamService>();
         services.AddScoped<IntegrationsService>();
+        services.AddMemoryCache();
+        services.AddScoped<CategoryService>();
         return services;
     }
 }
