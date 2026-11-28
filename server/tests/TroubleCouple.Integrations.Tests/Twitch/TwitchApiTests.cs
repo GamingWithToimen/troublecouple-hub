@@ -249,4 +249,15 @@ public sealed class TwitchApiTests
         request.Method.ShouldBe(HttpMethod.Delete);
         request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/videos?id=777&id=778");
     }
+
+    [Fact]
+    public async Task Clips_without_a_start_date_ask_for_the_whole_channel()
+    {
+        _http.Reply(HttpStatusCode.OK, "{\"data\":[" + ClipJson("old") + "],\"pagination\":{}}");
+
+        var clips = await Api().GetClipsAsync(null, CancellationToken.None);
+
+        clips.ShouldHaveSingleItem().Id.ShouldBe("old");
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/clips?broadcaster_id=1357020422&first=100");
+    }
 }

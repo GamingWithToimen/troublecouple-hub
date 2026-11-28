@@ -25,6 +25,17 @@ public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimePro
         return await UpsertClipsAsync(found, push: true, cancellationToken);
     }
 
+    /// <summary>
+    /// "Import all from Twitch": every clip of the channel Twitch returns (most viewed first, up to about 1,000). Clips
+    /// older than the 48-hour window are already public, so they come in as Published; newer ones are reviewed as usual.
+    /// Known clips keep their status. Nothing is pushed: the person who pressed the button sees the result.
+    /// </summary>
+    public async Task<ClipSyncResult> ImportChannelAsync(CancellationToken cancellationToken)
+    {
+        var found = await twitch.GetClipsAsync(null, cancellationToken);
+        return await UpsertClipsAsync(found, push: false, cancellationToken, publishBefore: clock.GetUtcNow() - RecentWindow);
+    }
+
     /// <summary>The channel's highlights (every 30 minutes).</summary>
     public async Task<ClipSyncResult> SyncHighlightsAsync(CancellationToken cancellationToken)
     {
@@ -82,7 +93,7 @@ public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimePro
         await UpsertClipsAsync(await twitch.GetClipsByIdAsync(ids, cancellationToken), push: false, cancellationToken);
     }
 
-    private async Task<ClipSyncResult> UpsertClipsAsync(IReadOnlyList<TwitchClip> fromTwitch, bool push, CancellationToken cancellationToken)
+    private async Task<ClipSyncResult> UpsertClipsAsync(IReadOnlyList<TwitchClip> fromTwitch, bool push, CancellationToken cancellationToken, DateTimeOffset? publishBefore = null)
     {
         // Twitch pagination can repeat a clip; one row per id (the unique index would refuse the second).
         var found = fromTwitch.GroupBy(c => c.Id).Select(g => g.Last()).ToList();
@@ -109,6 +120,11 @@ public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimePro
             var streamId = streams.FirstOrDefault(s => s.From <= c.CreatedAt && c.CreatedAt <= s.To).Id;
             clip = Clip.FromTwitch(ClipKinds.Clip, c.Id, c.Title, categoryId, gameName, c.CreatorName, c.CreatedAt, (int)c.Duration, c.ViewCount,
                 c.ThumbnailUrl, c.Url, c.VideoId, streamId == Guid.Empty ? null : streamId, now);
+            if (c.CreatedAt < publishBefore)
+            {
+                clip.SetStatus(ClipStatuses.Published);
+            }
+
             db.Clips.Add(clip);
             added.Add(clip);
         }

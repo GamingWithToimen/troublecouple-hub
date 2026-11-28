@@ -277,4 +277,16 @@ public sealed class ClipsEndpointsTests(PostgresFixture db) : IAsyncLifetime
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await Json(response)).GetProperty("title").GetString().ShouldBe("The clips could not be saved. Try again in a moment.");
     }
+
+    [Fact]
+    public async Task Import_all_from_twitch_reports_what_arrived()
+    {
+        _factory.Twitch.On(ClipsRoute, HttpStatusCode.OK, """{"data":[{"id":"old1","url":"https://clips.twitch.tv/old1","creator_name":"pixelpanda_","video_id":"","game_id":"","title":"Old one","view_count":50,"created_at":"2025-01-01T20:00:00Z","thumbnail_url":"https://t/old1.jpg","duration":20.0}],"pagination":{}}""")
+            .On("GET api.twitch.tv/helix/videos", HttpStatusCode.OK, """{"data":[],"pagination":{}}""");
+
+        var result = await Json(await _client.PostAsync(new Uri("/api/clips/import", UriKind.Relative), null));
+
+        result.GetProperty("added").GetInt32().ShouldBe(1);
+        (await Get("?status=published")).GetProperty("matching").GetInt32().ShouldBe(1);
+    }
 }

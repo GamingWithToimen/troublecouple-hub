@@ -198,4 +198,25 @@ public sealed class ClipSyncTests(PostgresFixture db) : IAsyncLifetime
 
         ok.ShouldBeFalse();
     }
+
+    [Fact]
+    public async Task Importing_the_whole_channel_brings_older_clips_in_as_published_and_keeps_known_ones()
+    {
+        await SeedAsync();
+        _factory.Twitch.On(ClipsRoute, HttpStatusCode.OK, Page(Clip("A", "2026-11-27T20:30:00Z", 12)));
+        await Sync(s => s.SyncRecentAsync(CancellationToken.None));
+        _notifier.ClipPushes.Clear();
+        _factory.Twitch.On(ClipsRoute, HttpStatusCode.OK, Page(Clip("OLD", "2025-06-01T20:00:00Z", 900), Clip("A", "2026-11-27T20:30:00Z", 15), Clip("NEW", "2026-11-28T12:00:00Z", 2)));
+
+        var result = await Sync(s => s.ImportChannelAsync(CancellationToken.None));
+
+        result.ShouldBe(new ClipSyncResult(2, 1));
+        var clips = await Db(c => c.Clips.AsNoTracking().ToDictionaryAsync(x => x.TwitchId));
+        clips["OLD"].HubStatus.ShouldBe(ClipStatuses.Published); // already public on Twitch for months
+        clips["NEW"].HubStatus.ShouldBe(ClipStatuses.Processing); // inside the 48 h window: reviewed like any new clip
+        clips["A"].HubStatus.ShouldBe(ClipStatuses.Processing); // known: status untouched
+        clips["A"].ViewCount.ShouldBe(15);
+        _notifier.ClipPushes.ShouldBeEmpty();
+        _factory.Twitch.Calls.Last(c => c.Route == ClipsRoute).Query.ShouldNotContain("started_at");
+    }
 }

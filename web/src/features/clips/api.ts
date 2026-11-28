@@ -71,6 +71,15 @@ export const useSetClipStatus = () => {
   });
 };
 
+/** Every existing clip of the channel (the sync itself only looks back 48 hours). */
+export const useImportClips = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiSend<{ added: number; updated: number }>("POST", "/api/clips/import"),
+    onSettled: () => client.invalidateQueries({ queryKey: CLIPS }),
+  });
+};
+
 export const useSyncClips = () => {
   const client = useQueryClient();
   return useMutation({

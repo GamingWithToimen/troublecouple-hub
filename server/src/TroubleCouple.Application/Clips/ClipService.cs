@@ -121,11 +121,24 @@ public sealed class ClipService(IAppDbContext db, ClipSyncService sync, TimeProv
     }
 
     /// <summary>"Sync from Twitch" now.</summary>
-    public async Task<ClipSyncResult> SyncAsync(CancellationToken cancellationToken)
+    public Task<ClipSyncResult> SyncAsync(CancellationToken cancellationToken) => TwitchAsync(sync.SyncAllAsync, cancellationToken);
+
+    /// <summary>"Import all from Twitch": every existing clip of the channel, plus the highlights.</summary>
+    public Task<ClipSyncResult> ImportAsync(CancellationToken cancellationToken) =>
+        TwitchAsync(
+            async ct =>
+            {
+                var clips = await sync.ImportChannelAsync(ct);
+                var highlights = await sync.SyncHighlightsAsync(ct);
+                return new ClipSyncResult(clips.Added + highlights.Added, clips.Updated + highlights.Updated);
+            },
+            cancellationToken);
+
+    private static async Task<ClipSyncResult> TwitchAsync(Func<CancellationToken, Task<ClipSyncResult>> work, CancellationToken cancellationToken)
     {
         try
         {
-            return await sync.SyncAllAsync(cancellationToken);
+            return await work(cancellationToken);
         }
         catch (TwitchNotConnectedException)
         {

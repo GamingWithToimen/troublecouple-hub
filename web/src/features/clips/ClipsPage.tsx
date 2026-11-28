@@ -7,7 +7,7 @@ import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
 import { TwitchBanner } from "../streams/TwitchBanner";
 import { useWorkspace } from "../workspace/api";
-import { useClips, useSyncClips, type Clip } from "./api";
+import { useClips, useImportClips, useSyncClips, type Clip } from "./api";
 import { ClipCard } from "./ClipCard";
 import { ClipModal } from "./ClipModal";
 import { DEFAULT_FILTERS, hasFilters, parseFilters, toParams, type ClipFilters, type ClipSort, type ClipType } from "./filters";
@@ -33,6 +33,7 @@ export function ClipsPage() {
   const clipId = params.get("clip");
   const list = useClips(filters);
   const sync = useSyncClips();
+  const importer = useImportClips();
   const toast = useToast();
   const channel = useWorkspace().data?.twitchChannelLogin ?? "troublecouple";
 
@@ -64,6 +65,17 @@ export function ClipsPage() {
       onError: (e) => toast({ kind: "err", title: "Could not sync clips", body: e.message }),
     });
 
+  const onImport = () =>
+    importer.mutate(undefined, {
+      onSuccess: (r) =>
+        toast(
+          r.added > 0
+            ? { kind: "ok", title: `${r.added} ${r.added === 1 ? "clip" : "clips"} imported from Twitch`, body: "Older clips are marked Published; clips from the last two days wait for review." }
+            : { kind: "info", title: "Nothing new to import", body: "Every clip Twitch has for the channel is already here." },
+        ),
+      onError: (e) => toast({ kind: "err", title: "Could not import clips", body: e.message }),
+    });
+
   const data = list.data;
   const facets = data?.facets;
   const active = hasFilters(filters);
@@ -79,6 +91,10 @@ export function ClipsPage() {
           </p>
         </div>
         <div className="acts">
+          {/* Not in the prototype: brings in the clips made before the hub (the sync only looks back 48 hours). */}
+          <Button variant="ghost" icon="down" onClick={onImport} loading={importer.isPending} data-added="import-clips">
+            Import all from Twitch
+          </Button>
           <Button icon="refresh" onClick={onSync} loading={sync.isPending}>
             Sync from Twitch
           </Button>

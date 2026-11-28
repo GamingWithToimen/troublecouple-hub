@@ -25,6 +25,10 @@ public sealed class ClipsController(ClipService clips) : ControllerBase
     [Authorize(Policy = Permissions.ClipsWrite)]
     public Task<ClipDto> SetStatus(Guid id, ClipStatusRequest request, CancellationToken ct) => clips.SetStatusAsync(id, request, ct);
 
+    [HttpPost("import")]
+    [Authorize(Policy = Permissions.ClipsWrite)]
+    public Task<ClipSyncResult> Import(CancellationToken ct) => clips.ImportAsync(ct);
+
     [HttpPost("sync")]
     [Authorize(Policy = Permissions.ClipsWrite)]
     public Task<ClipSyncResult> Sync(CancellationToken ct) => clips.SyncAsync(ct);

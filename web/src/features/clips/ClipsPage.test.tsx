@@ -223,3 +223,14 @@ test("a highlight archived straight from review can still be undone, as a draft"
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() => expect(sent).toEqual([{ status: "archived" }, { status: "draft" }]));
 });
+
+test("Import all from Twitch brings in the channel's existing clips", async () => {
+  const api = open("/clips", { "POST /api/clips/import": () => jsonResponse({ added: 212, updated: 3 }) });
+
+  await screen.findByText("Quota or divorce");
+  await userEvent.click(screen.getByRole("button", { name: "Import all from Twitch" }));
+
+  expect(await screen.findByText("212 clips imported from Twitch")).toBeInTheDocument();
+  expect(screen.getByText("Older clips are marked Published; clips from the last two days wait for review.")).toBeInTheDocument();
+  expect(api.mock.calls.some(([url, init]) => url === "/api/clips/import" && init?.method === "POST")).toBe(true);
+});

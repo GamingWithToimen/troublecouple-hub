@@ -41,8 +41,11 @@ public interface ITwitchApi
     /// <summary>The channel's past broadcasts Twitch still keeps (7 days for Affiliates), newest first.</summary>
     Task<IReadOnlyList<TwitchPastBroadcast>> GetPastBroadcastsAsync(CancellationToken cancellationToken);
 
-    /// <summary>The channel's clips made since <paramref name="startedAt"/>, all pages.</summary>
-    Task<IReadOnlyList<TwitchClip>> GetClipsAsync(DateTimeOffset startedAt, CancellationToken cancellationToken);
+    /// <summary>
+    /// The channel's clips made since <paramref name="startedAt"/>, all pages. Without a date Twitch returns the whole
+    /// channel, most viewed first (up to about 1,000 clips).
+    /// </summary>
+    Task<IReadOnlyList<TwitchClip>> GetClipsAsync(DateTimeOffset? startedAt, CancellationToken cancellationToken);
 
     /// <summary>Clips by id, 100 per request; ids Twitch no longer knows are simply missing from the result.</summary>
     Task<IReadOnlyList<TwitchClip>> GetClipsByIdAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken);

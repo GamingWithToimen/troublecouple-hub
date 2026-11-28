@@ -70,15 +70,17 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
         return [.. (page?.Data ?? []).Select(v => new TwitchPastBroadcast(v.Id, string.IsNullOrEmpty(v.StreamId) ? null : v.StreamId, v.Title ?? string.Empty, v.CreatedAt, ParseDuration(v.Duration), v.ViewCount))];
     }
 
-    public async Task<IReadOnlyList<TwitchClip>> GetClipsAsync(DateTimeOffset startedAt, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TwitchClip>> GetClipsAsync(DateTimeOffset? startedAt, CancellationToken cancellationToken)
     {
-        var since = Uri.EscapeDataString(startedAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
+        var since = startedAt is { } from
+            ? $"&started_at={Uri.EscapeDataString(from.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture))}"
+            : string.Empty;
         var clips = new List<TwitchClip>();
         string? cursor = null;
         do
         {
             var after = cursor is null ? string.Empty : $"&after={Uri.EscapeDataString(cursor)}";
-            using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Get, $"clips?broadcaster_id={b}&started_at={since}&first=100{after}"), cancellationToken);
+            using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Get, $"clips?broadcaster_id={b}{since}&first=100{after}"), cancellationToken);
             var page = await response.Content.ReadFromJsonAsync<CursorPage<ClipJson>>(cancellationToken);
             clips.AddRange((page?.Data ?? []).Select(ToClip));
             cursor = page?.Pagination?.Cursor is { Length: > 0 } next ? next : null;
