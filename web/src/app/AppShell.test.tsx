@@ -18,7 +18,7 @@ const frame = () => document.querySelector(".app");
 test("sidebar has the prototype's groups and pages; the active page is marked", () => {
   renderAt("/streams");
   const nav = screen.getByRole("navigation", { name: "Main navigation" });
-  for (const group of ["Broadcast", "Community", "Insights"]) expect(within(nav).getByText(group)).toHaveClass("grp");
+  for (const group of ["Broadcast", "Community", "Insights"]) expect(within(nav).getByText(group, { selector: ".grp" })).toBeInTheDocument();
   for (const page of ["Overview", "Stream Management", "Content & Clips", "Community", "Discord", "Gaming Sessions", "Analytics", "Settings"]) {
     expect(within(nav).getByRole("link", { name: page })).toBeInTheDocument();
   }
@@ -98,7 +98,7 @@ test("account menu follows decision D2c: one shared account, no Switch account",
 
 test("the Create menu offers the four quick actions", async () => {
   renderAt("/");
-  await userEvent.click(screen.getByRole("button", { name: "Create" }));
+  await userEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Create" }));
   const menu = screen.getByRole("menu");
   for (const item of ["Schedule a stream", "Plan a gaming session", "Post Discord announcement", "Review new clips"]) {
     expect(within(menu).getByRole("menuitem", { name: new RegExp(item) })).toBeInTheDocument();
@@ -107,7 +107,8 @@ test("the Create menu offers the four quick actions", async () => {
 
 test("unknown addresses show a not-found page inside the shell", () => {
   renderAt("/does-not-exist");
-  expect(screen.getByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Go to the overview" })).toHaveAttribute("href", "/");
   expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
 });
 
