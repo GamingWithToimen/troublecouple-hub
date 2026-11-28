@@ -1,5 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using TroubleCouple.Application.Auth;
+using TroubleCouple.Application.Integrations;
+using TroubleCouple.Application.Me;
+using TroubleCouple.Application.Team;
 using TroubleCouple.Application.Workspaces;
 
 namespace TroubleCouple.Application;
@@ -12,6 +15,9 @@ public static class DependencyInjection
         services.AddScoped<WorkspaceService>();
         services.AddScoped<TwitchSignInService>();
         services.AddScoped<SessionService>();
+        services.AddScoped<MeService>();
+        services.AddScoped<TeamService>();
+        services.AddScoped<IntegrationsService>();
         return services;
     }
 }

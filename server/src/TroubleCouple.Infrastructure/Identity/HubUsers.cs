@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Application.Auth;
+using TroubleCouple.Application.Me;
 using TroubleCouple.Domain.Users;
 using TroubleCouple.Infrastructure.Persistence;
 
@@ -10,6 +11,26 @@ namespace TroubleCouple.Infrastructure.Identity;
 public sealed class HubUsers(UserManager<User> userManager, AppDbContext db) : IHubUsers
 {
     public const string TwitchProvider = "Twitch";
+
+    public async Task<IReadOnlyList<HubUser>> ListAsync(CancellationToken cancellationToken) =>
+        [.. (await db.Users.AsNoTracking().OrderBy(u => u.CreatedAt).ToListAsync(cancellationToken)).Select(ToHubUser)];
+
+    public async Task<ProfileDto?> GetProfileAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var u = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == userId, cancellationToken);
+        return u is null ? null : new ProfileDto(u.DisplayName, u.TwitchLogin, u.TwitchAvatarUrl, u.Bio, u.Language, u.TimeZone, u.Pronouns);
+    }
+
+    public async Task UpdateProfileAsync(Guid userId, UpdateProfileRequest profile, CancellationToken cancellationToken)
+    {
+        var u = await db.Users.SingleAsync(x => x.Id == userId, cancellationToken);
+        u.DisplayName = profile.DisplayName!;
+        u.Bio = profile.Bio ?? string.Empty;
+        u.Language = profile.Language!;
+        u.TimeZone = profile.TimeZone!;
+        u.Pronouns = profile.Pronouns;
+        await db.SaveChangesAsync(cancellationToken);
+    }
 
     public async Task<HubUser?> FindByIdAsync(Guid userId, CancellationToken cancellationToken)
     {

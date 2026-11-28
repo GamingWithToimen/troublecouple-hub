@@ -51,6 +51,13 @@ public sealed record HubUser(Guid Id, string DisplayName, string? TwitchLogin, s
 /// <summary>User accounts, implemented with ASP.NET Core Identity in Infrastructure.</summary>
 public interface IHubUsers
 {
+    Task<IReadOnlyList<HubUser>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Me.ProfileDto?> GetProfileAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Stores an already validated profile.</summary>
+    Task UpdateProfileAsync(Guid userId, Me.UpdateProfileRequest profile, CancellationToken cancellationToken);
+
     Task<HubUser?> FindByIdAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<HubUser?> FindByTwitchIdAsync(string twitchUserId, CancellationToken cancellationToken);

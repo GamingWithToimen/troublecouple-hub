@@ -1,0 +1,31 @@
+using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Domain.Integrations;
+
+namespace TroubleCouple.Application.Integrations;
+
+public sealed record IntegrationDto(string Provider, string State, string? AccountName, DateTimeOffset? ConnectedAt, int PermissionCount, string? LastErrorMessage);
+
+/// <summary>GET /api/integrations: every card on Settings → Integrations, including the ones that are not available (api.md §12).</summary>
+public sealed class IntegrationsService(IAppDbContext db)
+{
+    public async Task<IReadOnlyList<IntegrationDto>> ListAsync(CancellationToken cancellationToken)
+    {
+        var rows = await db.Integrations.AsNoTracking().ToDictionaryAsync(i => i.Provider, cancellationToken);
+        IntegrationDto Row(string provider)
+        {
+            var i = rows.GetValueOrDefault(provider);
+            return new IntegrationDto(provider, i?.State ?? IntegrationStates.Disconnected, i?.ExternalAccountName, i?.ConnectedAt, i?.Scopes.Count ?? 0, i?.LastErrorMessage);
+        }
+
+        return
+        [
+            Row(Providers.Twitch),
+            Row(Providers.Discord),
+            // YouTube upload is "coming later" (D4b); Kick is planned for 2027. Neither has a row.
+            new IntegrationDto(Providers.YouTube, "unavailable", null, null, 0, null),
+            Row(Providers.StreamElements),
+            new IntegrationDto("kick", "unavailable", null, null, 0, null),
+        ];
+    }
+}

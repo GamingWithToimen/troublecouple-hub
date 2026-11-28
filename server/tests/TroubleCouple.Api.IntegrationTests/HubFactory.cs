@@ -43,6 +43,15 @@ public sealed class HubFactory(string connectionString) : WebApplicationFactory<
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/complete");
         request.Headers.Add(FakeTwitchExternalHandler.TwitchIdHeader, OwnerTwitchUserId);
         using var response = await client.SendAsync(request);
+
+        // Like the SPA: read the antiforgery token from the session call and send it on every request.
+        using var session = await client.GetAsync(new Uri("/api/auth/session", UriKind.Relative));
+        if (session.Headers.TryGetValues("Set-Cookie", out var cookies)
+            && cookies.FirstOrDefault(c => c.StartsWith("XSRF-TOKEN=", StringComparison.Ordinal)) is { } xsrf)
+        {
+            client.DefaultRequestHeaders.Add("X-XSRF-TOKEN", Uri.UnescapeDataString(xsrf.Split(';')[0]["XSRF-TOKEN=".Length..]));
+        }
+
         return client;
     }
 }
