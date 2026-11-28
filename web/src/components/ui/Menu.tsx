@@ -14,10 +14,11 @@ interface MenuProps {
   menuClassName?: string;
   menuStyle?: React.CSSProperties;
   wrapperClassName?: string;
+  wrapperStyle?: React.CSSProperties;
 }
 
 /** Opens below its trigger; closes on outside click, Escape or choosing an item (design-analysis.md §6). */
-export function Menu({ trigger, children, align = "right", triggerClassName, triggerLabel, menuClassName, menuStyle, wrapperClassName }: MenuProps) {
+export function Menu({ trigger, children, align = "right", triggerClassName, triggerLabel, menuClassName, menuStyle, wrapperClassName, wrapperStyle }: MenuProps) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -42,7 +43,7 @@ export function Menu({ trigger, children, align = "right", triggerClassName, tri
   }, [open]);
 
   return (
-    <div className={cx("mw", wrapperClassName)} ref={wrap}>
+    <div className={cx("mw", wrapperClassName)} style={wrapperStyle} ref={wrap}>
       <button
         ref={button}
         type="button"
