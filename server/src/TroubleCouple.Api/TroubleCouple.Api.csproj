@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TroubleCouple.Infrastructure\TroubleCouple.Infrastructure.csproj" />
+    <ProjectReference Include="..\TroubleCouple.Integrations.Twitch\TroubleCouple.Integrations.Twitch.csproj" />
+    <ProjectReference Include="..\TroubleCouple.Integrations.Discord\TroubleCouple.Integrations.Discord.csproj" />
+  </ItemGroup>
+
+</Project>
