@@ -30,6 +30,8 @@ public sealed class HubFactory(string connectionString) : WebApplicationFactory<
         builder.UseSetting("Bootstrap:OwnerTwitchUserId", OwnerTwitchUserId);
         builder.UseSetting("Twitch:ClientId", "test-client-id");
         builder.UseSetting("Twitch:ClientSecret", "test-client-secret");
+        // Tests run the outbox by hand (OutboxProcessor.RunOnceAsync) so timing is under their control.
+        builder.UseSetting("Outbox:Enabled", "false");
         builder.ConfigureServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Application.Auth;
 using TroubleCouple.Infrastructure.Identity;
+using TroubleCouple.Infrastructure.Outbox;
 using TroubleCouple.Infrastructure.Persistence;
 using TroubleCouple.Infrastructure.Persistence.Interceptors;
 using TroubleCouple.Infrastructure.Security;
@@ -47,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<IHubUsers, HubUsers>();
         services.Configure<BootstrapOptions>(configuration.GetSection(BootstrapOptions.SectionName));
 
+        services.AddSingleton<OutboxProcessor>();
+        services.AddHostedService<OutboxWorker>();
         return services;
     }
 }

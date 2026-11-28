@@ -7,12 +7,21 @@ namespace TroubleCouple.Api.IntegrationTests;
 public sealed class TwitchHttpStub : HttpMessageHandler
 {
     private readonly Dictionary<string, Queue<(HttpStatusCode Status, string Json)>> _routes = [];
+    private readonly HashSet<string> _answered = [];
 
     public List<(string Route, string Query, string? Body)> Calls { get; } = [];
 
     public TwitchHttpStub On(string route, HttpStatusCode status, string json = "{}")
     {
-        (_routes.TryGetValue(route, out var queue) ? queue : _routes[route] = new()).Enqueue((status, json));
+        var queue = _routes.TryGetValue(route, out var existing) ? existing : _routes[route] = new();
+        // A repeating last answer that was already used is replaced, so "Twitch is back" works as expected.
+        if (queue.Count == 1 && _answered.Contains(route))
+        {
+            queue.Clear();
+        }
+
+        _answered.Remove(route);
+        queue.Enqueue((status, json));
         return this;
     }
 
@@ -34,6 +43,11 @@ public sealed class TwitchHttpStub : HttpMessageHandler
         if (_routes.TryGetValue(route, out var queue) && queue.Count > 0)
         {
             var (status, json) = queue.Count > 1 ? queue.Dequeue() : queue.Peek();
+            if (queue.Count == 1)
+            {
+                _answered.Add(route);
+            }
+
             return new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
         }
 

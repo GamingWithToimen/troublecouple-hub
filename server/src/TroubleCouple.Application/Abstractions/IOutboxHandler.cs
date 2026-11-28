@@ -1,0 +1,14 @@
+using TroubleCouple.Domain.Outbox;
+
+namespace TroubleCouple.Application.Abstractions;
+
+/// <summary>Delivers one kind of outbox message (ADR-003). Throw to retry; return to mark it done.</summary>
+public interface IOutboxHandler
+{
+    string Type { get; }
+
+    Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken);
+
+    /// <summary>Called when the message gives up (Twitch refused it, or it ran out of retries).</summary>
+    Task OnFailedAsync(OutboxMessage message, string error, CancellationToken cancellationToken) => Task.CompletedTask;
+}
