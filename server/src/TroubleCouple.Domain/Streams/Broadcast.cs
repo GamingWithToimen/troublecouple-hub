@@ -77,6 +77,9 @@ public sealed class Broadcast : Entity, IAuditable
 
     public DateTimeOffset? DeletedAt { get; private set; }
 
+    /// <summary>PostgreSQL xmin: changes on every update and becomes the ETag for If-Match (api.md §1).</summary>
+    public uint Version { get; private set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
