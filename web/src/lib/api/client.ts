@@ -38,11 +38,13 @@ async function request<T>(method: string, path: string, body: unknown, signal?: 
     const token = xsrfToken();
     if (token) headers["X-XSRF-TOKEN"] = token;
   }
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // A FormData body (a file upload) sets its own multipart Content-Type with the boundary.
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers["Content-Type"] = "application/json";
 
   let response: Response;
   try {
-    response = await fetch(path, { method, credentials: "same-origin", headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
+    response = await fetch(path, { method, credentials: "same-origin", headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body), signal });
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new ApiError(0, UNREACHABLE, "Check that the API is running (make up / ./dev.ps1 up).");

@@ -273,3 +273,36 @@ test("an ended stream shows its average, peak and followers", async () => {
   expect(within(panel).getByText("Peak").nextElementSibling).toHaveTextContent("1,388 viewers");
   expect(within(panel).getByText("Followers").nextElementSibling).toHaveTextContent("+41");
 });
+
+test("Import CSV uploads the Creator Dashboard export and reports what changed", async () => {
+  const api = open("/streams?view=list", {
+    "GET /api/streams/past": () => jsonResponse({ items: [], page: 1, totalPages: 1 }),
+    "POST /api/streams/import-csv": () => jsonResponse({ added: 35, updated: 1, kept: 0, skippedDays: ["2026-11-15"] }),
+  });
+
+  await screen.findByRole("heading", { name: "No past streams yet" });
+  const file = new File(["Date,Average Viewers\n"], "Analytics and Revenue by day.csv", { type: "text/csv" });
+  await userEvent.upload(screen.getByLabelText("Creator Dashboard CSV"), file);
+
+  expect(await screen.findByText("CSV imported")).toBeInTheDocument();
+  expect(screen.getByText("35 past streams added · 1 stream got Twitch's numbers · 1 day with two streams skipped")).toBeInTheDocument();
+  const call = api.mock.calls.find(([url]) => url === "/api/streams/import-csv");
+  const body = call?.[1]?.body;
+  expect(body).toBeInstanceOf(FormData);
+  expect((body as FormData).get("file")).toBe(file);
+  expect(new Headers(call?.[1]?.headers).has("Content-Type")).toBe(false);
+});
+
+test("a CSV in the wrong layout shows which columns are missing", async () => {
+  open("/streams?view=list", {
+    "GET /api/streams/past": () => jsonResponse({ items: [], page: 1, totalPages: 1 }),
+    "POST /api/streams/import-csv": () =>
+      jsonResponse({ status: 400, title: "Check the highlighted fields", errors: { file: ["The CSV is missing these columns: Max Viewers, Minutes Streamed."] } }, 400),
+  });
+
+  await screen.findByRole("heading", { name: "No past streams yet" });
+  await userEvent.upload(screen.getByLabelText("Creator Dashboard CSV"), new File(["x"], "other.csv", { type: "text/csv" }));
+
+  expect(await screen.findByText("Could not import the CSV")).toBeInTheDocument();
+  expect(screen.getByText("The CSV is missing these columns: Max Viewers, Minutes Streamed.")).toBeInTheDocument();
+});
