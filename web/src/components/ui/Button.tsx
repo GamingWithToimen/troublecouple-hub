@@ -1,0 +1,41 @@
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { cx } from "./cx";
+import { Icon, type IconName } from "./Icon";
+
+const VARIANT_CLASS = {
+  primary: "pri",
+  secondary: "",
+  ghost: "ghost",
+  danger: "dng",
+  confirm: "ok",
+  twitch: "twitch",
+  discord: "discord",
+} as const;
+
+type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
+  variant?: keyof typeof VARIANT_CLASS;
+  size?: "sm" | "md" | "lg";
+  loading?: boolean;
+} & (
+    | { children: ReactNode; icon?: IconName; label?: never }
+    /** Icon-only buttons need a label; it is also shown as the tooltip. */
+    | { children?: never; icon: IconName; label: string }
+  );
+
+export function Button({ variant = "secondary", size = "md", loading = false, icon, label, children, className, type = "button", disabled, ...rest }: ButtonProps) {
+  const iconOnly = children === undefined;
+  return (
+    <button
+      type={type}
+      className={cx("btn", VARIANT_CLASS[variant], size !== "md" && size, iconOnly && "icon", loading && "loading", className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      aria-label={iconOnly ? label : undefined}
+      data-tip={iconOnly ? label : undefined}
+      {...rest}
+    >
+      {icon && <Icon name={icon} size={size === "sm" && !iconOnly ? "sm" : "md"} />}
+      {children}
+    </button>
+  );
+}
