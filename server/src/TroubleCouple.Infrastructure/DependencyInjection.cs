@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Infrastructure.Persistence;
 using TroubleCouple.Infrastructure.Persistence.Interceptors;
+using TroubleCouple.Infrastructure.Security;
 
 namespace TroubleCouple.Infrastructure;
 
@@ -26,11 +27,15 @@ public static class DependencyInjection
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
-        // Key ring in PostgreSQL. Encrypting the ring with DataProtection__KeyEncryptionKey is added
-        // before the first token is stored (Phase 4, integrations.md §1.1).
+        // Key ring in PostgreSQL, encrypted at rest with DataProtection__KeyEncryptionKey (D24). Fails fast without it.
+        var keySection = configuration.GetSection(KeyEncryptionOptions.SectionName);
+        var key = KeyEncryptionOptions.ParseKey(keySection[nameof(KeyEncryptionOptions.KeyEncryptionKey)]);
+        services.Configure<KeyEncryptionOptions>(keySection);
         services.AddDataProtection()
             .SetApplicationName("TroubleCouple.Hub")
-            .PersistKeysToDbContext<AppDbContext>();
+            .PersistKeysToDbContext<AppDbContext>()
+            .AddKeyManagementOptions(o => o.XmlEncryptor = new AesGcmXmlEncryptor(key));
+        services.AddSingleton<ITokenProtector, TokenProtector>();
 
         return services;
     }
