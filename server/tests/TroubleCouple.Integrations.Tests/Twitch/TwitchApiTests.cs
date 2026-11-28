@@ -145,4 +145,54 @@ public sealed class TwitchApiTests
         result[1].StreamId.ShouldBeNull();
         result[1].Length.ShouldBe(TimeSpan.FromSeconds(42));
     }
+
+    [Fact]
+    public async Task Live_stream_is_read_from_get_streams_and_null_when_offline()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"data":[{"id":"40000011","title":"Lethal with chat","game_id":"1234","game_name":"Lethal Company","started_at":"2026-11-30T19:02:00Z","viewer_count":236}]}""")
+             .Reply(HttpStatusCode.OK, """{"data":[]}""");
+
+        var live = await Api().GetLiveStreamAsync(CancellationToken.None);
+        var offline = await Api().GetLiveStreamAsync(CancellationToken.None);
+
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/streams?user_id=1357020422");
+        live.ShouldBe(new TwitchLiveStream("40000011", "Lethal with chat", "1234", "Lethal Company", new DateTimeOffset(2026, 11, 30, 19, 2, 0, TimeSpan.Zero), 236));
+        offline.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Follower_and_subscriber_totals()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"total":1212,"data":[]}""").Reply(HttpStatusCode.OK, """{"total":41,"points":44,"data":[]}""");
+
+        (await Api().GetFollowerTotalAsync(CancellationToken.None)).ShouldBe(1212);
+        (await Api().GetSubscriberTotalAsync(CancellationToken.None)).ShouldBe(41);
+
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/channels/followers?broadcaster_id=1357020422&first=1");
+        _http.Sent[1].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/subscriptions?broadcaster_id=1357020422&first=1");
+    }
+
+    [Fact]
+    public async Task EventSub_subscriptions_use_the_websocket_session_and_tolerate_duplicates()
+    {
+        _http.Reply(HttpStatusCode.Accepted).Reply(HttpStatusCode.Conflict, """{"message":"subscription already exists"}""");
+
+        await Api().CreateEventSubSubscriptionAsync("stream.online", "1", new Dictionary<string, string> { ["broadcaster_user_id"] = "1357020422" }, "session-1", CancellationToken.None);
+        await Api().CreateEventSubSubscriptionAsync("stream.online", "1", new Dictionary<string, string> { ["broadcaster_user_id"] = "1357020422" }, "session-1", CancellationToken.None);
+
+        var body = JsonDocument.Parse(_http.Sent[0].Body!).RootElement;
+        body.GetProperty("type").GetString().ShouldBe("stream.online");
+        body.GetProperty("transport").GetProperty("method").GetString().ShouldBe("websocket");
+        body.GetProperty("transport").GetProperty("session_id").GetString().ShouldBe("session-1");
+        body.GetProperty("condition").GetProperty("broadcaster_user_id").GetString().ShouldBe("1357020422");
+    }
+
+    [Fact]
+    public async Task A_category_is_looked_up_by_id()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"data":[{"id":"1234","name":"Lethal Company","box_art_url":"https://x/1234-{width}x{height}.jpg"}]}""");
+
+        (await Api().GetCategoryAsync("1234", CancellationToken.None)).ShouldBe(new TwitchCategory("1234", "Lethal Company", "https://x/1234-285x380.jpg"));
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/games?id=1234");
+    }
 }

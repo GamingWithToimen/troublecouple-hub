@@ -48,6 +48,15 @@ Changes to streams reach Twitch through the outbox (ADR-003, ADR-011). The API d
 - While Twitch is unreachable, messages retry after 1, 5, 15 and 60 minutes before they fail.
 - Look at the queue in the database: `docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select type, status, attempts, next_attempt_at, last_error from outbox_messages order by created_at desc limit 20"`.
 
+## Live data and analytics
+
+While the API runs, it keeps an EventSub WebSocket open with the broadcaster token (ADR-012). Going live on the troublecouple channel turns the Overview console live within a minute. The sidebar shows LIVE, and viewers, chat/min and new follows update every minute without a reload. When the stream ends, its stats show up in Stream Management, on the Overview and in Analytics.
+
+- **See it locally:** sign in, connect Twitch, then go live on the channel (a short test stream is enough). `GET /api/live` shows what the hub sees.
+- **Twitch CLI (optional):** `Twitch__EventSubUrl` points the socket at another server, such as `twitch event websocket start-server`, to try reconnects and keepalives. The hub still creates its subscriptions on the real Twitch API.
+- **Older streams:** Stream Management → List → **Import from Twitch** (the last 7 days) and **Import CSV**. For the CSV, use Creator Dashboard → Analytics → Export data, which exports by day (D28).
+- **Background jobs** (EventSub, minute samples, the 00:05 daily snapshot) are off with `Jobs__Enabled=false`.
+
 ## Database
 
 PostgreSQL 17 runs in the `db` service; data lives in the `pgdata` volume.

@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { fmt } from "../../components/data/LineChart";
 import { GameArt } from "../../components/media/GameArt";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -21,6 +22,24 @@ const seed = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0))
 /** Where the latest change stands on Twitch (database.md §3.3 sync_status). */
 function TwitchSync({ stream, onRetry, busy }: { stream: Stream; onRetry: () => void; busy: boolean }) {
   if (stream.status === "draft") return <span className="dim">Not on Twitch until published</span>;
+  if (stream.status === "live") {
+    return (
+      <span className="row" style={{ gap: 6 }}>
+        <Badge status="live" />
+        Live on Twitch
+      </span>
+    );
+  }
+  if (stream.status === "ended") {
+    return stream.twitchStreamId ? (
+      <span className="row" style={{ gap: 6 }}>
+        <Icon name="check" size="sm" />
+        Streamed on Twitch
+      </span>
+    ) : (
+      <span className="dim">No Twitch broadcast linked</span>
+    );
+  }
   switch (stream.syncStatus) {
     case "synced":
       return (
@@ -93,9 +112,9 @@ export function StreamDetail({ stream: s, onEdit, onDuplicate, onPublish, onRetr
         {past && s.stats ? (
           <>
             <dt>Average</dt>
-            <dd className="num">{s.stats.avgViewers.toLocaleString("en-US")} viewers</dd>
+            <dd className="num">{fmt(s.stats.avgViewers)} viewers</dd>
             <dt>Peak</dt>
-            <dd className="num">{s.stats.peakViewers.toLocaleString("en-US")} viewers</dd>
+            <dd className="num">{fmt(s.stats.peakViewers)} viewers</dd>
             <dt>Followers</dt>
             <dd className="num">+{s.stats.followersGained}</dd>
           </>
@@ -131,6 +150,9 @@ export function StreamDetail({ stream: s, onEdit, onDuplicate, onPublish, onRetr
       <div className="row" style={{ marginTop: 18 }}>
         {past ? (
           <>
+            <Button variant="primary" icon="edit" onClick={() => onEdit(s)}>
+              Edit
+            </Button>
             <Link className="btn" to="/analytics">
               <Icon name="chart" />
               View analytics

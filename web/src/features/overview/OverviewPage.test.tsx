@@ -1,8 +1,30 @@
-import { screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { PreferencesProvider } from "../../hooks/usePreferences";
+import { applyRealtime } from "../../lib/realtime";
 import { jsonResponse, renderWithProviders, stubApi } from "../../test/render";
 import { OverviewPage } from "./OverviewPage";
 
+/** Like renderWithProviders, but hands back the query client so a test can push SignalR messages into it. */
+function renderOverview() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <PreferencesProvider>
+        <MemoryRouter>
+          <OverviewPage />
+        </MemoryRouter>
+      </PreferencesProvider>
+    </QueryClientProvider>,
+  );
+  return { queryClient };
+}
+
 const WORKSPACE = { name: "TroubleCouple", timeZone: "Europe/Amsterdam", twitchChannelLogin: "troublecouple" };
+const PERIOD = { avgViewers: 0, peakViewers: 0, followersGained: 0, hoursStreamed: 0, streams: 0 };
+const EMPTY_SUMMARY = { current: PERIOD, previous: PERIOD, sparklines: { avgViewers: [], peakViewers: [], followersGained: [], minutesStreamed: [] } };
+const OFFLINE = { live: false, streamId: null, title: null, categoryName: null, startedAt: null, viewers: 0, chatPerMinute: 0, followsThisStream: 0 };
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -16,9 +38,14 @@ test("loads the workspace from the API and greets it", async () => {
 });
 
 test("follows the prototype's layout with honest empty states before Twitch and Discord are connected", async () => {
-  stubApi({ "GET /api/workspace": () => jsonResponse(WORKSPACE) });
+  stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/analytics/summary": () => jsonResponse(EMPTY_SUMMARY),
+    "GET /api/analytics/streams": () => jsonResponse([]),
+  });
   renderWithProviders(<OverviewPage />);
   await screen.findByText("twitch.tv/troublecouple");
+  await screen.findByRole("heading", { name: "No streams yet" });
 
   const status = screen.getByRole("region", { name: "Stream status" });
   expect(within(status).getByText("Offline")).toBeInTheDocument();
@@ -26,7 +53,7 @@ test("follows the prototype's layout with honest empty states before Twitch and 
 
   const week = screen.getByRole("region", { name: /Last 7 days/ });
   for (const kpi of ["Average viewers", "Followers gained", "Peak viewers", "Hours streamed"]) expect(within(week).getByText(kpi)).toBeInTheDocument();
-  expect(within(week).getAllByText("–")).toHaveLength(4);
+  expect(await within(week).findAllByText("–")).toHaveLength(4);
   for (const action of ["Plan a session", "Announce on Discord", "Review clips", "Held messages"]) {
     expect(within(week).getByRole("link", { name: action })).toBeInTheDocument();
   }
@@ -94,5 +121,69 @@ test("with a scheduled stream the console counts down to it and links to its for
   expect(within(status).getByText("Next stream · Today, Sat 28 Nov")).toBeInTheDocument();
   expect(within(status).getByRole("link", { name: "Edit stream" })).toHaveAttribute("href", "/streams?stream=s1&edit=1");
   expect(screen.getByText("twitch.tv/troublecouple2418")).toBeInTheDocument();
+  vi.useRealTimers();
+});
+
+test("the last 7 days show each figure against the 7 days before", async () => {
+  const api = stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/analytics/summary": () =>
+      jsonResponse({
+        ...EMPTY_SUMMARY,
+        current: { avgViewers: 212.4, peakViewers: 388, followersGained: 41, hoursStreamed: 7.5, streams: 3 },
+        previous: { avgViewers: 180, peakViewers: 400, followersGained: 0, hoursStreamed: 6, streams: 2 },
+      }),
+  });
+  renderWithProviders(<OverviewPage />);
+
+  const week = screen.getByRole("region", { name: /Last 7 days/ });
+  expect(await within(week).findByText("212")).toBeInTheDocument();
+  expect(within(week).getByText("vs 180").parentElement).toHaveTextContent("▲ 18%");
+  expect(within(week).getByText("vs 400").parentElement).toHaveTextContent("▼ 3%");
+  expect(within(week).getByText("7.5h")).toBeInTheDocument();
+  // No followers the week before: no percentage against zero.
+  expect(within(week).getByText("vs 0")).toBeInTheDocument();
+  expect(api).toHaveBeenCalledWith("/api/analytics/summary?range=7d", expect.anything());
+});
+
+test("the viewers chart shows the last ten streams and compares them with the ten before", async () => {
+  const point = (i: number, avg: number) => ({ label: `${i} Nov`, tooltip: `Stream ${i}`, avg, peak: avg * 2, followers: 1, streamId: `p${i}` });
+  stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/analytics/streams": () => jsonResponse([...Array.from({ length: 10 }, (_, i) => point(i + 1, 100)), ...Array.from({ length: 10 }, (_, i) => point(i + 11, 125))]),
+  });
+  renderWithProviders(<OverviewPage />);
+
+  expect(await screen.findByRole("heading", { name: /Viewers are up 25% over your last ten streams/ })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Line chart of average and peak viewers for the last ten streams" })).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledWith("/api/analytics/streams?last=20", expect.anything());
+});
+
+test("while live the console shows viewers, chat per minute and new follows, and follows liveStats pushes", async () => {
+  vi.useFakeTimers({ now: new Date("2026-11-28T14:50:00Z"), toFake: ["Date"] });
+  stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/live": () =>
+      jsonResponse({ live: true, streamId: "s9", title: "Quota or divorce", categoryName: "Lethal Company", startedAt: "2026-11-28T12:38:00Z", viewers: 236, chatPerMinute: 48, followsThisStream: 12 }),
+  });
+  const { queryClient } = renderOverview();
+
+  expect(await screen.findByRole("heading", { name: "Quota or divorce" })).toBeInTheDocument();
+  const status = screen.getByRole("region", { name: "Stream status" });
+  expect(within(status).getByText("Live now · started 13:38")).toBeInTheDocument();
+  const kpi = (label: string) => within(status).getByText(label).closest(".kpi");
+  expect(kpi("Viewers")).toHaveTextContent("236");
+  expect(kpi("Chat / min")).toHaveTextContent("48");
+  expect(kpi("New follows")).toHaveTextContent("+12");
+  expect(within(status).getByText("· 2h 12m")).toBeInTheDocument();
+  expect(within(status).getByRole("link", { name: "Open stream" })).toHaveAttribute("href", "/streams?stream=s9");
+  expect(screen.getByText("You are live. 236 people are watching.")).toBeInTheDocument();
+
+  act(() => applyRealtime(queryClient, "liveStats", { ...OFFLINE, live: true, streamId: "s9", title: "Quota or divorce", categoryName: "Lethal Company", startedAt: "2026-11-28T12:38:00Z", viewers: 301, chatPerMinute: 60, followsThisStream: 15 }));
+  await waitFor(() => expect(kpi("Viewers")).toHaveTextContent("301"));
+  expect(kpi("New follows")).toHaveTextContent("+15");
+
+  act(() => applyRealtime(queryClient, "liveStats", OFFLINE));
+  await waitFor(() => expect(within(screen.getByRole("region", { name: "Stream status" })).getByText("Offline")).toBeInTheDocument());
   vi.useRealTimers();
 });

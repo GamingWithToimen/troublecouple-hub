@@ -215,3 +215,100 @@ public sealed class BroadcastImportTests
         planned.Title.ShouldBe("Planned");
     }
 }
+
+public sealed class PastBroadcastEditTests
+{
+    private static readonly DateTimeOffset Started = new(2026, 11, 24, 18, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void A_past_broadcast_can_get_its_game_title_and_notes_without_touching_its_times()
+    {
+        var b = Broadcast.FromTwitchBroadcast("40000002", "BIRTHDAY STREAM", Started, TimeSpan.FromMinutes(90), Guid.CreateVersion7());
+        var game = Guid.CreateVersion7();
+        var revision = b.Revision;
+
+        b.CorrectRecord("Birthday stream: games with friends", game, "Cake at 21:00", ["Special", "Dutch"]);
+
+        b.Title.ShouldBe("Birthday stream: games with friends");
+        b.CategoryId.ShouldBe(game);
+        b.Description.ShouldBe("Cake at 21:00");
+        b.Tags.ShouldBe(["Special", "Dutch"]);
+        b.StartsAt.ShouldBe(Started);
+        b.DurationMin.ShouldBe(90);
+        b.Status.ShouldBe(BroadcastStatuses.Ended);
+        b.NeedsTwitch.ShouldBeFalse();
+        b.Revision.ShouldBe(revision + 1);
+    }
+
+    [Fact]
+    public void The_same_rules_apply_to_titles_and_tags()
+    {
+        var b = Broadcast.FromTwitchBroadcast("1", "x", Started, TimeSpan.FromMinutes(90), Guid.CreateVersion7());
+
+        Should.Throw<DomainValidationException>(() => b.CorrectRecord(" ", null, "", [])).Field.ShouldBe("title");
+        Should.Throw<DomainValidationException>(() => b.CorrectRecord("ok", null, new string('x', 301), [])).Field.ShouldBe("description");
+    }
+
+    [Fact]
+    public void Only_ended_streams_are_corrected_this_way()
+    {
+        var details = new BroadcastDetails("Planned", Guid.CreateVersion7(), Started.AddDays(10), 180, "", [], true);
+        var planned = Broadcast.Create(details, BroadcastStatuses.Scheduled, Guid.CreateVersion7(), Started);
+
+        Should.Throw<InvalidOperationException>(() => planned.CorrectRecord("x", null, "", []));
+    }
+}
+
+public sealed class BroadcastLiveTests
+{
+    private static readonly DateTimeOffset Planned = new(2026, 11, 30, 19, 0, 0, TimeSpan.Zero);
+
+    private static Broadcast Scheduled() =>
+        Broadcast.Create(new BroadcastDetails("Planned", Guid.CreateVersion7(), Planned, 180, "", [], true), BroadcastStatuses.Scheduled, Guid.CreateVersion7(), Planned.AddDays(-2));
+
+    [Fact]
+    public void A_planned_stream_goes_live_and_ends()
+    {
+        var s = Scheduled();
+
+        s.GoLive("40000009", Planned.AddMinutes(3));
+        s.Status.ShouldBe(BroadcastStatuses.Live);
+        s.ActualStartedAt.ShouldBe(Planned.AddMinutes(3));
+        s.TwitchStreamId.ShouldBe("40000009");
+
+        s.End(Planned.AddMinutes(200));
+        s.Status.ShouldBe(BroadcastStatuses.Ended);
+        s.ActualEndedAt.ShouldBe(Planned.AddMinutes(200));
+        s.DurationMin.ShouldBe(197);
+    }
+
+    [Fact]
+    public void An_unplanned_stream_is_recorded_as_live()
+    {
+        var s = Broadcast.CreateUnplanned("40000010", "Surprise stream", null, Planned, Guid.CreateVersion7());
+
+        s.Status.ShouldBe(BroadcastStatuses.Live);
+        s.StartsAt.ShouldBe(Planned);
+        s.NeedsTwitch.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void The_category_follows_the_channel_while_live()
+    {
+        var s = Broadcast.CreateUnplanned("40000010", "Surprise stream", null, Planned, Guid.CreateVersion7());
+        var game = Guid.CreateVersion7();
+
+        s.UpdateWhileLive("New title", game);
+
+        s.Title.ShouldBe("New title");
+        s.CategoryId.ShouldBe(game);
+    }
+
+    [Fact]
+    public void Ending_a_stream_that_is_not_live_does_nothing()
+    {
+        var s = Scheduled();
+        s.End(Planned);
+        s.Status.ShouldBe(BroadcastStatuses.Scheduled);
+    }
+}

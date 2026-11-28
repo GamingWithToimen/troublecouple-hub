@@ -28,8 +28,10 @@ export interface Stream {
   cancelReason: string | null;
   syncStatus: SyncStatus;
   syncError: string | null;
-  stats: { avgViewers: number; peakViewers: number; followersGained: number } | null;
+  stats: { avgViewers: number; peakViewers: number; followersGained: number; chatMessages: number } | null;
   etag: string;
+  /** Set once the stream was broadcast on Twitch (live now, ended, or imported). */
+  twitchStreamId?: string | null;
 }
 
 export interface StreamInput {
@@ -99,3 +101,24 @@ export const categoryName = (s: Pick<Stream, "category">) => s.category?.name ??
 
 export const useImportFromTwitch = () =>
   useStreamMutation(() => apiSend<{ added: number; completed: number; alreadyKnown: number }>("POST", "/api/streams/import"));
+
+export interface CsvImportResult {
+  added: number;
+  updated: number;
+  kept: number;
+  /** yyyy-mm-dd days with more than one stream: Twitch's day totals cannot be split between them. */
+  skippedDays: string[];
+}
+
+/** D27/D28: the Creator Dashboard "Analytics and Revenue by day" export; analytics change with it. */
+export const useImportCsv = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return apiSend<CsvImportResult>("POST", "/api/streams/import-csv", form);
+    },
+    onSettled: () => Promise.all([client.invalidateQueries({ queryKey: STREAMS }), client.invalidateQueries({ queryKey: ["analytics"] })]),
+  });
+};

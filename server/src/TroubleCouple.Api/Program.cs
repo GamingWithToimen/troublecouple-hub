@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Api.Auth;
+using TroubleCouple.Api.Hubs;
 using TroubleCouple.Api.Middleware;
 using TroubleCouple.Application;
+using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Infrastructure;
 using TroubleCouple.Infrastructure.Persistence;
 using TroubleCouple.Integrations.Twitch;
@@ -25,6 +27,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddTwitchIntegration(builder.Configuration);
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<ILiveNotifier, SignalRLiveNotifier>();
 builder.Services.AddHubAuth(builder.Configuration, builder.Environment);
 // Unsafe requests to controllers need the antiforgery header (ADR-005).
 builder.Services.AddControllers(o => o.Filters.Add<ValidateAntiforgeryFilter>());
@@ -64,6 +68,7 @@ app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnony
 // Readiness: database reachable and migrations applied. Internal network only in production.
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 app.MapControllers();
+app.MapHub<LiveHub>("/hubs/live");
 
 await app.RunAsync();
 

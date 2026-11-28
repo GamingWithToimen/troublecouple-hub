@@ -96,6 +96,53 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
         return total;
     }
 
+    public async Task<TwitchLiveStream?> GetLiveStreamAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Get, $"streams?user_id={b}"), cancellationToken);
+        var s = (await response.Content.ReadFromJsonAsync<Page<LiveJson>>(cancellationToken))?.Data?.FirstOrDefault();
+        return s is null ? null : new TwitchLiveStream(s.Id, s.Title ?? string.Empty, string.IsNullOrEmpty(s.GameId) ? null : s.GameId, s.GameName, s.StartedAt, s.ViewerCount);
+    }
+
+    public async Task<int> GetFollowerTotalAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Get, $"channels/followers?broadcaster_id={b}&first=1"), cancellationToken);
+        return (await response.Content.ReadFromJsonAsync<TotalJson>(cancellationToken))?.Total ?? 0;
+    }
+
+    public async Task<int> GetSubscriberTotalAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Get, $"subscriptions?broadcaster_id={b}&first=1"), cancellationToken);
+        return (await response.Content.ReadFromJsonAsync<TotalJson>(cancellationToken))?.Total ?? 0;
+    }
+
+    public async Task<TwitchCategory?> GetCategoryAsync(string twitchCategoryId, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(_ => new HttpRequestMessage(HttpMethod.Get, $"games?id={Uri.EscapeDataString(twitchCategoryId)}"), cancellationToken);
+        var c = (await response.Content.ReadFromJsonAsync<Page<CategoryJson>>(cancellationToken))?.Data?.FirstOrDefault();
+        return c is null ? null : new TwitchCategory(c.Id, c.Name, c.BoxArtUrl.Replace("{width}", "285").Replace("{height}", "380"));
+    }
+
+    public async Task CreateEventSubSubscriptionAsync(string type, string version, IReadOnlyDictionary<string, string> condition, string sessionId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var _ = await SendAsync(_ => new HttpRequestMessage(HttpMethod.Post, "eventsub/subscriptions")
+            {
+                Content = JsonContent.Create(new
+                {
+                    type,
+                    version,
+                    condition,
+                    transport = new { method = "websocket", session_id = sessionId },
+                }),
+            }, cancellationToken);
+        }
+        catch (TwitchApiException e) when (e.Status == (int)HttpStatusCode.Conflict)
+        {
+            // Already subscribed on this session.
+        }
+    }
+
     public async Task<TokenValidation> ValidateAsync(CancellationToken cancellationToken)
     {
         var credentials = await tokens.GetAsync(cancellationToken);
@@ -196,6 +243,16 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("box_art_url")] string BoxArtUrl);
+
+    private sealed record LiveJson(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("title")] string? Title,
+        [property: JsonPropertyName("game_id")] string? GameId,
+        [property: JsonPropertyName("game_name")] string? GameName,
+        [property: JsonPropertyName("started_at")] DateTimeOffset StartedAt,
+        [property: JsonPropertyName("viewer_count")] int ViewerCount);
+
+    private sealed record TotalJson([property: JsonPropertyName("total")] int Total);
 
     private sealed record VideoJson(
         [property: JsonPropertyName("id")] string Id,

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { fmt, LineChart } from "../../components/data/LineChart";
 import { GameArt } from "../../components/media/GameArt";
 import { Alert } from "../../components/ui/Alert";
 import { Badge } from "../../components/ui/Badge";
@@ -10,17 +11,23 @@ import { Icon, type IconName } from "../../components/ui/Icon";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { ApiError } from "../../lib/api/client";
 import { greeting } from "../../lib/greeting";
+import type { LiveStats } from "../../lib/realtime";
+import { useLastStreams, useSummary, type Period } from "../analytics/api";
+import { useLive } from "../live/api";
 import { categoryName, useUpcoming, type Stream } from "../streams/api";
-import { durf, fd, ft, rel, until } from "../streams/format";
+import { durf, fd, ft, minutesSince, rel, until } from "../streams/format";
 import { TwitchBanner } from "../streams/TwitchBanner";
 import { useWorkspace } from "../workspace/api";
 
-const KPIS: [string, IconName][] = [
-  ["Average viewers", "eye"],
-  ["Followers gained", "heart"],
-  ["Peak viewers", "trend"],
-  ["Hours streamed", "clock"],
+const KPIS: [string, IconName, keyof Period, (v: number) => string][] = [
+  ["Average viewers", "eye", "avgViewers", fmt],
+  ["Followers gained", "heart", "followersGained", fmt],
+  ["Peak viewers", "trend", "peakViewers", fmt],
+  ["Hours streamed", "clock", "hoursStreamed", (v) => `${v.toFixed(1)}h`],
 ];
+
+const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0);
+const average = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
 const QUICK_ACTIONS: [string, IconName, string][] = [
   ["Plan a session", "pad", "/sessions"],
@@ -37,14 +44,16 @@ const CardLink = ({ to, children }: { to: string; children: ReactNode }) => (
 );
 
 /**
- * The Overview (dashboard) in the prototype's layout. Twitch and Discord are not connected yet, so every card shows
- * its empty state; the workspace (name, channel, time zone) comes from the API.
+ * The Overview (dashboard) in the prototype's layout: the stream console (live or the next stream), the last 7 days
+ * and the viewers of the last ten streams. Discord, clips and events keep their empty states until their phases.
  */
 export function OverviewPage() {
   const workspace = useWorkspace();
   const ws = workspace.data;
   const channel = ws?.twitchChannelLogin ?? "troublecouple";
   const next = useUpcoming().data?.find((s) => s.status === "scheduled");
+  const live = useLive().data;
+  const isLive = live?.live === true;
 
   return (
     <>
@@ -58,7 +67,9 @@ export function OverviewPage() {
             </h2>
           )}
           <p>
-            {next
+            {isLive
+              ? `You are live. ${live.viewers.toLocaleString("en-US")} ${live.viewers === 1 ? "person is" : "people are"} watching.`
+              : next
               ? `Next stream ${rel(new Date(next.startsAt)).toLowerCase()} at ${ft(new Date(next.startsAt))}. Clips and community activity show up here as they arrive.`
               : "No stream planned yet. Your next stream, clips and community will show up here."}
           </p>
@@ -89,24 +100,11 @@ export function OverviewPage() {
       )}
 
       <div className="g c84">
-        <StreamConsole next={next} channel={channel} />
+        {isLive ? <LiveConsole live={live} channel={channel} /> : <StreamConsole next={next} channel={channel} />}
 
         <Card aria-label="Last 7 days">
           <CardHeader title="Last 7 days" subtitle="Compared with the 7 days before" action={<CardLink to="/analytics">Analytics</CardLink>} />
-          <div className="g c2 kpis" style={{ gap: "22px 18px" }}>
-            {KPIS.map(([label, icon]) => (
-              <div className="kpi" key={label}>
-                <span className="lb">
-                  <Icon name={icon} size="sm" />
-                  {label}
-                </span>
-                <span className="v">–</span>
-                <span className="dim" style={{ fontSize: 13 }}>
-                  No streams yet
-                </span>
-              </div>
-            ))}
-          </div>
+          <WeekKpis />
           <div className="sep" />
           <h3 style={{ fontSize: 14, marginBottom: 10 }}>Quick actions</h3>
           <div className="qa">
@@ -123,12 +121,7 @@ export function OverviewPage() {
       </div>
 
       <div className="g c84">
-        <Card>
-          <CardHeader title="Viewers over your last ten streams" subtitle="Average and peak concurrent viewers per stream" />
-          <EmptyState icon="chart" title="No streams yet">
-            Twitch keeps no viewer history, so this chart starts with your first stream after Twitch is connected.
-          </EmptyState>
-        </Card>
+        <ViewersCard />
         <Card>
           <CardHeader title="Discord activity" subtitle="TroubleCouple Clubhouse" action={<CardLink to="/discord">Manage</CardLink>} />
           <div className="empty" style={{ padding: "24px 8px" }}>
@@ -244,6 +237,175 @@ function StreamConsole({ next, channel }: { next: Stream | undefined; channel: s
           </div>
         </div>
       )}
+    </section>
+  );
+}
+
+/** The 7-day summary, each figure against the 7 days before (prototype "Last 7 days"). */
+function WeekKpis() {
+  const summary = useSummary("7d");
+  const cur = summary.data?.current;
+  const prev = summary.data?.previous;
+  const none = cur && prev && cur.streams === 0 && prev.streams === 0;
+  return (
+    <div className="g c2 kpis" style={{ gap: "22px 18px" }}>
+      {KPIS.map(([label, icon, key, format]) => (
+        <div className="kpi" key={label}>
+          <span className="lb">
+            <Icon name={icon} size="sm" />
+            {label}
+          </span>
+          {summary.isPending ? (
+            <Skeleton style={{ height: 30, width: 80 }} />
+          ) : !cur || !prev || none ? (
+            <>
+              <span className="v">–</span>
+              <span className="dim" style={{ fontSize: 13 }}>
+                {summary.isError ? "Could not load" : "No streams yet"}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="v">{format(cur[key])}</span>
+              {prev[key] ? (
+                <span className={`dl ${cur[key] >= prev[key] ? "up" : "dn"}`}>
+                  {cur[key] >= prev[key] ? "▲" : "▼"} {Math.abs(pct(cur[key], prev[key]))}%<span>vs {format(prev[key])}</span>
+                </span>
+              ) : (
+                <span className="dim" style={{ fontSize: 13 }}>
+                  {prev.streams ? `vs ${format(0)}` : "No streams the 7 days before"}
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Average and peak viewers of the last ten streams; the title compares them with the ten before. */
+function ViewersCard() {
+  const points = useLastStreams(20);
+  const all = points.data ?? [];
+  const last = all.slice(-10);
+  const before = all.slice(0, -10);
+  const d = pct(average(last.map((p) => p.avg)), average(before.map((p) => p.avg)));
+  const best = last.length ? last.reduce((b, p, i) => (p.avg > (last[b]?.avg ?? 0) ? i : b), 0) : -1;
+  return (
+    <Card>
+      <CardHeader
+        title={before.length ? `Viewers are ${d >= 0 ? "up" : "down"} ${Math.abs(d)}% over your last ten streams` : "Viewers over your last ten streams"}
+        subtitle="Average and peak concurrent viewers per stream"
+        action={
+          last.length > 0 && (
+            <div className="legend">
+              <span>
+                <i style={{ background: "var(--acc)" }} />
+                Average
+              </span>
+              <span>
+                <i className="ln" style={{ background: "var(--cyan)" }} />
+                Peak
+              </span>
+            </div>
+          )
+        }
+      />
+      {points.isPending ? (
+        <Skeleton style={{ height: 200 }} />
+      ) : last.length ? (
+        <LineChart
+          ariaLabel="Line chart of average and peak viewers for the last ten streams"
+          labels={last.map((p) => p.label)}
+          tips={last.map((p) => p.tooltip)}
+          series={[
+            { name: "Average", data: last.map((p) => p.avg), color: "var(--acc)", area: true, dots: true },
+            { name: "Peak", data: last.map((p) => p.peak), color: "var(--cyan)", width: 1.75, dashed: true },
+          ]}
+          note={best >= 0 ? { index: best, text: `Best: ${fmt(last[best]?.avg ?? 0)} avg` } : undefined}
+        />
+      ) : (
+        <EmptyState icon="chart" title="No streams yet">
+          Twitch keeps no viewer history, so this chart starts with your first stream after Twitch is connected.
+        </EmptyState>
+      )}
+    </Card>
+  );
+}
+
+/** The console while live (prototype live state): viewers, chat per minute and new follows, pushed by liveStats. */
+function LiveConsole({ live, channel }: { live: LiveStats; channel: string }) {
+  const game = live.categoryName ?? "Live on Twitch";
+  const started = live.startedAt ? new Date(live.startedAt) : null;
+  const elapsed = started ? minutesSince(started) : null;
+  return (
+    <section className="card console" aria-label="Stream status">
+      <div className="art">
+        <div className="th">
+          <GameArt game={game} seed={3} />
+        </div>
+        <div className="liveband">
+          <div className="row">
+            <span className="bd live">Live</span>
+            <span className="th">
+              <span className="pill" aria-label={`${live.viewers} viewers`}>
+                <Icon name="eye" size="sm" /> {live.viewers.toLocaleString("en-US")}
+              </span>
+            </span>
+          </div>
+          <div>
+            <div className="gname">{game}</div>
+            <span className="pill" style={{ background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 12, padding: "2px 8px", borderRadius: 6, fontWeight: 600 }}>
+              twitch.tv/{channel}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className="cbody">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <span className="dim">Live now{started ? ` · started ${ft(started)}` : ""}</span>
+          <span className="bd live">Live</span>
+        </div>
+        <h3>{live.title ?? "Live on Twitch"}</h3>
+        <div className="g c3" style={{ gap: 12 }}>
+          {(
+            [
+              ["Viewers", live.viewers.toLocaleString("en-US")],
+              ["Chat / min", live.chatPerMinute.toLocaleString("en-US")],
+              ["New follows", `+${live.followsThisStream.toLocaleString("en-US")}`],
+            ] as const
+          ).map(([label, value]) => (
+            <div className="kpi" key={label}>
+              <span className="lb">{label}</span>
+              <span className="v" style={{ fontSize: 24 }}>
+                {value}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="meta">
+          <span>
+            <Icon name="pad" size="sm" />
+            {game}
+          </span>
+          {started && elapsed !== null && (
+            <span>
+              <Icon name="clock" size="sm" />
+              Since {ft(started)}
+              <span className="dim"> · {durf(elapsed)}</span>
+            </span>
+          )}
+        </div>
+        {live.streamId && (
+          <div className="row" style={{ marginTop: "auto" }}>
+            <Link className="btn" to={`/streams?stream=${live.streamId}`}>
+              <Icon name="radio" />
+              Open stream
+            </Link>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

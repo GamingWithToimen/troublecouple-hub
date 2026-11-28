@@ -51,6 +51,9 @@ public sealed class DatabaseBaselineTests(PostgresFixture db)
     [InlineData("categories")]
     [InlineData("streams")]
     [InlineData("outbox_messages")]
+    [InlineData("stream_viewer_samples")]
+    [InlineData("stream_stats")]
+    [InlineData("channel_daily_stats")]
     public async Task Tables_use_the_snake_case_names_from_database_md(string table)
     {
         await using var factory = new HubFactory(db.ConnectionString);

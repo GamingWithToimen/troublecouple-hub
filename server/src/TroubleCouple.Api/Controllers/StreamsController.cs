@@ -10,7 +10,7 @@ namespace TroubleCouple.Api.Controllers;
 [ApiController]
 [Route("api/streams")]
 [Authorize(Policy = Permissions.StreamsRead)]
-public sealed class StreamsController(StreamService streams, TwitchImportService import) : ControllerBase
+public sealed class StreamsController(StreamService streams, TwitchImportService import, CsvImportService csv) : ControllerBase
 {
     [HttpGet]
     public Task<CalendarDto> Range([FromQuery] string? from, [FromQuery] string? to, CancellationToken ct) => streams.GetRangeAsync(from, to, ct);
@@ -65,6 +65,16 @@ public sealed class StreamsController(StreamService streams, TwitchImportService
     [HttpPost("import")]
     [Authorize(Policy = Permissions.StreamsWrite)]
     public Task<ImportResultDto> Import(CancellationToken ct) => import.ImportAsync(User.UserId(), ct);
+
+    /// <summary>Decisions D27 and D28: the Creator Dashboard "by day" CSV gives past streams Twitch's numbers.</summary>
+    [HttpPost("import-csv")]
+    [Authorize(Policy = Permissions.StreamsWrite)]
+    [RequestSizeLimit(2 * CsvImportService.MaxBytes)]
+    public async Task<CsvImportResultDto> ImportCsv(IFormFile file, CancellationToken ct)
+    {
+        await using var content = file.OpenReadStream();
+        return await csv.ImportAsync(content, file.Length, User.UserId(), ct);
+    }
 
     private StreamDto WithEtag(StreamDto stream)
     {

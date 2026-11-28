@@ -5,7 +5,8 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Icon } from "../../components/ui/Icon";
 import { useToast } from "../../components/ui/Toast";
-import { categoryName, useCalendar, useCancelStream, useImportFromTwitch, useDeleteStream, usePast, usePublish, useRestoreStream, useRetrySync, useUpcoming, type Stream } from "./api";
+import { ApiError } from "../../lib/api/client";
+import { categoryName, useCalendar, useCancelStream, useImportFromTwitch, useImportCsv, useDeleteStream, usePast, usePublish, useRestoreStream, useRetrySync, useUpcoming, type Stream } from "./api";
 import { Calendar } from "./Calendar";
 import { fd, ft, isoD, monthGrid, zoned } from "./format";
 import { StreamDetail } from "./StreamDetail";
@@ -37,6 +38,7 @@ export function StreamsPage() {
   const cancel = useCancelStream();
   const retry = useRetrySync();
   const importer = useImportFromTwitch();
+  const csvImporter = useImportCsv();
 
   const onImport = () =>
     importer.mutate(undefined, {
@@ -47,8 +49,26 @@ export function StreamsPage() {
               title: "Imported from Twitch",
               body: [r.added && `${r.added} past ${r.added === 1 ? "broadcast" : "broadcasts"} added`, r.completed && `${r.completed} planned ${r.completed === 1 ? "stream" : "streams"} completed`].filter(Boolean).join(" · "),
             })
-          : toast({ kind: "info", title: "Nothing new on Twitch", body: "Twitch keeps past broadcasts for 7 days. Older streams come from the Creator Dashboard export later." }),
+          : toast({ kind: "info", title: "Nothing new on Twitch", body: "Twitch keeps past broadcasts for 7 days. Use Import CSV for older streams." }),
       onError: (e) => toast({ kind: "err", title: "Could not import from Twitch", body: e.message }),
+    });
+
+  const onImportCsv = (file: File) =>
+    csvImporter.mutate(file, {
+      onSuccess: (r) => {
+        const parts = [
+          r.added && `${r.added} past ${r.added === 1 ? "stream" : "streams"} added`,
+          r.updated && `${r.updated} ${r.updated === 1 ? "stream" : "streams"} got Twitch's numbers`,
+          r.kept && `${r.kept} measured by the hub kept`,
+          r.skippedDays.length && `${r.skippedDays.length} ${r.skippedDays.length === 1 ? "day" : "days"} with two streams skipped`,
+        ].filter(Boolean);
+        toast(
+          parts.length
+            ? { kind: "ok", title: "CSV imported", body: parts.join(" · ") }
+            : { kind: "info", title: "Nothing to import", body: "The file has no days with streamed minutes before today." },
+        );
+      },
+      onError: (e) => toast({ kind: "err", title: "Could not import the CSV", body: e instanceof ApiError ? (e.errors?.file?.[0] ?? e.message) : e.message }),
     });
 
   const known = [...(calendar.data?.streams ?? []), ...(upcoming.data ?? []), ...(past.data?.items ?? [])];
@@ -93,7 +113,7 @@ export function StreamsPage() {
     toast({
       kind: "ok",
       title: !created ? "Stream updated" : s.status === "draft" ? "Draft saved" : "Stream scheduled",
-      body: `${fd(d)} at ${ft(d)} · ${categoryName(s)}${s.status === "draft" ? " · not visible on Twitch yet" : " · syncing to Twitch"}`,
+      body: `${fd(d)} at ${ft(d)} · ${categoryName(s)}${s.status === "ended" ? "" : s.status === "draft" ? " · not visible on Twitch yet" : " · syncing to Twitch"}`,
     });
   };
 
@@ -218,7 +238,7 @@ export function StreamsPage() {
 
       <UpcomingTable streams={upcoming.data} onSelect={select} onEdit={(s) => setMode({ kind: "edit", stream: s })} />
 
-      {view === "list" && <PastTable streams={past.data?.items} onSelect={select} onImport={onImport} importing={importer.isPending} />}
+      {view === "list" && <PastTable streams={past.data?.items} onSelect={select} onImport={onImport} importing={importer.isPending} onImportCsv={onImportCsv} importingCsv={csvImporter.isPending} />}
 
       {formMode && (
         <StreamFormModal

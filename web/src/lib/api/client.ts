@@ -38,11 +38,13 @@ async function request<T>(method: string, path: string, body: unknown, signal?: 
     const token = xsrfToken();
     if (token) headers["X-XSRF-TOKEN"] = token;
   }
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // A FormData body (a file upload) sets its own multipart Content-Type with the boundary.
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers["Content-Type"] = "application/json";
 
   let response: Response;
   try {
-    response = await fetch(path, { method, credentials: "same-origin", headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
+    response = await fetch(path, { method, credentials: "same-origin", headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body), signal });
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new ApiError(0, UNREACHABLE, "Check that the API is running (make up / ./dev.ps1 up).");
@@ -66,6 +68,13 @@ async function request<T>(method: string, path: string, body: unknown, signal?: 
  * kept in the browser. Anything that is not JSON (for example the SPA page from a misconfigured dev proxy) is an error.
  */
 export const apiGet = <T,>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal);
+
+/** A text resource such as a CSV export (same origin, same error handling as JSON for failures). */
+export async function apiGetText(path: string): Promise<string> {
+  const response = await fetch(path, { credentials: "same-origin" });
+  if (!response.ok) throw new ApiError(response.status, `Request failed (${response.status})`);
+  return response.text();
+}
 
 /** POST / PUT / PATCH / DELETE with the antiforgery header. */
 export const apiSend = <T = void,>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, headers?: Record<string, string>) =>

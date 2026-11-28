@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Link } from "react-router";
 import { GameArt } from "../../components/media/GameArt";
 import { Badge } from "../../components/ui/Badge";
@@ -109,9 +110,13 @@ interface PastTableProps {
   /** D27: bring in past broadcasts Twitch still keeps (7 days on Affiliate channels). */
   onImport: () => void;
   importing: boolean;
+  /** D28: Twitch's numbers for older streams, from the Creator Dashboard export by day. */
+  onImportCsv: (file: File) => void;
+  importingCsv: boolean;
 }
 
-export function PastTable({ streams, onSelect, onImport, importing }: PastTableProps) {
+export function PastTable({ streams, onSelect, onImport, importing, onImportCsv, importingCsv }: PastTableProps) {
+  const fileInput = useRef<HTMLInputElement>(null);
   return (
     <Card>
       <CardHeader
@@ -121,6 +126,21 @@ export function PastTable({ streams, onSelect, onImport, importing }: PastTableP
             <Button size="sm" icon="refresh" onClick={onImport} loading={importing}>
               Import from Twitch
             </Button>
+            <Button size="sm" icon="chart" onClick={() => fileInput.current?.click()} loading={importingCsv} title="Creator Dashboard: Analytics, Export data (by day)">
+              Import CSV
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              aria-label="Creator Dashboard CSV"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) onImportCsv(file);
+              }}
+            />
             <Link className="linkish" to="/analytics">
               Open analytics
               <Icon name="right" size="sm" />
@@ -132,7 +152,7 @@ export function PastTable({ streams, onSelect, onImport, importing }: PastTableP
         <Skeleton style={{ height: 120 }} />
       ) : streams.length === 0 ? (
         <EmptyState icon="clock" title="No past streams yet">
-          Streams show up here after they happen. Import from Twitch brings in the broadcasts of the last 7 days.
+          Streams show up here after they happen. Import from Twitch brings in the broadcasts of the last 7 days; Import CSV adds older streams from the Creator Dashboard export.
         </EmptyState>
       ) : (
         <div className="tw">

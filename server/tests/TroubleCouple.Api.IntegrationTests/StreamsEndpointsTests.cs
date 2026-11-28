@@ -297,10 +297,56 @@ public sealed class StreamsEndpointsTests(PostgresFixture db) : IAsyncLifetime
         var past = await _client.GetFromJsonAsync<JsonElement>(new Uri("/api/streams/past", UriKind.Relative));
         past.GetProperty("items").GetArrayLength().ShouldBe(2);
         past.GetProperty("items")[1].GetProperty("category").ValueKind.ShouldBe(JsonValueKind.Null);
+        // Both were broadcast on Twitch, so the detail panel can say so.
+        past.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("twitchStreamId").GetString()).ShouldBe(["40000001", "40000002"]);
 
         var again = await Json(await _client.PostAsync(new Uri("/api/streams/import", UriKind.Relative), null));
         again.GetProperty("added").GetInt32().ShouldBe(0);
         again.GetProperty("alreadyKnown").GetInt32().ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_past_broadcast_can_be_corrected_without_reaching_twitch()
+    {
+        _factory.Twitch.On(Videos, HttpStatusCode.OK, PastJson);
+        await _client.PostAsync(new Uri("/api/streams/import", UriKind.Relative), null);
+        var past = (await _client.GetFromJsonAsync<JsonElement>(new Uri("/api/streams/past", UriKind.Relative))).GetProperty("items")[0];
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/streams/{past.GetProperty("id").GetGuid()}")
+        {
+            // Date and time are ignored for a past broadcast: they came from Twitch.
+            Content = JsonContent.Create(new { title = "Phasmo nightmare", categoryId = _categoryId, date = "2026-12-31", time = "09:00", durationMin = 60, status = "scheduled", description = "With subs", tags = new[] { "Horror" }, postDiscordAlert = false }),
+        };
+        request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{past.GetProperty("etag").GetString()}\""));
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var corrected = await Json(response);
+        corrected.GetProperty("title").GetString().ShouldBe("Phasmo nightmare");
+        corrected.GetProperty("category").GetProperty("name").GetString().ShouldBe("Lethal Company");
+        corrected.GetProperty("status").GetString().ShouldBe("ended");
+        corrected.GetProperty("startsAt").GetDateTimeOffset().ShouldBe(past.GetProperty("startsAt").GetDateTimeOffset());
+        corrected.GetProperty("durationMin").GetInt32().ShouldBe(past.GetProperty("durationMin").GetInt32());
+        (await Outbox()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Past_streams_carry_their_stats()
+    {
+        var id = await Db(async c =>
+        {
+            var s = Broadcast.FromTwitchBroadcast("40000099", "Measured", _factory.Clock.GetUtcNow().AddDays(-1), TimeSpan.FromMinutes(120), await c.Users.Select(u => u.Id).SingleAsync());
+            c.Streams.Add(s);
+            c.StreamStats.Add(StreamStats.FromImport(s.Id, 212.4m, 388, 41, 4210, 120, _factory.Clock.GetUtcNow()));
+            await c.SaveChangesAsync();
+            return s.Id;
+        });
+
+        var stats = (await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/streams/{id}", UriKind.Relative))).GetProperty("stats");
+
+        stats.GetProperty("avgViewers").GetDecimal().ShouldBe(212.4m);
+        stats.GetProperty("peakViewers").GetInt32().ShouldBe(388);
+        stats.GetProperty("followersGained").GetInt32().ShouldBe(41);
     }
 
     [Fact]
