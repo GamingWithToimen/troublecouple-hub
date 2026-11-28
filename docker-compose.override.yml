@@ -7,7 +7,10 @@ services:
   api:
     image: mcr.microsoft.com/dotnet/sdk:10.0
     working_dir: /src/server
-    command: ["dotnet", "watch", "run", "--project", "src/TroubleCouple.Api", "--no-launch-profile", "--urls", "http://0.0.0.0:5080"]
+    # A code change restarts the API instead of hot-reloading it: hot reload once crashed the compiler and left no API
+    # (the SPA then shows "Expected JSON … got text/plain"), and the EventSub socket and pollers need a clean start anyway.
+    command: ["dotnet", "watch", "run", "--no-hot-reload", "--project", "src/TroubleCouple.Api", "--no-launch-profile", "--urls", "http://0.0.0.0:5080"]
+    restart: unless-stopped
     env_file: .env
     environment:
       ASPNETCORE_ENVIRONMENT: Development
