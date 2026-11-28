@@ -8,6 +8,7 @@ import { AppShell } from "./AppShell";
 import { AuthGuard } from "./AuthGuard";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { StreamsPage } from "../features/streams/StreamsPage";
+import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
 
 // Every page exists as a placeholder in Phase 1; each phase replaces its placeholder with the real page.
 export function AppRoutes() {
@@ -22,7 +23,7 @@ export function AppRoutes() {
         <Route path="community" element={<PlaceholderPage icon="users" phase={8} description="Followers, subscribers and Discord members in one list, with moderation." what="Members, the AutoMod queue and recent activity arrive with community and moderation." />} />
         <Route path="discord" element={<PlaceholderPage icon="discord" phase={7} description="Server stats, stream notifications and TC Bot." what="Connect Discord and TC Bot in this phase." />} />
         <Route path="sessions" element={<PlaceholderPage icon="pad" phase={9} description="Play with your community. Sessions show up in Discord and players get a reminder 30 minutes before start." what="Gaming sessions with slots, waitlists and Discord join buttons." />} />
-        <Route path="analytics" element={<PlaceholderPage icon="chart" phase={5} description="See what works: viewers, followers, categories and your best streams." what="Charts fill as streams happen; Twitch has no history from before the hub." />} />
+        <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="settings/:tab?" element={<SettingsPage />} />
         <Route path="design-system" element={<DesignSystemPage />} />
         <Route path="*" element={<NotFoundPage />} />

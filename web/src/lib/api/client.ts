@@ -67,6 +67,13 @@ async function request<T>(method: string, path: string, body: unknown, signal?: 
  */
 export const apiGet = <T,>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal);
 
+/** A text resource such as a CSV export (same origin, same error handling as JSON for failures). */
+export async function apiGetText(path: string): Promise<string> {
+  const response = await fetch(path, { credentials: "same-origin" });
+  if (!response.ok) throw new ApiError(response.status, `Request failed (${response.status})`);
+  return response.text();
+}
+
 /** POST / PUT / PATCH / DELETE with the antiforgery header. */
 export const apiSend = <T = void,>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, headers?: Record<string, string>) =>
   request<T>(method, path, body, undefined, headers);
