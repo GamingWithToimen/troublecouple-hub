@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { fmt } from "../../components/data/LineChart";
 import { GameArt } from "../../components/media/GameArt";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
@@ -111,9 +112,9 @@ export function StreamDetail({ stream: s, onEdit, onDuplicate, onPublish, onRetr
         {past && s.stats ? (
           <>
             <dt>Average</dt>
-            <dd className="num">{s.stats.avgViewers.toLocaleString("en-US")} viewers</dd>
+            <dd className="num">{fmt(s.stats.avgViewers)} viewers</dd>
             <dt>Peak</dt>
-            <dd className="num">{s.stats.peakViewers.toLocaleString("en-US")} viewers</dd>
+            <dd className="num">{fmt(s.stats.peakViewers)} viewers</dd>
             <dt>Followers</dt>
             <dd className="num">+{s.stats.followersGained}</dd>
           </>

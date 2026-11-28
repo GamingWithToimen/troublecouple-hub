@@ -69,6 +69,9 @@ export const until = (d: Date, now: Date = new Date()) => {
   return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h ${m % 60}m`;
 };
 
+/** Whole minutes since an instant (a live stream's running time); never negative. */
+export const minutesSince = (d: Date, now: Date = new Date()) => Math.max(0, Math.floor((now.getTime() - d.getTime()) / 6e4));
+
 export const durf = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 
 /** The calendar's days (yyyy-mm-dd), Monday first, whole weeks around the month. */

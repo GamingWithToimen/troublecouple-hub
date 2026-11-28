@@ -136,3 +136,20 @@ test("the sidebar shows the real Twitch state, the next stream and what needs at
   expect(await screen.findByTitle("Twitch: Connected")).toBeInTheDocument();
   expect(screen.getByText("Draft night").closest(".nextcard")).toHaveAttribute("href", "/streams?stream=s2");
 });
+
+test("while live the sidebar marks Overview LIVE and the card shows the live stream", async () => {
+  vi.useFakeTimers({ now: new Date("2026-11-28T13:50:00Z"), toFake: ["Date"] });
+  signedIn({
+    "GET /api/live": () =>
+      jsonResponse({ live: true, streamId: "s9", title: "Quota or divorce", categoryName: "Lethal Company", startedAt: "2026-11-28T12:38:00Z", viewers: 236, chatPerMinute: 48, followsThisStream: 12 }),
+  });
+  renderAt("/streams");
+
+  const nav = screen.getByRole("navigation", { name: "Main navigation" });
+  expect(await within(nav).findByText("LIVE")).toHaveClass("ct", "live");
+  expect(within(nav).getByText("LIVE").closest("a")).toHaveAttribute("href", "/");
+  const card = screen.getByText("Quota or divorce").closest(".nextcard");
+  expect(card).toHaveAttribute("href", "/streams?stream=s9");
+  expect(card).toHaveTextContent("236 watching · 1h 12m");
+  vi.useRealTimers();
+});

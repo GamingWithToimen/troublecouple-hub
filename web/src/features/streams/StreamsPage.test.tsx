@@ -262,3 +262,14 @@ test("a stream that happened shows it was broadcast on Twitch", async () => {
   expect(await screen.findByText("Streamed on Twitch")).toBeInTheDocument();
   expect(screen.queryByText("Not on Twitch")).not.toBeInTheDocument();
 });
+
+test("an ended stream shows its average, peak and followers", async () => {
+  const past = stream({ id: "p2", title: "Measured night", status: "ended", twitchStreamId: "40000099", startsAt: "2026-11-24T18:00:00Z", stats: { avgViewers: 212.4, peakViewers: 1388, followersGained: 41, chatMessages: 4210 } });
+  open("/streams?stream=p2", {}, [past]);
+
+  const detail = await screen.findByRole("heading", { name: "Measured night" });
+  const panel = detail.parentElement as HTMLElement;
+  expect(within(panel).getByText("Average").nextElementSibling).toHaveTextContent("212 viewers");
+  expect(within(panel).getByText("Peak").nextElementSibling).toHaveTextContent("1,388 viewers");
+  expect(within(panel).getByText("Followers").nextElementSibling).toHaveTextContent("+41");
+});

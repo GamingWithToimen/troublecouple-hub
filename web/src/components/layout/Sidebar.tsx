@@ -2,8 +2,9 @@ import { NavLink } from "react-router";
 import { NAV } from "../../app/navigation";
 import { Icon } from "../ui/Icon";
 import { useIntegrations } from "../../features/settings/api";
+import { useLive } from "../../features/live/api";
 import { categoryName, useUpcoming } from "../../features/streams/api";
-import { fd, ft, rel } from "../../features/streams/format";
+import { durf, fd, ft, minutesSince, rel } from "../../features/streams/format";
 import { IntegrationStatusPill } from "./IntegrationBanner";
 
 /** Nav badges only ever mean "needs your attention" (prototype counts()). */
@@ -18,9 +19,22 @@ function useNavCounts(): Record<string, [number, string]> {
   return { "/streams": [drafts, "drafts to publish"], "/settings": [attention, "integrations need attention"] };
 }
 
-/** The sidebar card with the next planned stream (prototype #nextcard). */
+/** The sidebar card (prototype #nextcard): the live stream while live, otherwise the next planned stream. */
 function NextCard() {
+  const live = useLive().data;
   const next = useUpcoming().data?.[0];
+  if (live?.live) {
+    const minutes = live.startedAt ? minutesSince(new Date(live.startedAt)) : 0;
+    return (
+      <NavLink className="nextcard" to={live.streamId ? `/streams?stream=${live.streamId}` : "/"}>
+        <span className="bd live">Live</span>
+        <b>{live.title ?? "Live on Twitch"}</b>
+        <span className="dim">
+          {live.viewers.toLocaleString("en-US")} watching · {durf(minutes)}
+        </span>
+      </NavLink>
+    );
+  }
   if (!next) return null;
   const d = new Date(next.startsAt);
   const r = rel(d);
@@ -43,6 +57,7 @@ interface SidebarProps {
 /** Full sidebar, 76px icon rail (collapsed or ≤ 1100 px) or drawer (≤ 680 px); the CSS container queries pick the mode. */
 export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
   const counts = useNavCounts();
+  const live = useLive().data?.live === true;
   const integrations = useIntegrations().data;
   const twitchConnected = integrations?.find((i) => i.provider === "twitch")?.state === "connected";
   return (
@@ -63,7 +78,9 @@ export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
               <NavLink key={item.path} to={item.path} end={item.path === "/"} className={({ isActive }) => (isActive ? "ni on" : "ni")} data-label={item.label}>
                 <Icon name={item.icon} />
                 <span>{item.label}</span>
-                {(counts[item.path]?.[0] ?? 0) > 0 && (
+                {item.path === "/" && live ? (
+                  <b className="ct live">LIVE</b>
+                ) : (counts[item.path]?.[0] ?? 0) > 0 && (
                   <b className={item.path === "/settings" ? "ct warn" : "ct"} title={`${counts[item.path]?.[0]} ${counts[item.path]?.[1]}`} aria-label={`${counts[item.path]?.[0]} ${counts[item.path]?.[1]}`}>
                     {counts[item.path]?.[0]}
                   </b>
