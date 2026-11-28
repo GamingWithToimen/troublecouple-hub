@@ -9,7 +9,7 @@ switch ($Command) {
   'up'          { Invoke-In '.' { docker compose up -d } }
   'down'        { Invoke-In '.' { docker compose down } }
   'logs'        { Invoke-In '.' { docker compose logs -f } }
-  'migrate'     { Invoke-In '.' { docker compose exec api dotnet ef database update --project src/TroubleCouple.Infrastructure --startup-project src/TroubleCouple.Api } }
+  'migrate'     { Invoke-In '.' { docker compose exec api sh -c 'dotnet tool restore && dotnet ef database update --project src/TroubleCouple.Infrastructure --startup-project src/TroubleCouple.Api' } }
   'test-server' { Invoke-In 'server' { dotnet test } }
   'test-web'    { Invoke-In 'web' { npm test } }
   'test'        { Invoke-In 'server' { dotnet test }; Invoke-In 'web' { npm test } }

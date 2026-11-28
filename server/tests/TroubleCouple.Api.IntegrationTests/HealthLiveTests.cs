@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Shouldly;
 
 namespace TroubleCouple.Api.IntegrationTests;
@@ -40,10 +42,11 @@ public sealed class HealthTests(PostgresFixture db)
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
     }
 
-    private sealed class UnreachableDatabaseFactory : Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>
+    private sealed class UnreachableDatabaseFactory : WebApplicationFactory<Program>
     {
-        protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Default", "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2");
             builder.UseSetting("Database:MigrateOnStartup", "false");
         }

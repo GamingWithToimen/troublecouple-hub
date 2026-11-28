@@ -13,7 +13,7 @@ logs:          ## Follow logs of all services
 	$(COMPOSE) logs -f
 
 migrate:       ## Apply EF Core migrations to the compose database
-	$(COMPOSE) exec api dotnet ef database update --project src/TroubleCouple.Infrastructure --startup-project src/TroubleCouple.Api
+	$(COMPOSE) exec api sh -c "dotnet tool restore && dotnet ef database update --project src/TroubleCouple.Infrastructure --startup-project src/TroubleCouple.Api"
 
 test: test-server test-web
 
