@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { kf } from "../../components/data/LineChart";
 import { GameArt } from "../../components/media/GameArt";
-import { Badge } from "../../components/ui/Badge";
+import { Badge, STATUS_LABELS } from "../../components/ui/Badge";
 import { Icon } from "../../components/ui/Icon";
 import { rel } from "../streams/format";
 import type { Clip } from "./api";
@@ -58,7 +58,12 @@ function ClipCardBody({ clip: c }: { clip: Clip }) {
           <Badge tone={c.kind} style={DARK}>
             {c.kind === "clip" ? "Clip" : "Highlight"}
           </Badge>
-          {c.status !== "published" && <Badge status={c.status} style={DARK} />}
+          {/* As in the prototype's cards: the status word without the dot the Badge component adds. */}
+          {c.status !== "published" && (
+            <span className={`bd ${c.status}`} style={DARK}>
+              {STATUS_LABELS[c.status]}
+            </span>
+          )}
         </div>
         <span className="play">
           <Icon name="play" />

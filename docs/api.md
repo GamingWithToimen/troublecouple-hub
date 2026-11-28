@@ -86,14 +86,15 @@ Duplicate / Reschedule are client-side (prefill the form) and use `POST /api/str
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/clips?q=&type=&game=&status=&sort=new\|views\|eng&page=` | Filtered list + facet counts for the type segment | `clips.read` |
+| GET | `/api/clips?q=&type=all\|clip\|highlight&game=&status=all\|published\|processing\|draft\|archived&sort=new\|views\|fast&page=` | 24 per page → `{items, page, totalPages, total, matching, facets: {all, clips, highlights, games, totalViews}}`. Search covers title, clipper and game. `status=all` hides archived items. Facets count everything that is not archived. Unknown values → 400 naming the field | `clips.read` |
+| GET | `/api/clips/to-review` | `{count}` of processing + draft (nav badge, Overview quick action) | `clips.read` |
 | GET | `/api/clips/{id}` | Preview modal | `clips.read` |
-| PATCH | `/api/clips/{id}` | `{ status }` (not `processing`) | `clips.write` |
-| POST | `/api/clips/{id}/share` | Bot posts the clip in #clips | `clips.write` |
-| POST | `/api/clips/sync` | "Sync from Twitch" now | `clips.write` |
-| ~~POST~~ | ~~new highlight~~ | Not possible through the Twitch API (decision D4) | |
+| PATCH | `/api/clips/{id}` | `{ status }`: published, draft or archived (never `processing`, D6). Archiving a **highlight** queues `twitch.video.delete` 7 s later; changing it back inside that window cancels it | `clips.write` |
+| POST | `/api/clips/sync` | "Sync from Twitch" now (recent clips + highlights) → `{added, updated}`; 409 when Twitch is not connected or does not answer | `clips.write` |
+| POST | `/api/clips/{id}/share` | Bot posts the clip in #clips. **Discord phase**; the modal shows the button disabled until then | `clips.write` |
+| ~~POST~~ | ~~new highlight~~ | Not possible through the Twitch API (decision D4); "New highlight" opens Twitch's video producer | |
 
-`sort=eng` depends on decision D5 (likes).
+`sort=fast` ("Fastest start") orders by views in the first 24 hours (decision D5: clips have no likes). Realtime: the sync pushes `clipsChanged {added, title, creatorName}`.
 
 ## 8. Community and moderation
 
