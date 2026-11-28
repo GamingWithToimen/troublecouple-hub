@@ -61,9 +61,10 @@ export function StreamsPage() {
     [setParams],
   );
 
-  const select = (s: Stream) => {
+  // One URL update per action: two in a row would each start from the old URL and undo the other.
+  const select = (s: Stream, also: Record<string, string | null> = {}) => {
     const z = zoned(new Date(s.startsAt));
-    update({ stream: s.id, month: `${z.year}-${String(z.month + 1).padStart(2, "0")}`, view: null });
+    update({ stream: s.id, month: `${z.year}-${String(z.month + 1).padStart(2, "0")}`, view: null, ...also });
   };
 
   const closeForm = useCallback(() => {
@@ -72,8 +73,8 @@ export function StreamsPage() {
   }, [update]);
 
   const onSaved = (s: Stream, created: boolean) => {
-    closeForm();
-    select(s);
+    setMode(null);
+    select(s, { new: null, edit: null });
     const d = new Date(s.startsAt);
     toast({
       kind: "ok",
@@ -83,8 +84,8 @@ export function StreamsPage() {
   };
 
   const onDelete = (s: Stream) => {
-    closeForm();
-    update({ stream: null });
+    setMode(null);
+    update({ stream: null, new: null, edit: null });
     remove.mutate(s.id, {
       onSuccess: () =>
         toast({

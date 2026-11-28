@@ -210,3 +210,13 @@ test("Waiting to sync turns into the result without a reload", async () => {
   expect(await screen.findByText("Waiting to sync")).toBeInTheDocument();
   expect(await screen.findByText("Synced to Twitch", {}, { timeout: 8000 })).toBeInTheDocument();
 }, 10_000);
+
+test("saving a form opened from a link (?edit=1) closes it", async () => {
+  open("/streams?stream=s1&edit=1", { "PUT /api/streams/s1": () => jsonResponse({ ...SCHEDULED, title: "Renamed", etag: "42" }) });
+
+  const dialog = await screen.findByRole("dialog", { name: "Edit stream" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+  expect(await screen.findByText("Stream updated")).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
