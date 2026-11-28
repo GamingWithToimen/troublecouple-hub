@@ -1,0 +1,29 @@
+# Secrets and local configuration (never commit)
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+*.pem
+secrets/
+
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Node / web
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Editors and OS
+.vs/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
