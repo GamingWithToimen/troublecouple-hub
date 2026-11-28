@@ -6,7 +6,7 @@ import { Card, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Icon } from "../../components/ui/Icon";
 import { Skeleton } from "../../components/ui/Skeleton";
-import type { Stream } from "./api";
+import { categoryName, type Stream } from "./api";
 import { durf, fd, ft, rel } from "./format";
 
 const seed = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 0);
@@ -54,12 +54,12 @@ export function UpcomingTable({ streams, onSelect, onEdit }: { streams: Stream[]
                     <td>
                       <div className="who">
                         <div className="th" style={{ width: 64, flex: "none", borderRadius: 8 }}>
-                          <GameArt game={s.category.name} seed={seed(s.id) + 2} />
+                          <GameArt game={categoryName(s)} seed={seed(s.id) + 2} />
                         </div>
                         <div style={{ minWidth: 0 }}>
                           <b style={{ display: "block", whiteSpace: "normal", lineHeight: 1.3 }}>{s.title}</b>
                           <span className="dim" style={{ fontSize: 13 }}>
-                            {s.category.name}
+                            {categoryName(s)}
                           </span>
                         </div>
                       </div>
@@ -103,23 +103,36 @@ export function UpcomingTable({ streams, onSelect, onEdit }: { streams: Stream[]
   );
 }
 
-export function PastTable({ streams, onSelect }: { streams: Stream[] | undefined; onSelect: (s: Stream) => void }) {
+interface PastTableProps {
+  streams: Stream[] | undefined;
+  onSelect: (s: Stream) => void;
+  /** D27: bring in past broadcasts Twitch still keeps (7 days on Affiliate channels). */
+  onImport: () => void;
+  importing: boolean;
+}
+
+export function PastTable({ streams, onSelect, onImport, importing }: PastTableProps) {
   return (
     <Card>
       <CardHeader
         title="Past streams"
         action={
-          <Link className="linkish" to="/analytics">
-            Open analytics
-            <Icon name="right" size="sm" />
-          </Link>
+          <div className="row" style={{ gap: 12 }}>
+            <Button size="sm" icon="refresh" onClick={onImport} loading={importing}>
+              Import from Twitch
+            </Button>
+            <Link className="linkish" to="/analytics">
+              Open analytics
+              <Icon name="right" size="sm" />
+            </Link>
+          </div>
         }
       />
       {!streams ? (
         <Skeleton style={{ height: 120 }} />
       ) : streams.length === 0 ? (
         <EmptyState icon="clock" title="No past streams yet">
-          Streams you planned in the hub show up here after they start.
+          Streams show up here after they happen. Import from Twitch brings in the broadcasts of the last 7 days.
         </EmptyState>
       ) : (
         <div className="tw">
@@ -141,7 +154,7 @@ export function PastTable({ streams, onSelect }: { streams: Stream[] | undefined
                     <b>{s.title}</b>
                     <br />
                     <span className="dim" style={{ fontSize: 13 }}>
-                      {s.category.name}
+                      {categoryName(s)}
                     </span>
                   </td>
                   <td className="nw">{fd(new Date(s.startsAt))}</td>

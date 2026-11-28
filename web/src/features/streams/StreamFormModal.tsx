@@ -45,7 +45,7 @@ function initial(mode: StreamFormMode, now: Date): { input: StreamInput; categor
   return {
     input: {
       title: s.title,
-      categoryId: s.category.id,
+      categoryId: s.category?.id ?? null,
       date,
       time: s.time,
       durationMin: s.durationMin,

@@ -66,6 +66,7 @@ Information received:
 | D24 | Broadcaster token in Phase 3 | **Store it now.** Signing in with the troublecouple account requests the broadcaster scopes and stores the tokens encrypted (Data Protection, key ring encrypted with `DataProtection__KeyEncryptionKey`) in `integrations` | Part of Phase 4 item 1 (token storage) moves to Phase 3; no second sign-in later |
 | D25 | Team in Phase 3 | **Roles and permission policies in code (D3), no invitations yet.** The Team list shows the shared account | Invitations come when moderators are needed |
 | D26 | Avatar upload | **No upload in v1.** The Twitch profile picture is always used | No `avatar_path`, no upload endpoint; the Profile tab shows the Twitch picture only |
+| D27 | Past streams in Stream Management (28 Nov 2026) | **Both:** (1) "Import from Twitch" now (Phase 4): past broadcasts Twitch still keeps (7 days on Affiliate) become ended streams; a broadcast within −60/+120 min of a scheduled stream completes that stream (D10). Twitch VODs carry no game, so imported streams have no category ("Twitch broadcast"). (2) CSV import of the Creator Dashboard export (B11) in Phase 5, with avg/peak viewers and followers | `POST /api/streams/import`; `streams.category_id` nullable; duration check widened to 1–2880 min for real broadcasts; CSV import task added to Phase 5 |
 
 Also settled: no `mailpit` service in Docker Compose (D18b, no email in v1).
 

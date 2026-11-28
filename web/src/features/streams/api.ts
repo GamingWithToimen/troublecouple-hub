@@ -14,7 +14,8 @@ export type SyncStatus = "not_synced" | "pending" | "synced" | "failed";
 export interface Stream {
   id: string;
   title: string;
-  category: Category;
+  /** Null for broadcasts imported from Twitch: past broadcasts do not say which game was played (D27). */
+  category: Category | null;
   startsAt: string;
   /** yyyy-mm-dd and HH:mm in Amsterdam time, as the form edits them. */
   date: string;
@@ -92,3 +93,9 @@ export const useCancelStream = () => useStreamMutation(({ id, reason }: { id: st
 export const useDeleteStream = () => useStreamMutation((id: string) => apiSend("DELETE", `/api/streams/${id}`));
 export const useRestoreStream = () => useStreamMutation((id: string) => apiSend<Stream>("POST", `/api/streams/${id}/restore`));
 export const useRetrySync = () => useStreamMutation((id: string) => apiSend<Stream>("POST", `/api/streams/${id}/sync`));
+
+/** The game, or a neutral label for an imported broadcast without one. */
+export const categoryName = (s: Pick<Stream, "category">) => s.category?.name ?? "Twitch broadcast";
+
+export const useImportFromTwitch = () =>
+  useStreamMutation(() => apiSend<{ added: number; completed: number; alreadyKnown: number }>("POST", "/api/streams/import"));

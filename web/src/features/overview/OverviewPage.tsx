@@ -10,7 +10,7 @@ import { Icon, type IconName } from "../../components/ui/Icon";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { ApiError } from "../../lib/api/client";
 import { greeting } from "../../lib/greeting";
-import { useUpcoming, type Stream } from "../streams/api";
+import { categoryName, useUpcoming, type Stream } from "../streams/api";
 import { durf, fd, ft, rel, until } from "../streams/format";
 import { TwitchBanner } from "../streams/TwitchBanner";
 import { useWorkspace } from "../workspace/api";
@@ -169,7 +169,7 @@ function StreamConsole({ next, channel }: { next: Stream | undefined; channel: s
     <section className="card console" aria-label="Stream status">
       <div className="art">
         <div className="th">
-          <GameArt game={next?.category.name ?? "Variety"} seed={3} />
+          <GameArt game={next ? categoryName(next) : "Variety"} seed={3} />
         </div>
         <div className="liveband">
           <div className="row">
@@ -178,7 +178,7 @@ function StreamConsole({ next, channel }: { next: Stream | undefined; channel: s
             </Badge>
           </div>
           <div>
-            <div className="gname">{next?.category.name ?? "TroubleCouple"}</div>
+            <div className="gname">{next ? categoryName(next) : "TroubleCouple"}</div>
             <span className="pill" style={{ background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 12, padding: "2px 8px", borderRadius: 6, fontWeight: 600 }}>
               twitch.tv/{channel}
             </span>
@@ -201,7 +201,7 @@ function StreamConsole({ next, channel }: { next: Stream | undefined; channel: s
           <div className="meta">
             <span>
               <Icon name="pad" size="sm" />
-              {next.category.name}
+              {categoryName(next)}
             </span>
             <span>
               <Icon name="clock" size="sm" />

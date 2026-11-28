@@ -1,7 +1,7 @@
 import { Button } from "../../components/ui/Button";
 import { CardHeader } from "../../components/ui/Card";
 import { Skeleton } from "../../components/ui/Skeleton";
-import type { Stream } from "./api";
+import { categoryName, type Stream } from "./api";
 import { DAY_LONG, MONTH_LONG, ft, isoD, monthGrid } from "./format";
 
 interface CalendarProps {
@@ -91,7 +91,7 @@ export function Calendar({ year, month, today, streams, selectedId, onSelect, on
               {(byDay.get(day) ?? []).map((s) => (
                 <button key={s.id} type="button" className={`ev ${s.status}${s.id === selectedId ? " sel" : ""}`} title={s.title} onClick={() => onSelect(s)}>
                   <b>{ft(new Date(s.startsAt))}</b>
-                  {s.category.name}
+                  {categoryName(s)}
                 </button>
               ))}
             </div>

@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Icon } from "../../components/ui/Icon";
 import { useToast } from "../../components/ui/Toast";
-import { useCalendar, useCancelStream, useDeleteStream, usePast, usePublish, useRestoreStream, useRetrySync, useUpcoming, type Stream } from "./api";
+import { categoryName, useCalendar, useCancelStream, useImportFromTwitch, useDeleteStream, usePast, usePublish, useRestoreStream, useRetrySync, useUpcoming, type Stream } from "./api";
 import { Calendar } from "./Calendar";
 import { fd, ft, isoD, monthGrid, zoned } from "./format";
 import { StreamDetail } from "./StreamDetail";
@@ -36,6 +36,20 @@ export function StreamsPage() {
   const restore = useRestoreStream();
   const cancel = useCancelStream();
   const retry = useRetrySync();
+  const importer = useImportFromTwitch();
+
+  const onImport = () =>
+    importer.mutate(undefined, {
+      onSuccess: (r) =>
+        r.added + r.completed > 0
+          ? toast({
+              kind: "ok",
+              title: "Imported from Twitch",
+              body: [r.added && `${r.added} past ${r.added === 1 ? "broadcast" : "broadcasts"} added`, r.completed && `${r.completed} planned ${r.completed === 1 ? "stream" : "streams"} completed`].filter(Boolean).join(" · "),
+            })
+          : toast({ kind: "info", title: "Nothing new on Twitch", body: "Twitch keeps past broadcasts for 7 days. Older streams come from the Creator Dashboard export later." }),
+      onError: (e) => toast({ kind: "err", title: "Could not import from Twitch", body: e.message }),
+    });
 
   const known = [...(calendar.data?.streams ?? []), ...(upcoming.data ?? []), ...(past.data?.items ?? [])];
   const selectedId = params.get("stream");
@@ -79,7 +93,7 @@ export function StreamsPage() {
     toast({
       kind: "ok",
       title: !created ? "Stream updated" : s.status === "draft" ? "Draft saved" : "Stream scheduled",
-      body: `${fd(d)} at ${ft(d)} · ${s.category.name}${s.status === "draft" ? " · not visible on Twitch yet" : " · syncing to Twitch"}`,
+      body: `${fd(d)} at ${ft(d)} · ${categoryName(s)}${s.status === "draft" ? " · not visible on Twitch yet" : " · syncing to Twitch"}`,
     });
   };
 
@@ -204,7 +218,7 @@ export function StreamsPage() {
 
       <UpcomingTable streams={upcoming.data} onSelect={select} onEdit={(s) => setMode({ kind: "edit", stream: s })} />
 
-      {view === "list" && <PastTable streams={past.data?.items} onSelect={select} />}
+      {view === "list" && <PastTable streams={past.data?.items} onSelect={select} onImport={onImport} importing={importer.isPending} />}
 
       {formMode && (
         <StreamFormModal

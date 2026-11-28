@@ -2,7 +2,7 @@ import { NavLink } from "react-router";
 import { NAV } from "../../app/navigation";
 import { Icon } from "../ui/Icon";
 import { useIntegrations } from "../../features/settings/api";
-import { useUpcoming } from "../../features/streams/api";
+import { categoryName, useUpcoming } from "../../features/streams/api";
 import { fd, ft, rel } from "../../features/streams/format";
 import { IntegrationStatusPill } from "./IntegrationBanner";
 
@@ -29,7 +29,7 @@ function NextCard() {
       <span className="dim">Next stream · {r === "Today" || r === "Tomorrow" ? r : fd(d)}</span>
       <b>{next.title}</b>
       <span className="dim">
-        {ft(d)} · {next.category.name}
+        {ft(d)} · {categoryName(next)}
       </span>
     </NavLink>
   );

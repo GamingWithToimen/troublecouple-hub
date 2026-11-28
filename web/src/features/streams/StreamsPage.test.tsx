@@ -220,3 +220,17 @@ test("saving a form opened from a link (?edit=1) closes it", async () => {
   expect(await screen.findByText("Stream updated")).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
+
+test("Import from Twitch brings in past broadcasts and reports what changed", async () => {
+  const api = open("/streams?view=list", {
+    "GET /api/streams/past": () => jsonResponse({ items: [stream({ id: "p1", title: "Surprise Just Chatting", status: "ended", category: null, startsAt: "2026-11-24T18:00:00Z" })], page: 1, totalPages: 1 }),
+    "POST /api/streams/import": () => jsonResponse({ added: 1, completed: 1, alreadyKnown: 0 }),
+  });
+
+  expect(await screen.findByText("Twitch broadcast")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Import from Twitch" }));
+
+  expect(await screen.findByText("Imported from Twitch")).toBeInTheDocument();
+  expect(screen.getByText("1 past broadcast added · 1 planned stream completed")).toBeInTheDocument();
+  expect(api.mock.calls.some(([url, init]) => url === "/api/streams/import" && init?.method === "POST")).toBe(true);
+});

@@ -4,7 +4,7 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Icon } from "../../components/ui/Icon";
-import type { Stream } from "./api";
+import { categoryName, type Stream } from "./api";
 import { DAY_LONG, MONTH_LONG, durf, ft, zoned } from "./format";
 
 interface StreamDetailProps {
@@ -67,16 +67,16 @@ export function StreamDetail({ stream: s, onEdit, onDuplicate, onPublish, onRetr
   return (
     <>
       <div className="th">
-        <GameArt game={s.category.name} seed={seed(s.id) + 2} />
+        <GameArt game={categoryName(s)} seed={seed(s.id) + 2} />
         <div className="ov">
-          <span className="pill">{s.category.name}</span>
+          <span className="pill">{categoryName(s)}</span>
           <Badge status={s.status} />
         </div>
       </div>
       <h3 style={{ fontSize: 18, marginBottom: 14 }}>{s.title}</h3>
       <dl className="dl2">
         <dt>Category</dt>
-        <dd>{s.category.name}</dd>
+        <dd>{categoryName(s)}</dd>
         <dt>Date</dt>
         <dd>
           {DAY_LONG[z.weekday]} {z.day} {MONTH_LONG[z.month]}
