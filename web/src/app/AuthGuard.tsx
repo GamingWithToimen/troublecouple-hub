@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
@@ -7,6 +7,7 @@ import { Spinner } from "../components/ui/Skeleton";
 import { useSession } from "../features/auth/api";
 import { usePreferences, type Preferences } from "../hooks/usePreferences";
 import { apiGet, apiSend } from "../lib/api/client";
+import { connectRealtime } from "../lib/realtime";
 
 /** Every hub page needs the session; signed-out visitors go to /sign-in and come back afterwards. */
 export function AuthGuard() {
@@ -36,6 +37,7 @@ export function AuthGuard() {
   return (
     <>
       <PreferencesSync />
+      <Realtime />
       <Outlet />
     </>
   );
@@ -68,5 +70,12 @@ function PreferencesSync() {
     });
   }, [preferences]);
 
+  return null;
+}
+
+/** One SignalR connection while signed in (architecture.md §7). Unit tests run without a server, so it stays off there. */
+function Realtime() {
+  const client = useQueryClient();
+  useEffect(() => (import.meta.env.MODE === "test" ? undefined : connectRealtime(client)), [client]);
   return null;
 }

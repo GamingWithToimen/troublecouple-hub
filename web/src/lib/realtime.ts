@@ -1,0 +1,63 @@
+import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
+import type { QueryClient } from "@tanstack/react-query";
+
+/** The live console's numbers (GET /api/live and the liveStats message). */
+export interface LiveStats {
+  live: boolean;
+  streamId: string | null;
+  title: string | null;
+  categoryName: string | null;
+  startedAt: string | null;
+  viewers: number;
+  chatPerMinute: number;
+  followsThisStream: number;
+}
+
+export const LIVE_KEY = ["live"];
+
+/**
+ * Maps a server message to the cache (architecture.md §7): most messages only invalidate, so REST stays the single
+ * source of data; liveStats carries the numbers itself because they change every minute.
+ */
+export function applyRealtime(client: QueryClient, message: string, payload?: unknown) {
+  switch (message) {
+    case "liveStatusChanged":
+      void client.invalidateQueries({ queryKey: LIVE_KEY });
+      void client.invalidateQueries({ queryKey: ["streams"] });
+      void client.invalidateQueries({ queryKey: ["analytics"] });
+      break;
+    case "liveStats":
+      client.setQueryData(LIVE_KEY, payload as LiveStats);
+      break;
+    case "syncStatusChanged":
+      void client.invalidateQueries({ queryKey: ["streams"] });
+      break;
+  }
+}
+
+/** Opens /hubs/live with the session cookie and keeps it open; returns a function that closes it. */
+export function connectRealtime(client: QueryClient): () => void {
+  const connection = new HubConnectionBuilder()
+    .withUrl("/hubs/live")
+    .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+    .configureLogging(LogLevel.Warning)
+    .build();
+
+  for (const message of ["liveStatusChanged", "liveStats", "syncStatusChanged"]) {
+    connection.on(message, (payload?: unknown) => applyRealtime(client, message, payload));
+  }
+  // Messages sent while disconnected are gone: refresh what they would have changed.
+  connection.onreconnected(() => applyRealtime(client, "liveStatusChanged"));
+
+  let stopped = false;
+  const start = () => {
+    connection.start().catch(() => {
+      if (!stopped) setTimeout(start, 10_000);
+    });
+  };
+  start();
+  return () => {
+    stopped = true;
+    void connection.stop();
+  };
+}
