@@ -45,13 +45,22 @@ export interface StreamInput {
 
 const STREAMS = ["streams"];
 
+/** While a change is on its way to Twitch, keep asking so "Waiting to sync" turns into the result by itself. */
+const whileSyncing = (streams: Stream[] | undefined) => (streams?.some((s) => s.syncStatus === "pending") ? 3000 : false);
+
 export const useCalendar = (from: string, to: string) =>
   useQuery({
     queryKey: [...STREAMS, "range", from, to],
     queryFn: ({ signal }) => apiGet<{ streams: Stream[]; sessions: unknown[] }>(`/api/streams?from=${from}&to=${to}`, signal),
+    refetchInterval: (q) => whileSyncing(q.state.data?.streams),
   });
 
-export const useUpcoming = () => useQuery({ queryKey: [...STREAMS, "upcoming"], queryFn: ({ signal }) => apiGet<Stream[]>("/api/streams/upcoming", signal) });
+export const useUpcoming = () =>
+  useQuery({
+    queryKey: [...STREAMS, "upcoming"],
+    queryFn: ({ signal }) => apiGet<Stream[]>("/api/streams/upcoming", signal),
+    refetchInterval: (q) => whileSyncing(q.state.data),
+  });
 
 export const usePast = (enabled: boolean) =>
   useQuery({

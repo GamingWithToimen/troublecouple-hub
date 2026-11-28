@@ -424,6 +424,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("post_discord_alert");
 
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");

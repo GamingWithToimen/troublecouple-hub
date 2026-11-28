@@ -197,3 +197,16 @@ test("the list view adds past streams", async () => {
   expect(await screen.findByText("Last week")).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "November 2026" })).not.toBeInTheDocument();
 });
+
+test("Waiting to sync turns into the result without a reload", async () => {
+  // Twitch confirms after the first round of requests; the page keeps asking while a stream is pending.
+  let calls = 0;
+  const now = () => (++calls > 2 ? stream({}) : stream({ syncStatus: "pending" }));
+  open("/streams?stream=s1", {
+    "GET /api/streams": () => jsonResponse({ streams: [now()], sessions: [] }),
+    "GET /api/streams/upcoming": () => jsonResponse([now()]),
+  });
+
+  expect(await screen.findByText("Waiting to sync")).toBeInTheDocument();
+  expect(await screen.findByText("Synced to Twitch", {}, { timeout: 8000 })).toBeInTheDocument();
+}, 10_000);

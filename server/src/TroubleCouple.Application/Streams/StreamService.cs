@@ -215,7 +215,7 @@ public sealed class StreamService(IAppDbContext db, TimeProvider clock)
 
     private static void CheckEtag(Broadcast stream, string? ifMatch)
     {
-        if (ifMatch is null || ifMatch.Trim('"', ' ', 'W', '/') != stream.Version.ToString(CultureInfo.InvariantCulture))
+        if (ifMatch is null || ifMatch.Trim('"', ' ', 'W', '/') != stream.Revision.ToString(CultureInfo.InvariantCulture))
         {
             throw new PreconditionFailedException(Changed);
         }
@@ -277,7 +277,7 @@ public sealed class StreamService(IAppDbContext db, TimeProvider clock)
             return new StreamDto(
                 s.Id, s.Title, categories[s.CategoryId], s.StartsAt, date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 time.ToString("HH:mm", CultureInfo.InvariantCulture), s.DurationMin, s.Status, s.Description, s.Tags, s.PostDiscordAlert,
-                s.CancelReason, s.SyncStatus, s.SyncError, null, s.Version.ToString(CultureInfo.InvariantCulture));
+                s.CancelReason, s.SyncStatus, s.SyncError, null, s.Revision.ToString(CultureInfo.InvariantCulture));
         })];
     }
 }

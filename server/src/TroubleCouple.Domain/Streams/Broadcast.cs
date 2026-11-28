@@ -77,8 +77,14 @@ public sealed class Broadcast : Entity, IAuditable
 
     public DateTimeOffset? DeletedAt { get; private set; }
 
-    /// <summary>PostgreSQL xmin: changes on every update and becomes the ETag for If-Match (api.md §1).</summary>
+    /// <summary>PostgreSQL xmin: guards against two writes racing in the database.</summary>
     public uint Version { get; private set; }
+
+    /// <summary>
+    /// The ETag for If-Match (api.md §1): counts changes people make, not the sync results the outbox records,
+    /// so a form opened before Twitch confirmed the stream can still be saved.
+    /// </summary>
+    public int Revision { get; private set; } = 1;
 
     public DateTimeOffset CreatedAt { get; set; }
 
@@ -104,6 +110,7 @@ public sealed class Broadcast : Entity, IAuditable
     {
         EnsurePlanned();
         Apply(details, now);
+        Revision++;
         QueueSyncIfNeeded();
     }
 
@@ -116,6 +123,7 @@ public sealed class Broadcast : Entity, IAuditable
 
         EnsureFuture(StartsAt, now);
         Status = BroadcastStatuses.Scheduled;
+        Revision++;
         QueueSyncIfNeeded();
     }
 
@@ -124,6 +132,7 @@ public sealed class Broadcast : Entity, IAuditable
         EnsurePlanned();
         Status = BroadcastStatuses.Cancelled;
         CancelReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        Revision++;
         QueueSyncIfNeeded();
     }
 
@@ -135,6 +144,7 @@ public sealed class Broadcast : Entity, IAuditable
         }
 
         DeletedAt = now;
+        Revision++;
     }
 
     public void Restore(DateTimeOffset now)
@@ -145,6 +155,7 @@ public sealed class Broadcast : Entity, IAuditable
         }
 
         DeletedAt = null;
+        Revision++;
     }
 
     public void SetSegment(string? segmentId) => TwitchSegmentId = segmentId;

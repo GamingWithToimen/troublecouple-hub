@@ -126,6 +126,21 @@ public sealed class StreamsEndpointsTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Edit_after_the_outbox_synced_the_stream_keeps_the_etag()
+    {
+        // Found in the real exit check: syncing to Twitch must not count as "changed in another tab".
+        var stream = await Create();
+        _factory.Twitch.On("POST api.twitch.tv/helix/schedule/segment", HttpStatusCode.OK, """{"data":{"segments":[{"id":"seg-1"}]}}""");
+        await _factory.Services.GetRequiredService<TroubleCouple.Infrastructure.Outbox.OutboxProcessor>().RunOnceAsync(CancellationToken.None);
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/streams/{stream.GetProperty("id").GetGuid()}") { Content = JsonContent.Create(Body(title: "Renamed", category: _categoryId)) };
+        request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{stream.GetProperty("etag").GetString()}\""));
+        var edited = await _client.SendAsync(request);
+
+        edited.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Stale_etag_is_rejected_with_412()
     {
         var stream = await Create();
