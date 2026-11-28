@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Domain.Auditing;
+using TroubleCouple.Domain.Integrations;
+using TroubleCouple.Domain.Users;
 using TroubleCouple.Domain.Workspaces;
 using TroubleCouple.Infrastructure.Identity;
 
@@ -13,6 +16,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<User, Role, Guid>(options), IAppDbContext, IDataProtectionKeyContext
 {
     public DbSet<Workspace> Workspaces => Set<Workspace>();
+
+    public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
+
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
+
+    public DbSet<Integration> Integrations => Set<Integration>();
+
+    public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
