@@ -131,6 +131,9 @@ export function StreamDetail({ stream: s, onEdit, onDuplicate, onPublish, onRetr
       <div className="row" style={{ marginTop: 18 }}>
         {past ? (
           <>
+            <Button variant="primary" icon="edit" onClick={() => onEdit(s)}>
+              Edit
+            </Button>
             <Link className="btn" to="/analytics">
               <Icon name="chart" />
               View analytics

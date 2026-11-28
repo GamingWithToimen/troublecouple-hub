@@ -234,3 +234,23 @@ test("Import from Twitch brings in past broadcasts and reports what changed", as
   expect(screen.getByText("1 past broadcast added · 1 planned stream completed")).toBeInTheDocument();
   expect(api.mock.calls.some(([url, init]) => url === "/api/streams/import" && init?.method === "POST")).toBe(true);
 });
+
+test("a past stream can be corrected: game, title and notes, not its times", async () => {
+  const pastStream = stream({ id: "p1", title: "BIRTHDAY STREAM", status: "ended", category: null, startsAt: "2026-11-24T18:00:00Z", date: "2026-11-24", time: "19:00", durationMin: 90 });
+  const api = open("/streams?stream=p1", { "PUT /api/streams/p1": (init) => jsonResponse({ ...pastStream, ...(JSON.parse(String(init?.body)) as object), category: CATEGORY }) }, [pastStream]);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const dialog = await screen.findByRole("dialog", { name: "Edit past stream" });
+  expect(within(dialog).queryByLabelText("Date")).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole("button", { name: "Cancel stream" })).not.toBeInTheDocument();
+  expect(within(dialog).getByText("Tue 24 Nov · 19:00 · 1h 30m")).toBeInTheDocument();
+
+  await userEvent.clear(within(dialog).getByLabelText("Stream title"));
+  await userEvent.type(within(dialog).getByLabelText("Stream title"), "Birthday stream");
+  await userEvent.click(within(dialog).getByRole("combobox", { name: "Category" }));
+  await userEvent.click(await within(dialog).findByRole("option", { name: "Lethal Company" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+  await waitFor(() => expect(body(api, "PUT", "/api/streams/p1")).toMatchObject({ title: "Birthday stream", categoryId: "c1" }));
+  expect(await screen.findByText("Stream updated")).toBeInTheDocument();
+});

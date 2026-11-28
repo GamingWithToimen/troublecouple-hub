@@ -93,7 +93,7 @@ export function StreamsPage() {
     toast({
       kind: "ok",
       title: !created ? "Stream updated" : s.status === "draft" ? "Draft saved" : "Stream scheduled",
-      body: `${fd(d)} at ${ft(d)} · ${categoryName(s)}${s.status === "draft" ? " · not visible on Twitch yet" : " · syncing to Twitch"}`,
+      body: `${fd(d)} at ${ft(d)} · ${categoryName(s)}${s.status === "ended" ? "" : s.status === "draft" ? " · not visible on Twitch yet" : " · syncing to Twitch"}`,
     });
   };
 

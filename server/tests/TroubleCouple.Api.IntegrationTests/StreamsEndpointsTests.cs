@@ -304,6 +304,31 @@ public sealed class StreamsEndpointsTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_past_broadcast_can_be_corrected_without_reaching_twitch()
+    {
+        _factory.Twitch.On(Videos, HttpStatusCode.OK, PastJson);
+        await _client.PostAsync(new Uri("/api/streams/import", UriKind.Relative), null);
+        var past = (await _client.GetFromJsonAsync<JsonElement>(new Uri("/api/streams/past", UriKind.Relative))).GetProperty("items")[0];
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/streams/{past.GetProperty("id").GetGuid()}")
+        {
+            // Date and time are ignored for a past broadcast: they came from Twitch.
+            Content = JsonContent.Create(new { title = "Phasmo nightmare", categoryId = _categoryId, date = "2026-12-31", time = "09:00", durationMin = 60, status = "scheduled", description = "With subs", tags = new[] { "Horror" }, postDiscordAlert = false }),
+        };
+        request.Headers.IfMatch.Add(new EntityTagHeaderValue($"\"{past.GetProperty("etag").GetString()}\""));
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var corrected = await Json(response);
+        corrected.GetProperty("title").GetString().ShouldBe("Phasmo nightmare");
+        corrected.GetProperty("category").GetProperty("name").GetString().ShouldBe("Lethal Company");
+        corrected.GetProperty("status").GetString().ShouldBe("ended");
+        corrected.GetProperty("startsAt").GetDateTimeOffset().ShouldBe(past.GetProperty("startsAt").GetDateTimeOffset());
+        corrected.GetProperty("durationMin").GetInt32().ShouldBe(past.GetProperty("durationMin").GetInt32());
+        (await Outbox()).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Import_explains_when_twitch_is_not_connected()
     {
         await Db(c => c.Database.ExecuteSqlRawAsync("UPDATE integrations SET state = 'disconnected'"));

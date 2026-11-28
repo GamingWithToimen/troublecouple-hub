@@ -193,6 +193,25 @@ public sealed class Broadcast : Entity, IAuditable
         SyncError = null;
     }
 
+    /// <summary>
+    /// Fixes the record of a stream that already happened on Twitch: game, title, notes. Its times came from Twitch
+    /// and stay as they are, and nothing is sent to the Twitch schedule.
+    /// </summary>
+    public void CorrectRecord(string? title, Guid? categoryId, string? description, IReadOnlyList<string> tags)
+    {
+        if (Status != BroadcastStatuses.Ended)
+        {
+            throw new InvalidOperationException("Only streams that have ended can be corrected this way.");
+        }
+
+        var (t, d, tagList) = ValidateText(title, description, tags);
+        Title = t;
+        CategoryId = categoryId;
+        Description = d;
+        Tags = tagList;
+        Revision++;
+    }
+
     public void SetSegment(string? segmentId) => TwitchSegmentId = segmentId;
 
     public void MarkSyncPending()
@@ -242,9 +261,9 @@ public sealed class Broadcast : Entity, IAuditable
         }
     }
 
-    private void Apply(BroadcastDetails d, DateTimeOffset now)
+    private static (string Title, string Description, List<string> Tags) ValidateText(string? rawTitle, string? rawDescription, IReadOnlyList<string> rawTags)
     {
-        var title = d.Title?.Trim() ?? string.Empty;
+        var title = rawTitle?.Trim() ?? string.Empty;
         if (title.Length == 0)
         {
             throw new DomainValidationException("title", "Give the stream a title so viewers know what to expect");
@@ -255,6 +274,25 @@ public sealed class Broadcast : Entity, IAuditable
             throw new DomainValidationException("title", "Use at most 140 characters");
         }
 
+        var description = rawDescription?.Trim() ?? string.Empty;
+        if (description.Length > MaxDescription)
+        {
+            throw new DomainValidationException("description", "Keep the description to 300 characters");
+        }
+
+        var tags = rawTags.Select(t => t.Trim()).Where(t => t.Length > 0).DistinctBy(t => t.ToLowerInvariant()).ToList();
+        if (tags.Count > MaxTags || tags.Any(t => t.Length > MaxTagLength))
+        {
+            throw new DomainValidationException("tags", "Use up to 10 tags of 25 characters or less");
+        }
+
+        return (title, description, tags);
+    }
+
+    private void Apply(BroadcastDetails d, DateTimeOffset now)
+    {
+        var (title, description, tags) = ValidateText(d.Title, d.Description, d.Tags);
+
         if (d.CategoryId == Guid.Empty)
         {
             throw new DomainValidationException("categoryId", "Choose a category");
@@ -264,18 +302,6 @@ public sealed class Broadcast : Entity, IAuditable
         if (d.DurationMin is < MinDuration or > MaxDuration)
         {
             throw new DomainValidationException("durationMin", "Choose a length between 1 and 12 hours");
-        }
-
-        var description = d.Description?.Trim() ?? string.Empty;
-        if (description.Length > MaxDescription)
-        {
-            throw new DomainValidationException("description", "Keep the description to 300 characters");
-        }
-
-        var tags = d.Tags.Select(t => t.Trim()).Where(t => t.Length > 0).DistinctBy(t => t.ToLowerInvariant()).ToList();
-        if (tags.Count > MaxTags || tags.Any(t => t.Length > MaxTagLength))
-        {
-            throw new DomainValidationException("tags", "Use up to 10 tags of 25 characters or less");
         }
 
         Title = title;

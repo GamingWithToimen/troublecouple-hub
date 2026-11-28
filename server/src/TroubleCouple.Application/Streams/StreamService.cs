@@ -78,11 +78,29 @@ public sealed class StreamService(IAppDbContext db, TimeProvider clock)
     {
         var stream = await LoadAsync(id, cancellationToken);
         CheckEtag(stream, ifMatch);
+        if (stream.Status == BroadcastStatuses.Ended)
+        {
+            return await CorrectPastAsync(stream, request, cancellationToken);
+        }
+
         var now = clock.GetUtcNow();
         var details = await DetailsAsync(request, cancellationToken);
         Domain(() => stream.Update(details, now));
         await MarkCategoryUsedAsync(details.CategoryId, now, cancellationToken);
         await QueueUpsertAsync(stream, now, cancellationToken);
+        await SaveAsync(cancellationToken);
+        return await ToDtoAsync(stream, cancellationToken);
+    }
+
+    /// <summary>A stream that already happened: game, title and notes can be fixed; its times came from Twitch.</summary>
+    private async Task<StreamDto> CorrectPastAsync(Broadcast stream, StreamRequest request, CancellationToken cancellationToken)
+    {
+        if (request.CategoryId is { } c && !await db.Categories.AnyAsync(x => x.Id == c, cancellationToken))
+        {
+            throw new ValidationException(new Dictionary<string, string[]> { ["categoryId"] = ["Choose a category"] });
+        }
+
+        Domain(() => stream.CorrectRecord(request.Title, request.CategoryId, request.Description, request.Tags ?? []));
         await SaveAsync(cancellationToken);
         return await ToDtoAsync(stream, cancellationToken);
     }
