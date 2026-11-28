@@ -6,7 +6,9 @@ const wrapper = ({ children }: { children: ReactNode }) => <PreferencesProvider>
 const root = () => document.documentElement;
 
 afterEach(() => {
-  for (const key of ["accent", "bg", "density"]) delete root().dataset[key];
+  root().removeAttribute("data-accent");
+  root().removeAttribute("data-bg");
+  root().removeAttribute("data-density");
 });
 
 test("defaults match the prototype: purple, midnight, comfortable, expanded sidebar", () => {
