@@ -33,7 +33,8 @@ public sealed class AnalyticsService(IAppDbContext db, TimeProvider clock)
     private static readonly string[] Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     private static readonly int[] HeatHours = [16, 17, 18, 19, 20, 21, 22, 23];
 
-    private sealed record Row(Guid Id, string Title, string Category, DateTimeOffset StartsAt, int DurationMin, decimal? Avg, int? Peak, int? Followers);
+    /// <param name="TimeKnown">False for a day from the Creator Dashboard CSV (D28): its start time was never known.</param>
+    private sealed record Row(Guid Id, string Title, string Category, DateTimeOffset StartsAt, int DurationMin, decimal? Avg, int? Peak, int? Followers, bool TimeKnown = true);
 
     public async Task<SummaryDto> SummaryAsync(string? range, CancellationToken ct)
     {
@@ -182,7 +183,7 @@ public sealed class AnalyticsService(IAppDbContext db, TimeProvider clock)
     {
         var zone = await ZoneAsync(ct);
         var (from, to, _) = Range(range);
-        var byCell = (await RowsAsync(from, to, ct)).Where(r => r.Avg is not null)
+        var byCell = (await RowsAsync(from, to, ct)).Where(r => r.Avg is not null && r.TimeKnown)
             .Select(r =>
             {
                 var local = TimeZoneInfo.ConvertTime(r.StartsAt, TimeZoneInfo.FindSystemTimeZoneById(zone));
@@ -261,8 +262,8 @@ public sealed class AnalyticsService(IAppDbContext db, TimeProvider clock)
             join c in db.Categories.AsNoTracking() on s.CategoryId equals c.Id into cats
             from c in cats.DefaultIfEmpty()
             orderby s.StartsAt
-            select new { s.Id, s.Title, Category = c == null ? null : c.Name, s.StartsAt, s.DurationMin, Avg = st == null ? (decimal?)null : st.AvgViewers, Peak = st == null ? (int?)null : st.PeakViewers, Followers = st == null ? (int?)null : st.FollowersGained })
+            select new { s.Id, s.Title, Category = c == null ? null : c.Name, s.StartsAt, s.DurationMin, Avg = st == null ? (decimal?)null : st.AvgViewers, Peak = st == null ? (int?)null : st.PeakViewers, Followers = st == null ? (int?)null : st.FollowersGained, TimeKnown = !(s.ActualStartedAt == null && s.TwitchStreamId != null && s.TwitchStreamId!.StartsWith(Broadcast.CsvKeyPrefix)) })
             .ToListAsync(ct);
-        return [.. rows.Select(r => new Row(r.Id, r.Title, r.Category ?? Unknown, r.StartsAt, r.DurationMin, r.Avg, r.Peak, r.Followers))];
+        return [.. rows.Select(r => new Row(r.Id, r.Title, r.Category ?? Unknown, r.StartsAt, r.DurationMin, r.Avg, r.Peak, r.Followers, r.TimeKnown))];
     }
 }

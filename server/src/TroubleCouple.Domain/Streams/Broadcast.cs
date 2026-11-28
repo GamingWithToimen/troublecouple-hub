@@ -177,6 +177,27 @@ public sealed class Broadcast : Entity, IAuditable
         return broadcast;
     }
 
+    /// <summary>Marks streams that came from the Creator Dashboard CSV (D28); the day follows the prefix.</summary>
+    public const string CsvKeyPrefix = "csv:";
+
+    public static string CsvKey(DateOnly day) => $"{CsvKeyPrefix}{day:yyyy-MM-dd}";
+
+    /// <summary>
+    /// A day of the Creator Dashboard CSV with no stream in the hub (D28). Twitch exports totals per day, so the start
+    /// time is not known: <see cref="ActualStartedAt"/> stays empty and the start-time heatmap leaves the stream out.
+    /// </summary>
+    public static Broadcast FromCsvDay(DateOnly day, DateTimeOffset startsAt, int minutesStreamed, Guid byUserId) =>
+        new()
+        {
+            Title = "Twitch stream",
+            Status = BroadcastStatuses.Ended,
+            StartsAt = startsAt,
+            DurationMin = Math.Clamp(minutesStreamed, 1, 2880),
+            Description = "Imported from the Twitch Creator Dashboard CSV. Twitch exports totals per day, so the start time is not known.",
+            TwitchStreamId = CsvKey(day),
+            CreatedByUserId = byUserId,
+        };
+
     /// <summary>EventSub stream.online with no plan to match (D10): recorded as an unplanned stream.</summary>
     public static Broadcast CreateUnplanned(string twitchStreamId, string title, Guid? categoryId, DateTimeOffset startedAt, Guid byUserId)
     {

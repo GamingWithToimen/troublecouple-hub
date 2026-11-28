@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<CategoryService>();
         services.AddScoped<StreamService>();
         services.AddScoped<TwitchImportService>();
+        services.AddScoped<CsvImportService>();
         services.AddSingleton<LiveTracker>();
         services.TryAddSingleton<ILiveNotifier, NullLiveNotifier>();
         services.AddScoped<LiveStreamService>();
