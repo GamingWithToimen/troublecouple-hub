@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Infrastructure.Persistence;
 using TroubleCouple.Infrastructure.Persistence.Interceptors;
 
@@ -22,6 +23,8 @@ public static class DependencyInjection
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("ef_migrations_history"))
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(sp.GetRequiredService<AuditableEntitiesInterceptor>()));
+
+        services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
         // Key ring in PostgreSQL. Encrypting the ring with DataProtection__KeyEncryptionKey is added
         // before the first token is stored (Phase 3, integrations.md §1.1).

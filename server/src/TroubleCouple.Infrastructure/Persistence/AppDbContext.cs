@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Domain.Workspaces;
 using TroubleCouple.Infrastructure.Identity;
 
@@ -9,7 +10,7 @@ namespace TroubleCouple.Infrastructure.Persistence;
 
 /// <summary>The one EF Core unit of work for the hub (no generic repository on top, architecture.md §5).</summary>
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityDbContext<User, Role, Guid>(options), IDataProtectionKeyContext
+    : IdentityDbContext<User, Role, Guid>(options), IAppDbContext, IDataProtectionKeyContext
 {
     public DbSet<Workspace> Workspaces => Set<Workspace>();
 

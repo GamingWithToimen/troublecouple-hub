@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Api.Middleware;
+using TroubleCouple.Application;
 using TroubleCouple.Infrastructure;
 using TroubleCouple.Infrastructure.Persistence;
 
@@ -19,6 +20,7 @@ if (!builder.Environment.IsDevelopment())
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

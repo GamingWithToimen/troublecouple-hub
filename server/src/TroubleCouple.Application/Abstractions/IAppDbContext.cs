@@ -1,0 +1,12 @@
+using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Domain.Workspaces;
+
+namespace TroubleCouple.Application.Abstractions;
+
+/// <summary>The application's view of the database; implemented by the Infrastructure DbContext (architecture.md §5).</summary>
+public interface IAppDbContext
+{
+    DbSet<Workspace> Workspaces { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}
