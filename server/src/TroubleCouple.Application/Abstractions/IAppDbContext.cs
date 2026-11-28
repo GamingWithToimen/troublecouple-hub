@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Domain.Auditing;
+using TroubleCouple.Domain.Integrations;
+using TroubleCouple.Domain.Users;
 using TroubleCouple.Domain.Workspaces;
 
 namespace TroubleCouple.Application.Abstractions;
@@ -7,6 +10,14 @@ namespace TroubleCouple.Application.Abstractions;
 public interface IAppDbContext
 {
     DbSet<Workspace> Workspaces { get; }
+
+    DbSet<UserPreferences> UserPreferences { get; }
+
+    DbSet<NotificationPreference> NotificationPreferences { get; }
+
+    DbSet<Integration> Integrations { get; }
+
+    DbSet<AuditLogEntry> AuditLog { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -1,14 +1,22 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using TroubleCouple.Api.IntegrationTests.Auth;
 
 namespace TroubleCouple.Api.IntegrationTests;
 
 /// <summary>The API wired to a real database, with a controllable clock.</summary>
 public sealed class HubFactory(string connectionString) : WebApplicationFactory<Program>
 {
+    /// <summary>A fixed test key for the Data Protection key ring: 32 readable bytes, base64-encoded at runtime. Not a secret.</summary>
+    public static readonly string TestKeyEncryptionKey = Convert.ToBase64String("test-key-for-integration-tests!!"u8.ToArray());
+
+    /// <summary>The Twitch user id allowed to sign in during tests (Bootstrap__OwnerTwitchUserId).</summary>
+    public const string OwnerTwitchUserId = "1000001";
+
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 28, 13, 50, 0, TimeSpan.Zero));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -16,6 +24,34 @@ public sealed class HubFactory(string connectionString) : WebApplicationFactory<
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("Database:MigrateOnStartup", "true");
-        builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock)));
+        builder.UseSetting("DataProtection:KeyEncryptionKey", TestKeyEncryptionKey);
+        builder.UseSetting("Bootstrap:OwnerTwitchUserId", OwnerTwitchUserId);
+        builder.UseSetting("Twitch:ClientId", "test-client-id");
+        builder.UseSetting("Twitch:ClientSecret", "test-client-secret");
+        builder.ConfigureServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
+            // "Back from Twitch" is simulated: the external scheme reads test headers instead of a real OAuth callback.
+            services.PostConfigure<AuthenticationOptions>(o => o.SchemeMap["tc_external"].HandlerType = typeof(FakeTwitchExternalHandler));
+        });
+    }
+
+    /// <summary>A browser-like client that has signed in with the channel account (through the simulated Twitch return).</summary>
+    public async Task<HttpClient> CreateSignedInClientAsync()
+    {
+        var client = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/complete");
+        request.Headers.Add(FakeTwitchExternalHandler.TwitchIdHeader, OwnerTwitchUserId);
+        using var response = await client.SendAsync(request);
+
+        // Like the SPA: read the antiforgery token from the session call and send it on every request.
+        using var session = await client.GetAsync(new Uri("/api/auth/session", UriKind.Relative));
+        if (session.Headers.TryGetValues("Set-Cookie", out var cookies)
+            && cookies.FirstOrDefault(c => c.StartsWith("XSRF-TOKEN=", StringComparison.Ordinal)) is { } xsrf)
+        {
+            client.DefaultRequestHeaders.Add("X-XSRF-TOKEN", Uri.UnescapeDataString(xsrf.Split(';')[0]["XSRF-TOKEN=".Length..]));
+        }
+
+        return client;
     }
 }

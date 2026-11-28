@@ -14,8 +14,19 @@ export const PROVIDERS: Record<Provider, { name: string; color: string; icon: Ic
   kick: { name: "Kick", color: "#2b2b36", icon: "radio", description: "Multistream support is not available yet. Planned for 2027." },
 };
 
-export function IntegrationCard({ provider, state }: { provider: Provider; state: IntegrationState }) {
+interface IntegrationCardProps {
+  provider: Provider;
+  state: IntegrationState;
+  /** The connected account; the design-system page falls back to the prototype's example. */
+  accountName?: string | null;
+  permissionCount?: number;
+  errorMessage?: string | null;
+}
+
+export function IntegrationCard({ provider, state, accountName, permissionCount, errorMessage }: IntegrationCardProps) {
   const p = PROVIDERS[provider];
+  // Without real data (the design-system page) the card shows the prototype's example content.
+  const example = accountName === undefined;
   const connectVariant = provider === "twitch" ? "twitch" : provider === "discord" ? "discord" : "primary";
   return (
     <div className={`integ ${state}`}>
@@ -32,15 +43,18 @@ export function IntegrationCard({ provider, state }: { provider: Provider; state
           <div className="meta">
             <span>
               <Icon name="user" size="sm" />
-              {p.account}
+              {accountName ?? p.account}
             </span>
-            <span>
-              <Icon name="refresh" size="sm" />
-              Synced 4 min ago
-            </span>
+            {example && (
+              <span>
+                <Icon name="refresh" size="sm" />
+                Synced 4 min ago
+              </span>
+            )}
             {provider === "twitch" ? (
               <span>
-                <Icon name="lock" size="sm" />6 permissions
+                <Icon name="lock" size="sm" />
+                {permissionCount ?? 6} permissions
               </span>
             ) : (
               <span>
@@ -52,8 +66,8 @@ export function IntegrationCard({ provider, state }: { provider: Provider; state
         )}
         {state === "error" && (
           <div style={{ marginTop: 10 }}>
-            <Alert tone="warning" title="Token expired on 27 Nov">
-              Alerts from StreamElements are paused until you reconnect.
+            <Alert tone="warning" title={errorMessage ?? "Token expired on 27 Nov"}>
+              {example ? `Alerts from ${p.name} are paused until you reconnect.` : `${p.name} features are paused until you reconnect.`}
             </Alert>
           </div>
         )}

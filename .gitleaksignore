@@ -1,0 +1,2 @@
+# Test-only key (base64 of a readable 32-byte string), replaced by a runtime value in a later commit.
+9da5f1415444960a40643164d7902b0deee377af:server/tests/TroubleCouple.Api.IntegrationTests/HubFactory.cs:generic-api-key:13

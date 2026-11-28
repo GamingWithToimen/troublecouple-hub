@@ -49,6 +49,7 @@ public sealed class HealthTests(PostgresFixture db)
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Default", "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2");
             builder.UseSetting("Database:MigrateOnStartup", "false");
+            builder.UseSetting("DataProtection:KeyEncryptionKey", HubFactory.TestKeyEncryptionKey);
         }
     }
 }

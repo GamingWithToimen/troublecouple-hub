@@ -1,9 +1,14 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderWithProviders } from "../test/render";
+import { SESSION, renderWithProviders, signedIn, signedOut } from "../test/render";
 import { AppRoutes } from "./router";
 
-const renderAt = (path: string) => renderWithProviders(<AppRoutes />, { path });
+beforeEach(() => {
+  signedIn();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const renderAt = (path: string) => renderWithProviders(<AppRoutes />, { path, session: SESSION });
 
 const frame = () => document.querySelector(".app");
 
@@ -104,8 +109,9 @@ test("unknown addresses show a not-found page inside the shell", () => {
   expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
 });
 
-test("sign-in lives outside the shell", () => {
-  renderAt("/sign-in");
+test("sign-in lives outside the shell", async () => {
+  signedOut();
+  renderWithProviders(<AppRoutes />, { path: "/sign-in" });
+  expect(await screen.findByRole("link", { name: /Continue with Twitch/ })).toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /Continue with Twitch/ })).toBeInTheDocument();
 });

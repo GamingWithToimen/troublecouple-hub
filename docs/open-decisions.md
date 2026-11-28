@@ -63,6 +63,9 @@ Information received:
 | D21 | Repository and CI | **Public GitHub repository** `troublecouple-hub` with **GitHub Actions** | Nothing secret may ever be committed: `.env.example` only, gitleaks in pre-commit and CI. Personal account names are kept out of the docs |
 | D22 | Background work and desktop app | **As in the architecture:** background services run in-process in the API host (ADR-001). No separate Worker Service and no MAUI/WPF desktop app in v1 | Module boundaries stay in code so a Worker host can be split off later |
 | D23 | Local tooling on Windows | Makefile for Linux/VPS plus `dev.ps1` with the same commands for Windows | README documents both |
+| D24 | Broadcaster token in Phase 3 | **Store it now.** Signing in with the troublecouple account requests the broadcaster scopes and stores the tokens encrypted (Data Protection, key ring encrypted with `DataProtection__KeyEncryptionKey`) in `integrations` | Part of Phase 4 item 1 (token storage) moves to Phase 3; no second sign-in later |
+| D25 | Team in Phase 3 | **Roles and permission policies in code (D3), no invitations yet.** The Team list shows the shared account | Invitations come when moderators are needed |
+| D26 | Avatar upload | **No upload in v1.** The Twitch profile picture is always used | No `avatar_path`, no upload endpoint; the Profile tab shows the Twitch picture only |
 
 Also settled: no `mailpit` service in Docker Compose (D18b, no email in v1).
 

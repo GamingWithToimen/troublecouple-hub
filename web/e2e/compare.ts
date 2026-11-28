@@ -28,7 +28,30 @@ export const FULL_PAGE = `
   .top { position: static !important; }
 `;
 
+/**
+ * The visual check runs without the API (vite preview): answer it like a signed-in channel account so the shell
+ * renders instead of redirecting to sign-in. Everything else under /api is a 404 problem.
+ */
+async function signedInApi(page: Page) {
+  const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/session") {
+      return route.fulfill(
+        json({
+          user: { id: "e2e", displayName: "TroubleCouple", twitchLogin: "troublecouple", avatarUrl: null, teamRole: "owner" },
+          permissions: [],
+          integrations: { twitch: "connected", discord: "disconnected" },
+        }),
+      );
+    }
+    if (path === "/api/me/preferences") return route.fulfill(json({ theme: "midnight", accent: "purple", density: "comfortable", sidebarCollapsed: false }));
+    return route.fulfill(json({ status: 404, title: "Not found" }, 404));
+  });
+}
+
 export async function prepare(page: Page, url: string, css: string) {
+  if (!url.includes(":5500")) await signedInApi(page);
   await page.goto(url);
   await page.addStyleTag({ content: css });
   await page.evaluate(async () => {

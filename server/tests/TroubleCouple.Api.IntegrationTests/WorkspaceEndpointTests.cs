@@ -13,7 +13,7 @@ public sealed class WorkspaceEndpointTests(PostgresFixture db)
     public async Task Returns_the_workspace_from_the_database_as_camel_case_json()
     {
         await using var factory = new HubFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateSignedInClientAsync();
 
         var response = await client.GetAsync(new Uri("/api/workspace", UriKind.Relative));
 

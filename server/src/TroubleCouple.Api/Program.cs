@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Api.Auth;
 using TroubleCouple.Api.Middleware;
 using TroubleCouple.Application;
 using TroubleCouple.Infrastructure;
@@ -22,7 +23,9 @@ if (!builder.Environment.IsDevelopment())
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddControllers();
+builder.Services.AddHubAuth(builder.Configuration, builder.Environment);
+// Unsafe requests to controllers need the antiforgery header (ADR-005).
+builder.Services.AddControllers(o => o.Filters.Add<ValidateAntiforgeryFilter>());
 builder.Services.AddOpenApi();
 
 // Every error response is RFC 7807 ProblemDetails with a trace id (api.md §1).
@@ -39,6 +42,8 @@ var app = builder.Build();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Development (and tests) apply migrations on start; production uses the one-off migrate bundle (database.md §1).
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
@@ -49,13 +54,13 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Databas
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 // Liveness only says the process is up; it runs no checks and reveals nothing (api.md §14).
-app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
+app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnonymous();
 // Readiness: database reachable and migrations applied. Internal network only in production.
-app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 app.MapControllers();
 
 await app.RunAsync();
