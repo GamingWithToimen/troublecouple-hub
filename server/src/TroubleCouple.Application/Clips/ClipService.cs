@@ -105,7 +105,7 @@ public sealed class ClipService(IAppDbContext db, ClipSyncService sync, TimeProv
         {
             if (clip.HubStatus == ClipStatuses.Archived && before != ClipStatuses.Archived)
             {
-                db.OutboxMessages.Add(OutboxMessage.Create(VideoDeleteType, "clip", clip.Id, JsonSerializer.Serialize(new VideoDeletePayload(videoId)), clock.GetUtcNow(), TimeSpan.FromSeconds(7)));
+                db.OutboxMessages.Add(OutboxMessage.Create(VideoDeleteType, "clip", clip.Id, JsonSerializer.Serialize(new VideoDeletePayload(videoId)), clock.GetUtcNow(), Streams.TwitchSchedule.UndoWindow));
             }
             else if (clip.HubStatus != ClipStatuses.Archived && before == ClipStatuses.Archived)
             {
@@ -135,6 +135,11 @@ public sealed class ClipService(IAppDbContext db, ClipSyncService sync, TimeProv
         {
             throw new ConflictException("Twitch did not answer. Try again in a moment.");
         }
+        catch (DbUpdateException)
+        {
+            // Most likely the background sync saved the same new clip a moment earlier.
+            throw new ConflictException("The clips could not be saved. Try again in a moment.");
+        }
     }
 
     private static string Check(string field, string? value, string[] allowed)
@@ -152,12 +157,19 @@ public sealed class ClipService(IAppDbContext db, ClipSyncService sync, TimeProv
 }
 
 /// <summary>Deletes an archived highlight on Twitch once the Undo window has passed (decision D6).</summary>
-public sealed class TwitchVideoDeleteHandler(ITwitchApi twitch) : IOutboxHandler
+public sealed class TwitchVideoDeleteHandler(IAppDbContext db, ITwitchApi twitch) : IOutboxHandler
 {
     public string Type => ClipService.VideoDeleteType;
 
     public async Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
+        // An Undo that arrived after the outbox claimed this message: the highlight is no longer archived, so it stays.
+        var stillArchived = await db.Clips.AnyAsync(c => c.Id == message.AggregateId && c.HubStatus == ClipStatuses.Archived, cancellationToken);
+        if (!stillArchived)
+        {
+            return;
+        }
+
         var payload = JsonSerializer.Deserialize<ClipService.VideoDeletePayload>(message.Payload)!;
         try
         {

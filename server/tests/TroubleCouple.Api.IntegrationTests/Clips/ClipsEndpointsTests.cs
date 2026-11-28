@@ -247,4 +247,34 @@ public sealed class ClipsEndpointsTests(PostgresFixture db) : IAsyncLifetime
         using var anonymous = _factory.CreateClient();
         (await anonymous.GetAsync(new Uri("/api/clips", UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task A_late_undo_still_keeps_the_highlight_on_twitch()
+    {
+        var ids = await SeedAsync();
+        _factory.Twitch.On(DeleteVideos, HttpStatusCode.OK, """{"data":["777"]}""");
+        await Patch(ids["777"], "archived");
+        _factory.Clock.Advance(TimeSpan.FromSeconds(8));
+        // The outbox has already claimed the delete when the Undo arrives.
+        await Db(c => c.Database.ExecuteSqlRawAsync("UPDATE outbox_messages SET status = 'processing'"));
+        await Db(c => c.Database.ExecuteSqlRawAsync("UPDATE outbox_messages SET next_attempt_at = next_attempt_at - interval '10 minutes'"));
+
+        (await Patch(ids["777"], "published")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        await _factory.Services.GetRequiredService<OutboxProcessor>().RunOnceAsync(CancellationToken.None);
+
+        _factory.Twitch.Calls.ShouldNotContain(c => c.Route == DeleteVideos);
+    }
+
+    [Fact]
+    public async Task A_sync_the_database_refuses_answers_with_a_sentence()
+    {
+        var longTitle = new string('x', 250);
+        _factory.Twitch.On(ClipsRoute, HttpStatusCode.OK, """{"data":[],"pagination":{}}""")
+            .On("GET api.twitch.tv/helix/videos", HttpStatusCode.OK, "{\"data\":[{\"id\":\"888\",\"title\":\"" + longTitle + "\",\"created_at\":\"2026-11-27T23:00:00Z\",\"duration\":\"1m0s\",\"view_count\":1}],\"pagination\":{}}");
+
+        var response = await _client.PostAsync(new Uri("/api/clips/sync", UriKind.Relative), null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await Json(response)).GetProperty("title").GetString().ShouldBe("The clips could not be saved. Try again in a moment.");
+    }
 }

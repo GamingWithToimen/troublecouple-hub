@@ -33,6 +33,10 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
 
   const apply = (status: ClipStatus) => {
     const before = c.status;
+    const deletesOnTwitch = c.kind === "highlight" && status === "archived";
+    // Processing is only set by sync (D6). A clip that was still in review has no Undo; a highlight that is about to be
+    // deleted on Twitch always gets one, and goes back as a draft.
+    const undoTo: ClipStatus | null = before !== "processing" ? before : deletesOnTwitch ? "draft" : null;
     setConfirming(false);
     setStatus.mutate(
       { id: c.id, status },
@@ -41,9 +45,10 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
           toast({
             kind: "ok",
             title: `${noun} ${DONE[status]}`,
-            body: c.kind === "highlight" && status === "archived" ? "It is deleted on Twitch in a few seconds unless you undo." : undefined,
-            // Processing is only set by sync (D6), so a clip that was still in review has nothing to go back to.
-            undo: before === "processing" ? undefined : () => setStatus.mutate({ id: c.id, status: before }),
+            body: deletesOnTwitch
+              ? `It is deleted on Twitch in a few seconds unless you undo.${undoTo === "draft" && before === "processing" ? " Undo keeps it as a draft." : ""}`
+              : undefined,
+            undo: undoTo ? () => setStatus.mutate({ id: c.id, status: undoTo }) : undefined,
           }),
         onError: (e) => toast({ kind: "err", title: "Could not change the status", body: e.message }),
       },

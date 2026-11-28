@@ -38,7 +38,8 @@ export function parseFilters(params: URLSearchParams): ClipFilters {
 /** The non-default filters, in a stable order, for the page URL (with view) or the API (without). */
 export function toParams(f: ClipFilters, { withView = true } = {}): URLSearchParams {
   const p = new URLSearchParams();
-  if (f.q.trim()) p.set("q", f.q.trim());
+  // The page URL keeps the search as typed (a trailing space is part of typing "two words"); the API gets it trimmed.
+  if (f.q.trim()) p.set("q", withView ? f.q : f.q.trim());
   if (f.type !== "all") p.set("type", f.type);
   if (f.game !== "all") p.set("game", f.game);
   if (f.status !== "all") p.set("status", f.status);

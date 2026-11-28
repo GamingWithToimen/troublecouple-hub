@@ -192,3 +192,34 @@ test("Sync from Twitch reports what arrived", async () => {
   expect(api.mock.calls.some(([url, init]) => url === "/api/clips/sync" && init?.method === "POST")).toBe(true);
   expect(screen.getByRole("link", { name: "New highlight" })).toHaveAttribute("href", "https://dashboard.twitch.tv/u/troublecouple/content/video-producer");
 });
+
+test("the search box keeps spaces while typing a few words", async () => {
+  const api = open("/clips");
+
+  await screen.findByText("Quota or divorce");
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search clips" }), "quota or");
+
+  expect(screen.getByRole("searchbox", { name: "Search clips" })).toHaveValue("quota or");
+  await waitFor(() => expect(listCalls(api).at(-1)).toBe("/api/clips?q=quota+or"));
+});
+
+test("a highlight archived straight from review can still be undone, as a draft", async () => {
+  const sent: unknown[] = [];
+  const fresh = { ...CLIPS[2], status: "processing" as const };
+  open("/clips?clip=h1", {
+    "GET /api/clips/h1": () => jsonResponse(fresh),
+    "PATCH /api/clips/h1": (init) => {
+      const body = JSON.parse(String(init?.body)) as { status: Clip["status"] };
+      sent.push(body);
+      return jsonResponse({ ...fresh, status: body.status });
+    },
+  });
+
+  const dialog = await screen.findByRole("dialog", { name: "Best of November" });
+  await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Status" }), "archived");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Archive and delete on Twitch" }));
+
+  expect(await screen.findByText("It is deleted on Twitch in a few seconds unless you undo. Undo keeps it as a draft.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(sent).toEqual([{ status: "archived" }, { status: "draft" }]));
+});

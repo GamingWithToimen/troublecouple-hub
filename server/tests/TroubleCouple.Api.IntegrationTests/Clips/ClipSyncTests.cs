@@ -176,4 +176,26 @@ public sealed class ClipSyncTests(PostgresFixture db) : IAsyncLifetime
 
         _notifier.ClipPushes.ShouldHaveSingleItem().Added.ShouldBe(2);
     }
+
+    [Fact]
+    public async Task A_clip_twitch_returns_twice_is_stored_once()
+    {
+        await SeedAsync();
+        _factory.Twitch.On(ClipsRoute, HttpStatusCode.OK, Page(Clip("A", "2026-11-27T20:30:00Z", 12), Clip("A", "2026-11-27T20:30:00Z", 13)));
+
+        var result = await Sync(s => s.SyncRecentAsync(CancellationToken.None));
+
+        result.Added.ShouldBe(1);
+        (await Db(c => c.Clips.CountAsync())).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_failing_sync_is_logged_and_the_job_keeps_running()
+    {
+        var job = ActivatorUtilities.CreateInstance<TroubleCouple.Infrastructure.Jobs.ClipJobs>(_factory.Services);
+
+        var ok = await job.RunSafelyAsync("clips", _ => throw new InvalidOperationException("database blip"), CancellationToken.None);
+
+        ok.ShouldBeFalse();
+    }
 }

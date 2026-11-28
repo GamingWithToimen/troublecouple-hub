@@ -28,7 +28,8 @@ public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimePro
     /// <summary>The channel's highlights (every 30 minutes).</summary>
     public async Task<ClipSyncResult> SyncHighlightsAsync(CancellationToken cancellationToken)
     {
-        var found = await twitch.GetHighlightsAsync(cancellationToken);
+        // Twitch pagination can repeat an item; one row per id (the unique index would refuse the second).
+        var found = (await twitch.GetHighlightsAsync(cancellationToken)).GroupBy(h => h.Id).Select(g => g.Last()).ToList();
         var now = clock.GetUtcNow();
         var ids = found.Select(h => h.Id).ToList();
         var known = await db.Clips.Where(c => ids.Contains(c.TwitchId)).ToDictionaryAsync(c => c.TwitchId, cancellationToken);
@@ -81,8 +82,10 @@ public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimePro
         await UpsertClipsAsync(await twitch.GetClipsByIdAsync(ids, cancellationToken), push: false, cancellationToken);
     }
 
-    private async Task<ClipSyncResult> UpsertClipsAsync(IReadOnlyList<TwitchClip> found, bool push, CancellationToken cancellationToken)
+    private async Task<ClipSyncResult> UpsertClipsAsync(IReadOnlyList<TwitchClip> fromTwitch, bool push, CancellationToken cancellationToken)
     {
+        // Twitch pagination can repeat a clip; one row per id (the unique index would refuse the second).
+        var found = fromTwitch.GroupBy(c => c.Id).Select(g => g.Last()).ToList();
         if (found.Count == 0)
         {
             return new ClipSyncResult(0, 0);
