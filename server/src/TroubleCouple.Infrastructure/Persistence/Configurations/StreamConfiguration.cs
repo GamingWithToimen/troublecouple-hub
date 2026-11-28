@@ -70,3 +70,34 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.HasIndex(m => new { m.AggregateType, m.AggregateId });
     }
 }
+
+internal sealed class ViewerSampleConfiguration : IEntityTypeConfiguration<ViewerSample>
+{
+    public void Configure(EntityTypeBuilder<ViewerSample> builder)
+    {
+        builder.ToTable("stream_viewer_samples");
+        builder.HasKey(s => new { s.StreamId, s.SampledAt });
+        builder.HasOne<Broadcast>().WithMany().HasForeignKey(s => s.StreamId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Category>().WithMany().HasForeignKey(s => s.CategoryId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class StreamStatsConfiguration : IEntityTypeConfiguration<StreamStats>
+{
+    public void Configure(EntityTypeBuilder<StreamStats> builder)
+    {
+        builder.ToTable("stream_stats");
+        builder.HasKey(s => s.StreamId);
+        builder.Property(s => s.AvgViewers).HasPrecision(10, 1);
+        builder.HasOne<Broadcast>().WithOne().HasForeignKey<StreamStats>(s => s.StreamId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class ChannelDailyStatsConfiguration : IEntityTypeConfiguration<TroubleCouple.Domain.Analytics.ChannelDailyStats>
+{
+    public void Configure(EntityTypeBuilder<TroubleCouple.Domain.Analytics.ChannelDailyStats> builder)
+    {
+        builder.ToTable("channel_daily_stats");
+        builder.HasKey(s => s.Date);
+    }
+}

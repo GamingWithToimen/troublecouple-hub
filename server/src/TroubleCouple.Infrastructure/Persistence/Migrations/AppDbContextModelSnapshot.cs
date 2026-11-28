@@ -176,6 +176,34 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("TroubleCouple.Domain.Analytics.ChannelDailyStats", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<int>("FollowersGained")
+                        .HasColumnType("integer")
+                        .HasColumnName("followers_gained");
+
+                    b.Property<int>("FollowersTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("followers_total");
+
+                    b.Property<int>("MinutesStreamed")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes_streamed");
+
+                    b.Property<int>("SubscribersTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("subscribers_total");
+
+                    b.HasKey("Date")
+                        .HasName("pk_channel_daily_stats");
+
+                    b.ToTable("channel_daily_stats", (string)null);
+                });
+
             modelBuilder.Entity("TroubleCouple.Domain.Auditing.AuditLogEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -569,6 +597,74 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_categories_twitch_category_id");
 
                     b.ToTable("categories", (string)null);
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Streams.StreamStats", b =>
+                {
+                    b.Property<Guid>("StreamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stream_id");
+
+                    b.Property<decimal>("AvgViewers")
+                        .HasPrecision(10, 1)
+                        .HasColumnType("numeric(10,1)")
+                        .HasColumnName("avg_viewers");
+
+                    b.Property<int>("ChatMessages")
+                        .HasColumnType("integer")
+                        .HasColumnName("chat_messages");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("computed_at");
+
+                    b.Property<int>("FollowersGained")
+                        .HasColumnType("integer")
+                        .HasColumnName("followers_gained");
+
+                    b.Property<int>("MinutesLive")
+                        .HasColumnType("integer")
+                        .HasColumnName("minutes_live");
+
+                    b.Property<int>("PeakViewers")
+                        .HasColumnType("integer")
+                        .HasColumnName("peak_viewers");
+
+                    b.HasKey("StreamId")
+                        .HasName("pk_stream_stats");
+
+                    b.ToTable("stream_stats", (string)null);
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Streams.ViewerSample", b =>
+                {
+                    b.Property<Guid>("StreamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stream_id");
+
+                    b.Property<DateTimeOffset>("SampledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sampled_at");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<int>("ChatMessages")
+                        .HasColumnType("integer")
+                        .HasColumnName("chat_messages");
+
+                    b.Property<int>("ViewerCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("viewer_count");
+
+                    b.HasKey("StreamId", "SampledAt")
+                        .HasName("pk_stream_viewer_samples");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_stream_viewer_samples_category_id");
+
+                    b.ToTable("stream_viewer_samples", (string)null);
                 });
 
             modelBuilder.Entity("TroubleCouple.Domain.Users.NotificationPreference", b =>
@@ -1005,6 +1101,32 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_streams_users_created_by_user_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Streams.StreamStats", b =>
+                {
+                    b.HasOne("TroubleCouple.Domain.Streams.Broadcast", null)
+                        .WithOne()
+                        .HasForeignKey("TroubleCouple.Domain.Streams.StreamStats", "StreamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_stream_stats_streams_stream_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Streams.ViewerSample", b =>
+                {
+                    b.HasOne("TroubleCouple.Domain.Streams.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_stream_viewer_samples_categories_category_id");
+
+                    b.HasOne("TroubleCouple.Domain.Streams.Broadcast", null)
+                        .WithMany()
+                        .HasForeignKey("StreamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_stream_viewer_samples_streams_stream_id");
                 });
 
             modelBuilder.Entity("TroubleCouple.Domain.Users.NotificationPreference", b =>

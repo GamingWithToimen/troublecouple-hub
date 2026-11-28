@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Domain.Analytics;
 using TroubleCouple.Domain.Auditing;
 using TroubleCouple.Domain.Integrations;
 using TroubleCouple.Domain.Outbox;
@@ -32,6 +33,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Broadcast> Streams => Set<Broadcast>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<ViewerSample> ViewerSamples => Set<ViewerSample>();
+
+    public DbSet<StreamStats> StreamStats => Set<StreamStats>();
+
+    public DbSet<ChannelDailyStats> ChannelDailyStats => Set<ChannelDailyStats>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

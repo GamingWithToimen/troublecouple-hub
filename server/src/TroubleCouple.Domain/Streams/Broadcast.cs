@@ -177,6 +177,58 @@ public sealed class Broadcast : Entity, IAuditable
         return broadcast;
     }
 
+    /// <summary>EventSub stream.online with no plan to match (D10): recorded as an unplanned stream.</summary>
+    public static Broadcast CreateUnplanned(string twitchStreamId, string title, Guid? categoryId, DateTimeOffset startedAt, Guid byUserId)
+    {
+        var trimmed = title.Trim();
+        return new Broadcast
+        {
+            Title = trimmed.Length == 0 ? "Untitled broadcast" : trimmed[..Math.Min(trimmed.Length, MaxTitle)],
+            CategoryId = categoryId,
+            Status = BroadcastStatuses.Live,
+            StartsAt = startedAt,
+            DurationMin = 1,
+            TwitchStreamId = twitchStreamId,
+            ActualStartedAt = startedAt,
+            CreatedByUserId = byUserId,
+        };
+    }
+
+    /// <summary>The planned stream went live on Twitch.</summary>
+    public void GoLive(string twitchStreamId, DateTimeOffset startedAt)
+    {
+        TwitchStreamId = twitchStreamId;
+        ActualStartedAt = startedAt;
+        Status = BroadcastStatuses.Live;
+        SyncStatus = SyncStatuses.NotSynced;
+        SyncError = null;
+    }
+
+    /// <summary>channel.update during a stream: the title or game changed on Twitch.</summary>
+    public void UpdateWhileLive(string? title, Guid? categoryId)
+    {
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            var t = title.Trim();
+            Title = t[..Math.Min(t.Length, MaxTitle)];
+        }
+
+        CategoryId = categoryId ?? CategoryId;
+    }
+
+    /// <summary>stream.offline: the stream is over; its length is what actually happened.</summary>
+    public void End(DateTimeOffset endedAt)
+    {
+        if (Status != BroadcastStatuses.Live)
+        {
+            return;
+        }
+
+        ActualEndedAt = endedAt;
+        DurationMin = Math.Max(1, (int)Math.Round((endedAt - (ActualStartedAt ?? StartsAt)).TotalMinutes));
+        Status = BroadcastStatuses.Ended;
+    }
+
     /// <summary>Decision D10: a broadcast belongs to the scheduled stream planned 60 min before to 120 min after it went live.</summary>
     public bool MatchesBroadcast(DateTimeOffset startedAt) =>
         Status == BroadcastStatuses.Scheduled && DeletedAt is null && startedAt >= StartsAt.AddMinutes(-60) && startedAt <= StartsAt.AddMinutes(120);

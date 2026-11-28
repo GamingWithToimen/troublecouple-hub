@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Domain.Analytics;
 using TroubleCouple.Domain.Auditing;
 using TroubleCouple.Domain.Integrations;
 using TroubleCouple.Domain.Outbox;
@@ -26,6 +27,12 @@ public interface IAppDbContext
     DbSet<Broadcast> Streams { get; }
 
     DbSet<OutboxMessage> OutboxMessages { get; }
+
+    DbSet<ViewerSample> ViewerSamples { get; }
+
+    DbSet<StreamStats> StreamStats { get; }
+
+    DbSet<ChannelDailyStats> ChannelDailyStats { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
