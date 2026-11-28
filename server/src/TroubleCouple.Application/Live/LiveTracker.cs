@@ -40,6 +40,7 @@ public sealed class LiveTracker
         {
             _current = null;
             _chat = 0;
+            LastChatPerMinute = 0;
         }
     }
 
@@ -74,9 +75,13 @@ public sealed class LiveTracker
         {
             var count = _chat;
             _chat = 0;
+            LastChatPerMinute = count;
             return count;
         }
     }
+
+    /// <summary>Chat messages in the last sampled minute (the console's "Chat / min").</summary>
+    public int LastChatPerMinute { get; private set; }
 
     /// <summary>EventSub may deliver a message twice; returns false for a message id seen in the last 10 minutes.</summary>
     public bool FirstTime(string messageId, DateTimeOffset now)

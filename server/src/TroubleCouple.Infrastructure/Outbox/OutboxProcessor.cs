@@ -66,6 +66,7 @@ public sealed partial class OutboxProcessor(IServiceScopeFactory scopes, TimePro
             await handler.HandleAsync(message, cancellationToken);
             message.Succeed(clock.GetUtcNow());
             await db.SaveChangesAsync(cancellationToken);
+            await NotifyAsync(scope.ServiceProvider, message, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -99,8 +100,15 @@ public sealed partial class OutboxProcessor(IServiceScopeFactory scopes, TimePro
             LogGaveUp(message.Type, message.Id, text);
             var handler = scope.ServiceProvider.GetServices<IOutboxHandler>().Single(h => h.Type == message.Type);
             await handler.OnFailedAsync(message, text, cancellationToken);
+            await NotifyAsync(scope.ServiceProvider, message, cancellationToken);
         }
     }
+
+    /// <summary>Browsers showing the stream refresh its sync status right away (architecture.md §7).</summary>
+    private static Task NotifyAsync(IServiceProvider services, OutboxMessage message, CancellationToken cancellationToken) =>
+        message.AggregateType == "stream" && message.AggregateId is { } id
+            ? services.GetRequiredService<ILiveNotifier>().StreamSyncChangedAsync(id, cancellationToken)
+            : Task.CompletedTask;
 
     private static bool Fail(OutboxMessage message, string error, DateTimeOffset now)
     {
