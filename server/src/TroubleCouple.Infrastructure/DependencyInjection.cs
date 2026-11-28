@@ -11,6 +11,7 @@ using TroubleCouple.Infrastructure.Outbox;
 using TroubleCouple.Infrastructure.Persistence;
 using TroubleCouple.Infrastructure.Persistence.Interceptors;
 using TroubleCouple.Infrastructure.Security;
+using TroubleCouple.Infrastructure.Twitch;
 
 namespace TroubleCouple.Infrastructure;
 
@@ -52,6 +53,8 @@ public static class DependencyInjection
         services.AddSingleton<OutboxProcessor>();
         services.AddHostedService<OutboxWorker>();
         services.AddHostedService<TwitchTokenValidationJob>();
+        services.AddSingleton<TwitchEventSubService>();
+        services.AddHostedService(sp => sp.GetRequiredService<TwitchEventSubService>());
         return services;
     }
 }
