@@ -19,9 +19,44 @@ make up                     # Windows: ./dev.ps1 up
 | URL | What |
 |---|---|
 | http://localhost:5173 | The hub (Vite dev server, proxies `/api`, `/hubs` and `/health` to the API) |
-| http://localhost:5080/health/live | API liveness |
+| http://localhost:5080/health/live | API liveness (process up) |
+| http://localhost:5080/health/ready | API readiness: database reachable and migrations applied |
+| http://localhost:5173/api/workspace | First API endpoint, read from PostgreSQL (also shown on the Overview) |
+
+The first start takes a few minutes: the containers restore NuGet and npm packages. `docker compose logs -f api` shows
+when the API is listening.
 
 Other commands (`make <name>` or `./dev.ps1 <name>`): `down`, `logs`, `migrate`, `test`, `test-server`, `test-web`, `lint`, `e2e`.
+
+## Database
+
+PostgreSQL 17 runs in the `db` service; data lives in the `pgdata` volume.
+
+- **Credentials** come from `.env` only: `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, and the same values in
+  `ConnectionStrings__Default`. Generate a password, for example `openssl rand -base64 18`.
+- **Migrations** are applied automatically when the API starts in Development (and in tests). To apply them by hand:
+  `make migrate` / `./dev.ps1 migrate`.
+- **New migration** (from `server/`): `dotnet tool restore` then
+  `dotnet ef migrations add <Name> --project src/TroubleCouple.Infrastructure --startup-project src/TroubleCouple.Api --output-dir Persistence/Migrations`.
+  Never edit a migration that has been applied anywhere (docs/database.md §1).
+- **psql**: `docker compose exec db psql -U troublecouple -d troublecouple`.
+- **Start over** (deletes all local data): `docker compose down -v` then `make up`.
+- **Integration tests** do not use this database: they start their own PostgreSQL with Testcontainers, so Docker must
+  be running.
+
+## Logging and errors
+
+- The API logs one JSON object per line outside Development (built-in JSON console formatter); Development keeps the
+  readable console. Every response carries `X-Correlation-Id`, and every log entry of that request contains it.
+- Errors are RFC 7807 problems (`application/problem+json`) with a `traceId`; exception details never reach the client.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `/api/...` on port 5173 returns the HTML page instead of JSON (the Overview says "The hub API is not reachable") | The API is still starting, or Vite restarted itself after a config change (for example after switching branches) and lost its proxy. Check `docker compose logs api`, then `docker compose restart web`. |
+| `POSTGRES_PASSWORD` error on `make up` | Copy `.env.example` to `.env` and fill in the password. |
+| Integration tests fail to start | Start Docker Desktop; Testcontainers needs it. |
 
 ## Repository layout
 

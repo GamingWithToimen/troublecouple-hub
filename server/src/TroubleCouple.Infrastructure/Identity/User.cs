@@ -5,7 +5,7 @@ namespace TroubleCouple.Infrastructure.Identity;
 
 /// <summary>
 /// A hub user. External logins only: password columns stay null (ADR-004).
-/// Profile and preference columns from database.md §3.1 arrive with Phase 2.
+/// Profile and preference columns from database.md §3.1 arrive with Phase 3.
 /// </summary>
 public sealed class User : IdentityUser<Guid>, IAuditable
 {

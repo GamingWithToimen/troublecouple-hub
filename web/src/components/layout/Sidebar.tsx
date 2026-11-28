@@ -34,7 +34,7 @@ export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
         ))}
       </nav>
       <div className="sfoot">
-        {/* Real integration states arrive with Phase 3 (Twitch) and Phase 6 (Discord). */}
+        {/* Real integration states arrive with Phase 4 (Twitch) and Phase 7 (Discord). */}
         <div className="istats" aria-label="Integration status">
           <IntegrationStatusPill name="Twitch" connected={false} href="/settings/integrations" />
           <IntegrationStatusPill name="Discord" connected={false} href="/settings/integrations" />

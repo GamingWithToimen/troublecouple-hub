@@ -1,7 +1,7 @@
 import { GameArt } from "../../components/media/GameArt";
 import { Icon } from "../../components/ui/Icon";
 
-/** Sign-in screen from the prototype. Twitch sign-in with the shared channel account is wired in Phase 2 (D2c). */
+/** Sign-in screen from the prototype. Twitch sign-in with the shared channel account is wired in Phase 3 (D2c). */
 export function SignInPage() {
   return (
     <div className="app auth">
@@ -46,7 +46,7 @@ export function SignInPage() {
                 Continue with Twitch
               </button>
               <p id="signin-note" className="dim" style={{ fontSize: 13 }}>
-                Signing in is switched on in Phase 2.
+                Signing in is switched on in Phase 3.
               </p>
             </div>
           </div>
