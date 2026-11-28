@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
+using TroubleCouple.Api.IntegrationTests.Auth;
 
 namespace TroubleCouple.Api.IntegrationTests;
 
@@ -12,6 +14,9 @@ public sealed class HubFactory(string connectionString) : WebApplicationFactory<
     /// <summary>A fixed test key for the Data Protection key ring (never used outside tests).</summary>
     public const string TestKeyEncryptionKey = "dGVzdC1rZXktZm9yLWludGVncmF0aW9uLXRlc3RzISE=";
 
+    /// <summary>The Twitch user id allowed to sign in during tests (Bootstrap__OwnerTwitchUserId).</summary>
+    public const string OwnerTwitchUserId = "1000001";
+
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 28, 13, 50, 0, TimeSpan.Zero));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -20,6 +25,24 @@ public sealed class HubFactory(string connectionString) : WebApplicationFactory<
         builder.UseSetting("ConnectionStrings:Default", connectionString);
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("DataProtection:KeyEncryptionKey", TestKeyEncryptionKey);
-        builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock)));
+        builder.UseSetting("Bootstrap:OwnerTwitchUserId", OwnerTwitchUserId);
+        builder.UseSetting("Twitch:ClientId", "test-client-id");
+        builder.UseSetting("Twitch:ClientSecret", "test-client-secret");
+        builder.ConfigureServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
+            // "Back from Twitch" is simulated: the external scheme reads test headers instead of a real OAuth callback.
+            services.PostConfigure<AuthenticationOptions>(o => o.SchemeMap["tc_external"].HandlerType = typeof(FakeTwitchExternalHandler));
+        });
+    }
+
+    /// <summary>A browser-like client that has signed in with the channel account (through the simulated Twitch return).</summary>
+    public async Task<HttpClient> CreateSignedInClientAsync()
+    {
+        var client = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/complete");
+        request.Headers.Add(FakeTwitchExternalHandler.TwitchIdHeader, OwnerTwitchUserId);
+        using var response = await client.SendAsync(request);
+        return client;
     }
 }

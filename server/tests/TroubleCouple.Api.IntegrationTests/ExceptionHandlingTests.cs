@@ -16,7 +16,16 @@ public sealed class ExceptionHandlingTests(PostgresFixture db)
     {
         private readonly HubFactory _inner = new(connectionString);
 
-        public HttpClient CreateClient() => _inner.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IStartupFilter, ThrowFilter>())).CreateClient();
+        /// <summary>A signed-in client for the app with the throwing route (every /api route requires a session).</summary>
+        public async Task<HttpClient> CreateClientAsync()
+        {
+            var client = _inner.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IStartupFilter, ThrowFilter>()))
+                .CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/complete");
+            request.Headers.Add(Auth.FakeTwitchExternalHandler.TwitchIdHeader, HubFactory.OwnerTwitchUserId);
+            using var _ = await client.SendAsync(request);
+            return client;
+        }
 
         public void Dispose() => _inner.Dispose();
 
@@ -36,7 +45,7 @@ public sealed class ExceptionHandlingTests(PostgresFixture db)
     public async Task Unhandled_exceptions_become_a_500_problem_without_internal_details()
     {
         await using var factory = new ThrowingFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateClientAsync();
 
         var response = await client.GetAsync(new Uri("/api/test/throw", UriKind.Relative));
 
@@ -55,7 +64,7 @@ public sealed class ExceptionHandlingTests(PostgresFixture db)
     public async Task Unknown_api_routes_return_a_404_problem()
     {
         await using var factory = new HubFactory(db.ConnectionString);
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateSignedInClientAsync();
 
         var response = await client.GetAsync(new Uri("/api/does-not-exist", UriKind.Relative));
 

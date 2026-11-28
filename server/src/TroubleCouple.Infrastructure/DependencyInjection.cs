@@ -1,8 +1,11 @@
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Application.Auth;
+using TroubleCouple.Infrastructure.Identity;
 using TroubleCouple.Infrastructure.Persistence;
 using TroubleCouple.Infrastructure.Persistence.Interceptors;
 using TroubleCouple.Infrastructure.Security;
@@ -36,6 +39,13 @@ public static class DependencyInjection
             .PersistKeysToDbContext<AppDbContext>()
             .AddKeyManagementOptions(o => o.XmlEncryptor = new AesGcmXmlEncryptor(key));
         services.AddSingleton<ITokenProtector, TokenProtector>();
+
+        // Identity for users, roles and external logins only: no password sign-in is registered (ADR-004).
+        services.AddIdentityCore<User>(o => o.User.RequireUniqueEmail = false)
+            .AddRoles<Role>()
+            .AddEntityFrameworkStores<AppDbContext>();
+        services.AddScoped<IHubUsers, HubUsers>();
+        services.Configure<BootstrapOptions>(configuration.GetSection(BootstrapOptions.SectionName));
 
         return services;
     }
