@@ -1,17 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
-import { PreferencesProvider } from "../hooks/usePreferences";
+import { renderWithProviders } from "../test/render";
 import { AppRoutes } from "./router";
 
-const renderAt = (path: string) =>
-  render(
-    <PreferencesProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
-      </MemoryRouter>
-    </PreferencesProvider>,
-  );
+const renderAt = (path: string) => renderWithProviders(<AppRoutes />, { path });
 
 const frame = () => document.querySelector(".app");
 
