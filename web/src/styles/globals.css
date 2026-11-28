@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Self-hosted fonts (no third-party requests; keeps the CSP simple): Inter 400–700, Sora 500–700 */
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/sora/500.css";
+@import "@fontsource/sora/600.css";
+@import "@fontsource/sora/700.css";
+
+/* Base styles, from the prototype's app.css */
+@layer base {
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 var(--ft);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+  }
+  #root { height: 100%; display: flex; flex-direction: column; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 0; }
+  a { color: var(--acc2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--acc2); outline-offset: 2px; border-radius: 6px; }
+  h1, h2, h3, h4 { font-family: var(--fd); font-weight: 600; letter-spacing: -0.015em; margin: 0; line-height: 1.2; }
+  p { margin: 0; }
+}
+
+/* Motion off when the user asks for it */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
