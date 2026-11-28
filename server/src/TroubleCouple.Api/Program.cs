@@ -1,10 +1,25 @@
+using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Infrastructure;
+using TroubleCouple.Infrastructure.Persistence;
+
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<AppDbContext>("database", tags: ["ready"])
+    .AddCheck<PendingMigrationsHealthCheck>("migrations", tags: ["ready"]);
 
 var app = builder.Build();
+
+// Development (and tests) apply migrations on start; production uses the one-off migrate bundle (database.md §1).
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -13,9 +28,11 @@ if (app.Environment.IsDevelopment())
 
 // Liveness only says the process is up; it runs no checks and reveals nothing (api.md §14).
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
+// Readiness: database reachable and migrations applied. Internal network only in production.
+app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
 
 /// <summary>Entry point; public so integration tests can use <c>WebApplicationFactory&lt;Program&gt;</c>.</summary>
 public partial class Program;

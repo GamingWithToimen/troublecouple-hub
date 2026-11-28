@@ -33,3 +33,13 @@ Other commands (`make <name>` or `./dev.ps1 <name>`): `down`, `logs`, `migrate`,
 | `troublecouple-hub-design/` | The clickable prototype (visual source of truth) |
 
 Secrets never go in the repository: only `.env.example` with names. See `docs/architecture.md` §8.
+
+## Checks
+
+CI (GitHub Actions, `.github/workflows/ci.yml`) runs on every pull request: server format check, build with warnings as errors, unit and integration tests (Testcontainers), web lint, tests and build, a gitleaks secret scan and dependency audits.
+
+Run the same secret scan locally before every commit:
+
+```bash
+git config core.hooksPath .githooks   # once; needs gitleaks installed (winget install gitleaks)
+```
