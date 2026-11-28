@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddHostedService(sp => sp.GetRequiredService<TwitchEventSubService>());
         services.AddHostedService<LivePoller>();
         services.AddHostedService<DailySnapshotJob>();
+        services.AddHostedService<ClipJobs>();
         return services;
     }
 }

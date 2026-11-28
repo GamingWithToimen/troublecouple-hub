@@ -10,4 +10,7 @@ public interface ILiveNotifier
     Task LiveStatsAsync(LiveState state, int chatPerMinute, CancellationToken cancellationToken);
 
     Task StreamSyncChangedAsync(Guid streamId, CancellationToken cancellationToken);
+
+    /// <summary>New clips or highlights arrived; the creator is null for a highlight.</summary>
+    Task ClipsChangedAsync(int added, string? title, string? creatorName, CancellationToken cancellationToken);
 }

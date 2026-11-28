@@ -1,0 +1,178 @@
+using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Domain.Clips;
+using TroubleCouple.Domain.Streams;
+
+namespace TroubleCouple.Application.Clips;
+
+public sealed record ClipSyncResult(int Added, int Updated);
+
+/// <summary>
+/// Brings clips and highlights from Twitch into the hub (integrations.md §1). New items start as Processing (D6);
+/// a re-sync refreshes what Twitch knows and never touches the team's review status.
+/// </summary>
+public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimeProvider clock, ILiveNotifier notifier)
+{
+    private static readonly TimeSpan RecentWindow = TimeSpan.FromHours(48);
+    private static readonly TimeSpan YoungClip = TimeSpan.FromDays(30);
+
+    private readonly Dictionary<string, (Guid? Id, string? Name)> _games = [];
+
+    /// <summary>Clips made in the last 48 hours (every 5 minutes).</summary>
+    public async Task<ClipSyncResult> SyncRecentAsync(CancellationToken cancellationToken)
+    {
+        var found = await twitch.GetClipsAsync(clock.GetUtcNow() - RecentWindow, cancellationToken);
+        return await UpsertClipsAsync(found, push: true, cancellationToken);
+    }
+
+    /// <summary>The channel's highlights (every 30 minutes).</summary>
+    public async Task<ClipSyncResult> SyncHighlightsAsync(CancellationToken cancellationToken)
+    {
+        var found = await twitch.GetHighlightsAsync(cancellationToken);
+        var now = clock.GetUtcNow();
+        var ids = found.Select(h => h.Id).ToList();
+        var known = await db.Clips.Where(c => ids.Contains(c.TwitchId)).ToDictionaryAsync(c => c.TwitchId, cancellationToken);
+        var exporter = await db.Workspaces.Select(w => w.Name).FirstAsync(cancellationToken);
+
+        var added = new List<Clip>();
+        foreach (var h in found)
+        {
+            if (known.TryGetValue(h.Id, out var clip))
+            {
+                clip.ApplySync(h.Title, h.ViewCount, h.ThumbnailUrl, clip.CategoryId, clip.GameName, now);
+                continue;
+            }
+
+            clip = Clip.FromTwitch(ClipKinds.Highlight, h.Id, h.Title, null, null, exporter, h.CreatedAt, h.DurationSec, h.ViewCount, h.ThumbnailUrl, h.Url, h.Id, null, now);
+            db.Clips.Add(clip);
+            added.Add(clip);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await PushAsync(added, cancellationToken);
+        return new ClipSyncResult(added.Count, found.Count - added.Count);
+    }
+
+    /// <summary>"Sync from Twitch": recent clips and highlights at once.</summary>
+    public async Task<ClipSyncResult> SyncAllAsync(CancellationToken cancellationToken)
+    {
+        var clips = await SyncRecentAsync(cancellationToken);
+        var highlights = await SyncHighlightsAsync(cancellationToken);
+        return new ClipSyncResult(clips.Added + highlights.Added, clips.Updated + highlights.Updated);
+    }
+
+    /// <summary>
+    /// View counts of known clips: hourly for clips under 30 days old, daily for all. A clip Twitch no longer returns
+    /// keeps its row and last numbers.
+    /// </summary>
+    public async Task RefreshViewsAsync(bool includeOlderThan30Days, CancellationToken cancellationToken)
+    {
+        var since = clock.GetUtcNow() - YoungClip;
+        var ids = await db.Clips
+            .Where(c => c.Kind == ClipKinds.Clip && (includeOlderThan30Days || c.CreatedAtTwitch >= since))
+            .OrderBy(c => c.TwitchId)
+            .Select(c => c.TwitchId)
+            .ToListAsync(cancellationToken);
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        await UpsertClipsAsync(await twitch.GetClipsByIdAsync(ids, cancellationToken), push: false, cancellationToken);
+    }
+
+    private async Task<ClipSyncResult> UpsertClipsAsync(IReadOnlyList<TwitchClip> found, bool push, CancellationToken cancellationToken)
+    {
+        if (found.Count == 0)
+        {
+            return new ClipSyncResult(0, 0);
+        }
+
+        var now = clock.GetUtcNow();
+        var ids = found.Select(c => c.Id).ToList();
+        var known = await db.Clips.Where(c => ids.Contains(c.TwitchId)).ToDictionaryAsync(c => c.TwitchId, cancellationToken);
+        var streams = await StreamsAroundAsync(found.Min(c => c.CreatedAt), found.Max(c => c.CreatedAt), cancellationToken);
+
+        var added = new List<Clip>();
+        foreach (var c in found)
+        {
+            var (categoryId, gameName) = await GameAsync(c.GameId, cancellationToken);
+            if (known.TryGetValue(c.Id, out var clip))
+            {
+                clip.ApplySync(c.Title, c.ViewCount, c.ThumbnailUrl, categoryId, gameName, now);
+                continue;
+            }
+
+            var streamId = streams.FirstOrDefault(s => s.From <= c.CreatedAt && c.CreatedAt <= s.To).Id;
+            clip = Clip.FromTwitch(ClipKinds.Clip, c.Id, c.Title, categoryId, gameName, c.CreatorName, c.CreatedAt, (int)c.Duration, c.ViewCount,
+                c.ThumbnailUrl, c.Url, c.VideoId, streamId == Guid.Empty ? null : streamId, now);
+            db.Clips.Add(clip);
+            added.Add(clip);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (push)
+        {
+            await PushAsync(added, cancellationToken);
+        }
+
+        return new ClipSyncResult(added.Count, found.Count - added.Count);
+    }
+
+    /// <summary>Streams that were on air in the period, with the window a clip must fall in to belong to one.</summary>
+    private async Task<List<(Guid Id, DateTimeOffset From, DateTimeOffset To)>> StreamsAroundAsync(DateTimeOffset first, DateTimeOffset last, CancellationToken cancellationToken)
+    {
+        var from = first.AddDays(-2);
+        var rows = await db.Streams.AsNoTracking()
+            .Where(s => s.DeletedAt == null && (s.Status == BroadcastStatuses.Ended || s.Status == BroadcastStatuses.Live) && s.StartsAt >= from && s.StartsAt <= last)
+            .Select(s => new { s.Id, s.StartsAt, s.DurationMin, s.ActualStartedAt, s.ActualEndedAt, s.Status })
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(s =>
+        {
+            var start = s.ActualStartedAt ?? s.StartsAt;
+            var end = s.ActualEndedAt ?? (s.Status == BroadcastStatuses.Live ? DateTimeOffset.MaxValue : start.AddMinutes(s.DurationMin));
+            return (s.Id, start, end);
+        })];
+    }
+
+    /// <summary>The hub category for a Twitch game id, looked up once per sync and added when new.</summary>
+    private async Task<(Guid? Id, string? Name)> GameAsync(string? gameId, CancellationToken cancellationToken)
+    {
+        if (gameId is null)
+        {
+            return (null, null);
+        }
+
+        if (_games.TryGetValue(gameId, out var cached))
+        {
+            return cached;
+        }
+
+        var known = await db.Categories.FirstOrDefaultAsync(c => c.TwitchCategoryId == gameId, cancellationToken);
+        if (known is null)
+        {
+            TwitchCategory? found = null;
+            try
+            {
+                found = await twitch.GetCategoryAsync(gameId, cancellationToken);
+            }
+            catch (TwitchApiException)
+            {
+                // The clip still arrives, without a game, and gets one on a later sync.
+            }
+
+            if (found is not null)
+            {
+                known = Category.Create(found.Id, found.Name, found.BoxArtUrl, clock.GetUtcNow());
+                db.Categories.Add(known);
+            }
+        }
+
+        return _games[gameId] = (known?.Id, known?.Name);
+    }
+
+    private Task PushAsync(List<Clip> added, CancellationToken cancellationToken) =>
+        added.Count == 0
+            ? Task.CompletedTask
+            : notifier.ClipsChangedAsync(added.Count, added[0].Title, added[0].Kind == ClipKinds.Clip ? added[0].CreatorName : null, cancellationToken);
+}

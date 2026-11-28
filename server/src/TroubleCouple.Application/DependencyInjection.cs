@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Application.Analytics;
 using TroubleCouple.Application.Auth;
+using TroubleCouple.Application.Clips;
 using TroubleCouple.Application.Integrations;
 using TroubleCouple.Application.Live;
 using TroubleCouple.Application.Me;
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<LiveStreamService>();
         services.AddScoped<DailySnapshotService>();
         services.AddScoped<AnalyticsService>();
+        services.AddScoped<ClipSyncService>();
         services.AddScoped<IOutboxHandler, TwitchScheduleUpsertHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleCancelHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleDeleteHandler>();
