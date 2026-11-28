@@ -8,6 +8,9 @@ public sealed record TwitchSegment(DateTimeOffset StartsAt, int DurationMin, str
 /// <summary>A past broadcast (VOD, type archive). Twitch does not say which game was played.</summary>
 public sealed record TwitchPastBroadcast(string VideoId, string? StreamId, string Title, DateTimeOffset StartedAt, TimeSpan Length, int ViewCount);
 
+/// <summary>The channel is live (Helix Get Streams).</summary>
+public sealed record TwitchLiveStream(string StreamId, string Title, string? CategoryId, string? CategoryName, DateTimeOffset StartedAt, int ViewerCount);
+
 public sealed record TokenValidation(bool Valid, IReadOnlyList<string> Scopes, TimeSpan? ExpiresIn);
 
 public sealed record TwitchCredentials(string BroadcasterId, string AccessToken);
@@ -28,6 +31,18 @@ public interface ITwitchApi
 
     /// <summary>The channel's past broadcasts Twitch still keeps (7 days for Affiliates), newest first.</summary>
     Task<IReadOnlyList<TwitchPastBroadcast>> GetPastBroadcastsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Null when the channel is offline.</summary>
+    Task<TwitchLiveStream?> GetLiveStreamAsync(CancellationToken cancellationToken);
+
+    Task<int> GetFollowerTotalAsync(CancellationToken cancellationToken);
+
+    Task<int> GetSubscriberTotalAsync(CancellationToken cancellationToken);
+
+    Task<TwitchCategory?> GetCategoryAsync(string twitchCategoryId, CancellationToken cancellationToken);
+
+    /// <summary>Subscribes the EventSub WebSocket session to an event; an existing subscription is fine.</summary>
+    Task CreateEventSubSubscriptionAsync(string type, string version, IReadOnlyDictionary<string, string> condition, string sessionId, CancellationToken cancellationToken);
 
     Task<TokenValidation> ValidateAsync(CancellationToken cancellationToken);
 
