@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { Alert } from "./Alert";
-import { Avatar, AvatarStack, avatarHue } from "./Avatar";
+import { Avatar, AvatarStack, avatarBackground, avatarHue } from "./Avatar";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Card, CardHeader } from "./Card";
@@ -114,7 +114,8 @@ describe("Avatar", () => {
     const avatar = screen.getByText("P");
     expect(avatar).toHaveClass("av", "sm");
     const h = avatarHue("pixelpanda_");
-    expect(avatar.getAttribute("style")).toContain(`hsl(${h} 65% 55%)`);
+    expect(avatarBackground("pixelpanda_")).toBe(`linear-gradient(135deg,hsl(${h} 65% 55%),hsl(${(h + 40) % 360} 70% 38%))`);
+    expect(avatar.getAttribute("style")).toContain("linear-gradient");
   });
 
   test("a stack shows at most n avatars and a +count", () => {
@@ -197,8 +198,8 @@ describe("Segmented control and tabs", () => {
     const onChange = vi.fn();
     render(<Tabs value="up" tabs={[{ value: "up", label: "Upcoming", count: 6 }, { value: "past", label: "Past sessions", count: 5 }]} onChange={onChange} />);
     expect(screen.getByRole("tablist")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Upcoming 6" })).toHaveAttribute("aria-selected", "true");
-    await userEvent.click(screen.getByRole("tab", { name: "Past sessions 5" }));
+    expect(screen.getByRole("tab", { name: "Upcoming, 6" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: "Past sessions, 5" }));
     expect(onChange).toHaveBeenCalledWith("past");
   });
 });
