@@ -53,6 +53,24 @@ public static class AuthSetup
                 o.SignInScheme = ExternalScheme;
                 o.UsePkce = true;
                 o.SaveTokens = true;
+                // The default correlation cookie is SameSite=None + Secure, which browsers may drop on http://localhost
+                // ("Correlation failed"). Lax is still sent on Twitch's top-level redirect back to the callback.
+                o.CorrelationCookie.SameSite = SameSiteMode.Lax;
+                o.CorrelationCookie.SecurePolicy = environment.IsProduction() ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+                o.Events.OnRedirectToAuthorizationEndpoint = ctx =>
+                {
+                    // Always show Twitch's consent screen with "Not you?", so a browser signed in to another Twitch
+                    // account does not silently sign in with it (D2c: only the channel account may enter).
+                    ctx.Response.Redirect(ctx.RedirectUri + "&force_verify=true");
+                    return Task.CompletedTask;
+                };
+                o.Events.OnRemoteFailure = ctx =>
+                {
+                    // A denied consent, an expired or missing correlation cookie: back to sign-in with a message, not a 500.
+                    ctx.Response.Redirect("/sign-in?error=failed");
+                    ctx.HandleResponse();
+                    return Task.CompletedTask;
+                };
                 o.Scope.Clear();
                 foreach (var scope in TwitchScopes.Broadcaster)
                 {
