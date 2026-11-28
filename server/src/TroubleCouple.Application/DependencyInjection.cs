@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.TryAddSingleton<ILiveNotifier, NullLiveNotifier>();
         services.AddScoped<LiveStreamService>();
         services.AddScoped<DailySnapshotService>();
+        services.AddScoped<AnalyticsService>();
         services.AddScoped<IOutboxHandler, TwitchScheduleUpsertHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleCancelHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleDeleteHandler>();
