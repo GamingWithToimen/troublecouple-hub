@@ -1,0 +1,176 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Options;
+using TroubleCouple.Application.Abstractions;
+
+namespace TroubleCouple.Integrations.Twitch;
+
+/// <summary>A thin Helix client (architecture.md §3): only the endpoints we use, no SDK.</summary>
+public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<TwitchOptions> options) : ITwitchApi
+{
+    public const string TimeZone = "Europe/Amsterdam";
+    private const string Expired = "Twitch sign-in expired";
+
+    public async Task<IReadOnlyList<TwitchCategory>> SearchCategoriesAsync(string query, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(_ => new HttpRequestMessage(HttpMethod.Get, $"search/categories?query={Uri.EscapeDataString(query)}&first=20"), cancellationToken);
+        var page = await response.Content.ReadFromJsonAsync<Page<CategoryJson>>(cancellationToken);
+        return [.. (page?.Data ?? []).Select(c => new TwitchCategory(c.Id, c.Name, c.BoxArtUrl.Replace("{width}", "285").Replace("{height}", "380")))];
+    }
+
+    public async Task<string> CreateSegmentAsync(TwitchSegment segment, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Post, $"schedule/segment?broadcaster_id={b}")
+        {
+            Content = JsonContent.Create(new Dictionary<string, object?>
+            {
+                ["start_time"] = Rfc3339(segment.StartsAt),
+                ["timezone"] = TimeZone,
+                ["duration"] = segment.DurationMin.ToString(CultureInfo.InvariantCulture),
+                ["is_recurring"] = false,
+                ["category_id"] = segment.CategoryId,
+                ["title"] = segment.Title,
+            }),
+        }, cancellationToken);
+        var body = await response.Content.ReadFromJsonAsync<ScheduleJson>(cancellationToken);
+        return body?.Data?.Segments?.FirstOrDefault()?.Id ?? throw new TwitchApiException(502, "Twitch did not return the new segment");
+    }
+
+    public async Task UpdateSegmentAsync(string segmentId, TwitchSegment segment, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(b => Patch(b, segmentId, new Dictionary<string, object?>
+        {
+            ["start_time"] = Rfc3339(segment.StartsAt),
+            ["timezone"] = TimeZone,
+            ["duration"] = segment.DurationMin.ToString(CultureInfo.InvariantCulture),
+            ["category_id"] = segment.CategoryId,
+            ["title"] = segment.Title,
+            ["is_canceled"] = false,
+        }), cancellationToken);
+    }
+
+    public async Task CancelSegmentAsync(string segmentId, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(b => Patch(b, segmentId, new Dictionary<string, object?> { ["is_canceled"] = true }), cancellationToken);
+    }
+
+    public async Task DeleteSegmentAsync(string segmentId, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(b => new HttpRequestMessage(HttpMethod.Delete, $"schedule/segment?broadcaster_id={b}&id={Uri.EscapeDataString(segmentId)}"), cancellationToken);
+    }
+
+    public async Task<TokenValidation> ValidateAsync(CancellationToken cancellationToken)
+    {
+        var credentials = await tokens.GetAsync(cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://id.twitch.tv/oauth2/validate");
+        request.Headers.Authorization = new AuthenticationHeaderValue("OAuth", credentials.AccessToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return new TokenValidation(false, [], null);
+        }
+
+        await EnsureSuccessAsync(response, cancellationToken);
+        var body = await response.Content.ReadFromJsonAsync<ValidateJson>(cancellationToken);
+        return new TokenValidation(true, body?.Scopes ?? [], body is null ? null : TimeSpan.FromSeconds(body.ExpiresIn));
+    }
+
+    public async Task RevokeAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string> { ["client_id"] = options.Value.ClientId, ["token"] = accessToken });
+        using var response = await http.PostAsync(new Uri("https://id.twitch.tv/oauth2/revoke"), content, cancellationToken);
+        // 400 "Invalid token" means it is already gone, which is what we wanted.
+        if (response.StatusCode != HttpStatusCode.BadRequest)
+        {
+            await EnsureSuccessAsync(response, cancellationToken);
+        }
+    }
+
+    /// <summary>Sends with the broadcaster token; on 401 refreshes once and retries, then gives up (integrations.md §5).</summary>
+    private async Task<HttpResponseMessage> SendAsync(Func<string, HttpRequestMessage> build, CancellationToken cancellationToken)
+    {
+        var credentials = await tokens.GetAsync(cancellationToken);
+        for (var attempt = 0; ; attempt++)
+        {
+            using var request = build(credentials.BroadcasterId);
+            request.Headers.Add("Client-Id", options.Value.ClientId);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credentials.AccessToken);
+            HttpResponseMessage response;
+            try
+            {
+                response = await http.SendAsync(request, cancellationToken);
+            }
+            catch (HttpRequestException e)
+            {
+                throw new TwitchApiException(0, $"Could not reach Twitch: {e.Message}");
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new TwitchApiException(0, "Twitch did not answer in time");
+            }
+
+            if (response.StatusCode != HttpStatusCode.Unauthorized)
+            {
+                await EnsureSuccessAsync(response, cancellationToken);
+                return response;
+            }
+
+            response.Dispose();
+            if (attempt == 1)
+            {
+                await tokens.MarkInvalidAsync(Expired, cancellationToken);
+                throw new TwitchNotConnectedException(Expired);
+            }
+
+            credentials = await tokens.RefreshAsync(cancellationToken);
+        }
+    }
+
+    private static HttpRequestMessage Patch(string broadcasterId, string segmentId, Dictionary<string, object?> body) =>
+        new(HttpMethod.Patch, $"schedule/segment?broadcaster_id={broadcasterId}&id={Uri.EscapeDataString(segmentId)}") { Content = JsonContent.Create(body) };
+
+    private static string Rfc3339(DateTimeOffset value) => value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        string message;
+        try
+        {
+            message = (await response.Content.ReadFromJsonAsync<ErrorJson>(cancellationToken))?.Message ?? response.ReasonPhrase ?? "Twitch error";
+        }
+        catch (JsonException)
+        {
+            message = response.ReasonPhrase ?? "Twitch error";
+        }
+
+        var status = (int)response.StatusCode;
+        response.Dispose();
+        throw new TwitchApiException(status, message);
+    }
+
+    private sealed record Page<T>([property: JsonPropertyName("data")] List<T>? Data);
+
+    private sealed record CategoryJson(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("box_art_url")] string BoxArtUrl);
+
+    private sealed record ScheduleJson([property: JsonPropertyName("data")] ScheduleData? Data);
+
+    private sealed record ScheduleData([property: JsonPropertyName("segments")] List<SegmentJson>? Segments);
+
+    private sealed record SegmentJson([property: JsonPropertyName("id")] string Id);
+
+    private sealed record ValidateJson([property: JsonPropertyName("scopes")] List<string>? Scopes, [property: JsonPropertyName("expires_in")] int ExpiresIn);
+
+    private sealed record ErrorJson([property: JsonPropertyName("message")] string? Message);
+}

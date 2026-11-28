@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using TroubleCouple.Api.IntegrationTests.Auth;
+using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Integrations.Twitch;
 
 namespace TroubleCouple.Api.IntegrationTests;
 
@@ -33,8 +35,14 @@ public sealed class HubFactory(string connectionString) : WebApplicationFactory<
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
             // "Back from Twitch" is simulated: the external scheme reads test headers instead of a real OAuth callback.
             services.PostConfigure<AuthenticationOptions>(o => o.SchemeMap["tc_external"].HandlerType = typeof(FakeTwitchExternalHandler));
+            // Twitch itself is a stub: no test ever calls the real api.twitch.tv.
+            services.AddHttpClient<ITwitchApi, TwitchApi>().ConfigurePrimaryHttpMessageHandler(() => Twitch);
+            services.AddHttpClient(TwitchTokenStore.IdentityClient).ConfigurePrimaryHttpMessageHandler(() => Twitch);
         });
     }
+
+    /// <summary>The stubbed Twitch (api.twitch.tv and id.twitch.tv) for this test host.</summary>
+    public TwitchHttpStub Twitch { get; } = new();
 
     /// <summary>A browser-like client that has signed in with the channel account (through the simulated Twitch return).</summary>
     public async Task<HttpClient> CreateSignedInClientAsync()
