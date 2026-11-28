@@ -50,14 +50,18 @@ export function connectRealtime(client: QueryClient): () => void {
   connection.onreconnected(() => applyRealtime(client, "liveStatusChanged"));
 
   let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const start = () => {
     connection.start().catch(() => {
-      if (!stopped) setTimeout(start, 10_000);
+      if (!stopped) timer = setTimeout(start, 10_000);
     });
   };
-  start();
+  // Start one tick later: React StrictMode mounts, unmounts and mounts again in development, and a connection
+  // stopped during negotiation only produces a console error.
+  timer = setTimeout(start, 0);
   return () => {
     stopped = true;
+    clearTimeout(timer);
     void connection.stop();
   };
 }
