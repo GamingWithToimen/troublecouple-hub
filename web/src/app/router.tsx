@@ -7,6 +7,7 @@ import { PlaceholderPage } from "../features/placeholder/PlaceholderPage";
 import { AppShell } from "./AppShell";
 import { AuthGuard } from "./AuthGuard";
 import { SettingsPage } from "../features/settings/SettingsPage";
+import { StreamsPage } from "../features/streams/StreamsPage";
 
 // Every page exists as a placeholder in Phase 1; each phase replaces its placeholder with the real page.
 export function AppRoutes() {
@@ -16,7 +17,7 @@ export function AppRoutes() {
       <Route element={<AuthGuard />}>
       <Route element={<AppShell />}>
         <Route index element={<OverviewPage />} />
-        <Route path="streams" element={<PlaceholderPage icon="radio" phase={4} description="Plan your schedule. Published streams go to Twitch and Discord." what="The calendar, upcoming streams and the stream form arrive with the Twitch connection." />} />
+        <Route path="streams" element={<StreamsPage />} />
         <Route path="clips" element={<PlaceholderPage icon="film" phase={6} description="Clips and highlights from Twitch, ready to review and share." what="Clips sync from Twitch every few minutes once this phase lands." />} />
         <Route path="community" element={<PlaceholderPage icon="users" phase={8} description="Followers, subscribers and Discord members in one list, with moderation." what="Members, the AutoMod queue and recent activity arrive with community and moderation." />} />
         <Route path="discord" element={<PlaceholderPage icon="discord" phase={7} description="Server stats, stream notifications and TC Bot." what="Connect Discord and TC Bot in this phase." />} />

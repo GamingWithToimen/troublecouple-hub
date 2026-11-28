@@ -32,8 +32,8 @@ function xsrfToken(): string | undefined {
   return match ? decodeURIComponent(match.slice("XSRF-TOKEN=".length)) : undefined;
 }
 
-async function request<T>(method: string, path: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+async function request<T>(method: string, path: string, body: unknown, signal?: AbortSignal, extra?: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json", ...extra };
   if (method !== "GET") {
     const token = xsrfToken();
     if (token) headers["X-XSRF-TOKEN"] = token;
@@ -68,4 +68,5 @@ async function request<T>(method: string, path: string, body: unknown, signal?: 
 export const apiGet = <T,>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal);
 
 /** POST / PUT / PATCH / DELETE with the antiforgery header. */
-export const apiSend = <T = void,>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown) => request<T>(method, path, body);
+export const apiSend = <T = void,>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, headers?: Record<string, string>) =>
+  request<T>(method, path, body, undefined, headers);
