@@ -61,6 +61,33 @@ jobs:
       - name: Type check and build
         run: npm run build
 
+  e2e:
+    name: Visual comparison with the prototype (Playwright)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Shell and design system page at 1440, 900 and 390 px
+        run: npx playwright test
+      - name: Upload screenshots and diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            web/test-results
+            web/playwright-report
+
   security:
     name: Security (secrets, dependencies)
     runs-on: ubuntu-latest

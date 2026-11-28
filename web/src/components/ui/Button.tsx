@@ -24,14 +24,17 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
     | { children?: never; icon: IconName; label: string }
   );
 
-export function Button({ variant = "secondary", size = "md", loading = false, icon, iconSize, label, children, className, type = "button", disabled, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", size = "md", loading = false, icon, iconSize, label, children, className, type = "button", disabled, onClick, ...rest }: ButtonProps) {
   const iconOnly = children === undefined;
   return (
     <button
       type={type}
       className={cx("btn", VARIANT_CLASS[variant], size !== "md" && size, iconOnly && "icon", loading && "loading", className)}
-      disabled={disabled || loading}
+      disabled={disabled}
+      // While loading the button keeps its look (the spinner replaces the text) but ignores clicks, like the prototype.
       aria-busy={loading || undefined}
+      aria-disabled={loading || undefined}
+      onClick={loading ? undefined : onClick}
       aria-label={iconOnly ? label : undefined}
       data-tip={iconOnly ? label : undefined}
       {...rest}
