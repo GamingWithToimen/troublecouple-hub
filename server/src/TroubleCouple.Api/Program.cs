@@ -5,6 +5,19 @@ using TroubleCouple.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Structured logging with the built-in JSON console formatter (no extra dependency): one JSON object per line,
+// scopes included so every entry carries the request correlation id. Development keeps the readable console.
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(o =>
+    {
+        o.IncludeScopes = true;
+        o.UseUtcTimestamp = true;
+        o.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
+    });
+}
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
@@ -21,6 +34,7 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
