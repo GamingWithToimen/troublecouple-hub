@@ -148,6 +148,26 @@ public sealed class Broadcast : Entity, IAuditable
         Revision++;
     }
 
+    /// <summary>
+    /// Joins a restarted stream (decision D28): this stream now runs from its own start to the end of
+    /// <paramref name="later"/>, which is deleted but keeps its Twitch id so "Import from Twitch" does not bring it back.
+    /// </summary>
+    public void AbsorbContinuation(Broadcast later, DateTimeOffset now)
+    {
+        if (Status != BroadcastStatuses.Ended || later.Status != BroadcastStatuses.Ended)
+        {
+            throw new InvalidOperationException("Only streams that have ended can be joined.");
+        }
+
+        var start = ActualStartedAt ?? StartsAt;
+        var end = later.ActualEndedAt ?? later.StartsAt.AddMinutes(later.DurationMin);
+        ActualStartedAt = start;
+        ActualEndedAt = end;
+        DurationMin = Math.Clamp((int)Math.Round((end - start).TotalMinutes), 1, 2880);
+        Revision++;
+        later.Delete(now);
+    }
+
     public void Restore(DateTimeOffset now)
     {
         if (DeletedAt is null || now - DeletedAt > UndoDeleteWindow)

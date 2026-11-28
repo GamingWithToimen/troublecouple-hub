@@ -59,8 +59,9 @@ export function StreamsPage() {
         const parts = [
           r.added && `${r.added} past ${r.added === 1 ? "stream" : "streams"} added`,
           r.updated && `${r.updated} ${r.updated === 1 ? "stream" : "streams"} got Twitch's numbers`,
+          r.merged && `${r.merged} restarted ${r.merged === 1 ? "stream" : "streams"} joined`,
           r.kept && `${r.kept} measured by the hub kept`,
-          r.skippedDays.length && `${r.skippedDays.length} ${r.skippedDays.length === 1 ? "day" : "days"} with two streams skipped`,
+          r.skippedDays.length && `${r.skippedDays.length} ${r.skippedDays.length === 1 ? "day" : "days"} with different streams skipped`,
         ].filter(Boolean);
         toast(
           parts.length

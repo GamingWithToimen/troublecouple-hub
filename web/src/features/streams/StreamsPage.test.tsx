@@ -277,7 +277,7 @@ test("an ended stream shows its average, peak and followers", async () => {
 test("Import CSV uploads the Creator Dashboard export and reports what changed", async () => {
   const api = open("/streams?view=list", {
     "GET /api/streams/past": () => jsonResponse({ items: [], page: 1, totalPages: 1 }),
-    "POST /api/streams/import-csv": () => jsonResponse({ added: 35, updated: 1, kept: 0, skippedDays: ["2026-11-15"] }),
+    "POST /api/streams/import-csv": () => jsonResponse({ added: 35, updated: 1, kept: 0, skippedDays: ["2026-11-15"], merged: 1 }),
   });
 
   await screen.findByRole("heading", { name: "No past streams yet" });
@@ -285,7 +285,7 @@ test("Import CSV uploads the Creator Dashboard export and reports what changed",
   await userEvent.upload(screen.getByLabelText("Creator Dashboard CSV"), file);
 
   expect(await screen.findByText("CSV imported")).toBeInTheDocument();
-  expect(screen.getByText("35 past streams added · 1 stream got Twitch's numbers · 1 day with two streams skipped")).toBeInTheDocument();
+  expect(screen.getByText("35 past streams added · 1 stream got Twitch's numbers · 1 restarted stream joined · 1 day with different streams skipped")).toBeInTheDocument();
   const call = api.mock.calls.find(([url]) => url === "/api/streams/import-csv");
   const body = call?.[1]?.body;
   expect(body).toBeInstanceOf(FormData);
