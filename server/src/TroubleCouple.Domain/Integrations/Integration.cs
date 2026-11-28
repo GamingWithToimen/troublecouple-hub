@@ -76,4 +76,48 @@ public sealed class Integration : IAuditable
         LastErrorCode = null;
         LastErrorMessage = null;
     }
+
+    /// <summary>New tokens from a refresh; a working token also ends an error state.</summary>
+    public void ReplaceTokens(string accessTokenProtected, string? refreshTokenProtected, DateTimeOffset? tokenExpiresAt)
+    {
+        AccessTokenProtected = accessTokenProtected;
+        RefreshTokenProtected = refreshTokenProtected ?? RefreshTokenProtected;
+        TokenExpiresAt = tokenExpiresAt;
+        State = IntegrationStates.Connected;
+        LastErrorCode = null;
+        LastErrorMessage = null;
+    }
+
+    /// <summary>The provider refused the token: the card turns amber with this reason (integrations.md §5).</summary>
+    public void MarkError(string code, string message)
+    {
+        State = IntegrationStates.Error;
+        LastErrorCode = code;
+        LastErrorMessage = message;
+    }
+
+    public void MarkSynced(DateTimeOffset now) => LastSyncAt = now;
+
+    /// <summary>
+    /// Decision D16: the hub shows "Not connected" at once, but the token is revoked only after the Undo window,
+    /// so it stays stored until <see cref="ClearTokens"/>.
+    /// </summary>
+    public void Disconnect() => State = IntegrationStates.Disconnected;
+
+    public void Restore()
+    {
+        if (AccessTokenProtected is null)
+        {
+            throw new InvalidOperationException("The token was already revoked; connect again instead.");
+        }
+
+        State = IntegrationStates.Connected;
+    }
+
+    public void ClearTokens()
+    {
+        AccessTokenProtected = null;
+        RefreshTokenProtected = null;
+        TokenExpiresAt = null;
+    }
 }

@@ -52,6 +52,11 @@ public sealed class TwitchSignInService(
             user.Id,
             now);
 
+        if (await db.Workspaces.FirstOrDefaultAsync(cancellationToken) is { } workspace && !string.IsNullOrEmpty(login.Login))
+        {
+            workspace.UseTwitchChannel(login.Login);
+        }
+
         db.AuditLog.Add(AuditLogEntry.Record(user.Id, "auth.signed_in", now, "user", user.Id.ToString()));
         db.AuditLog.Add(AuditLogEntry.Record(user.Id, "integration.connected", now, "integration", Providers.Twitch, Details(new { login.Login, scopes = login.Scopes.Count })));
         await db.SaveChangesAsync(cancellationToken);

@@ -304,6 +304,273 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TroubleCouple.Domain.Outbox.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AggregateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aggregate_id");
+
+                    b.Property<string>("AggregateType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("aggregate_type");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_outbox_messages");
+
+                    b.HasIndex("AggregateType", "AggregateId")
+                        .HasDatabaseName("ix_outbox_messages_aggregate_type_aggregate_id");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_outbox_messages_status_next_attempt_at")
+                        .HasFilter("status IN ('pending', 'failed')");
+
+                    b.ToTable("outbox_messages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_outbox_messages_status", "status IN ('pending', 'processing', 'succeeded', 'failed')");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Streams.Broadcast", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActualEndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_ended_at");
+
+                    b.Property<DateTimeOffset?>("ActualStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_started_at");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DurationMin")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_min");
+
+                    b.Property<bool>("PostDiscordAlert")
+                        .HasColumnType("boolean")
+                        .HasColumnName("post_discord_alert");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("SyncError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("sync_error");
+
+                    b.Property<string>("SyncStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("sync_status");
+
+                    b.PrimitiveCollection<List<string>>("Tags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("tags");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("TwitchSegmentId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("twitch_segment_id");
+
+                    b.Property<string>("TwitchStreamId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("twitch_stream_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_streams");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_streams_category_id");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_streams_created_by_user_id");
+
+                    b.HasIndex("StartsAt")
+                        .HasDatabaseName("ix_streams_starts_at")
+                        .HasFilter("deleted_at IS NULL");
+
+                    b.HasIndex("TwitchStreamId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_streams_twitch_stream_id");
+
+                    b.HasIndex("Status", "StartsAt")
+                        .HasDatabaseName("ix_streams_status_starts_at");
+
+                    b.ToTable("streams", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_streams_description", "char_length(description) <= 300");
+
+                            t.HasCheckConstraint("ck_streams_duration", "duration_min BETWEEN 1 AND 2880");
+
+                            t.HasCheckConstraint("ck_streams_status", "status IN ('draft', 'scheduled', 'live', 'ended', 'cancelled')");
+
+                            t.HasCheckConstraint("ck_streams_sync_status", "sync_status IN ('not_synced', 'pending', 'synced', 'failed')");
+
+                            t.HasCheckConstraint("ck_streams_tags", "cardinality(tags) <= 10");
+
+                            t.HasCheckConstraint("ck_streams_title", "char_length(title) BETWEEN 1 AND 140");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Streams.Category", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BoxArtUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("box_art_url");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<DateTimeOffset?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_used_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("TwitchCategoryId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("twitch_category_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_categories");
+
+                    b.HasIndex("LastUsedAt")
+                        .IsDescending()
+                        .HasDatabaseName("ix_categories_last_used_at");
+
+                    b.HasIndex("TwitchCategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_categories_twitch_category_id");
+
+                    b.ToTable("categories", (string)null);
+                });
+
             modelBuilder.Entity("TroubleCouple.Domain.Users.NotificationPreference", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -722,6 +989,22 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ConnectedByUserId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_integrations_users_connected_by_user_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Streams.Broadcast", b =>
+                {
+                    b.HasOne("TroubleCouple.Domain.Streams.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_streams_categories_category_id");
+
+                    b.HasOne("TroubleCouple.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_streams_users_created_by_user_id");
                 });
 
             modelBuilder.Entity("TroubleCouple.Domain.Users.NotificationPreference", b =>

@@ -113,3 +113,39 @@ test("account: Twitch sign-in instead of email and password, and the team list f
   expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Invite/ })).not.toBeInTheDocument();
 });
+
+const TWITCH_CONNECTED = { provider: "twitch", state: "connected", accountName: "troublecouple2418", connectedAt: "2026-11-28T17:00:00Z", permissionCount: 10, lastErrorMessage: null, lastSyncAt: null };
+
+test("Sync now checks Twitch and reports the result", async () => {
+  const api = open("/settings/integrations", {
+    "GET /api/integrations": () => jsonResponse([TWITCH_CONNECTED]),
+    "POST /api/integrations/twitch/sync": () => jsonResponse({ ...TWITCH_CONNECTED, lastSyncAt: new Date().toISOString() }),
+  });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Sync now" }));
+
+  expect(await screen.findByText("Twitch synced")).toBeInTheDocument();
+  expect(api.mock.calls.some(([url, init]) => url === "/api/integrations/twitch/sync" && init?.method === "POST")).toBe(true);
+});
+
+test("Disconnect offers Undo, which restores Twitch", async () => {
+  const api = open("/settings/integrations", {
+    "GET /api/integrations": () => jsonResponse([TWITCH_CONNECTED]),
+    "DELETE /api/integrations/twitch": () => new Response(null, { status: 204 }),
+    "POST /api/integrations/twitch/restore": () => jsonResponse(TWITCH_CONNECTED),
+  });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
+  expect(await screen.findByText("Twitch disconnected")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+  await waitFor(() => expect(api.mock.calls.some(([url, init]) => url === "/api/integrations/twitch/restore" && init?.method === "POST")).toBe(true));
+});
+
+test("Discord cannot be connected before its phase", async () => {
+  open("/settings/integrations", {
+    "GET /api/integrations": () => jsonResponse([TWITCH_CONNECTED, { provider: "discord", state: "disconnected", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null }]),
+  });
+
+  expect(await screen.findByRole("button", { name: "Connect Discord" })).toBeDisabled();
+});

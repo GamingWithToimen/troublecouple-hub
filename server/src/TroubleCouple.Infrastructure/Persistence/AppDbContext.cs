@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Domain.Auditing;
 using TroubleCouple.Domain.Integrations;
+using TroubleCouple.Domain.Outbox;
+using TroubleCouple.Domain.Streams;
 using TroubleCouple.Domain.Users;
 using TroubleCouple.Domain.Workspaces;
 using TroubleCouple.Infrastructure.Identity;
@@ -24,6 +26,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Integration> Integrations => Set<Integration>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Broadcast> Streams => Set<Broadcast>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

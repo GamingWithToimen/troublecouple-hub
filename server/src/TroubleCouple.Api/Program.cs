@@ -4,6 +4,7 @@ using TroubleCouple.Api.Middleware;
 using TroubleCouple.Application;
 using TroubleCouple.Infrastructure;
 using TroubleCouple.Infrastructure.Persistence;
+using TroubleCouple.Integrations.Twitch;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,7 @@ if (!builder.Environment.IsDevelopment())
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddTwitchIntegration(builder.Configuration);
 builder.Services.AddHubAuth(builder.Configuration, builder.Environment);
 // Unsafe requests to controllers need the antiforgery header (ADR-005).
 builder.Services.AddControllers(o => o.Filters.Add<ValidateAntiforgeryFilter>());

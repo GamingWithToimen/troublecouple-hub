@@ -16,7 +16,11 @@ import { ApiError } from "../../lib/api/client";
 import { TEAM_ROLE_LABEL, useSession } from "../auth/api";
 import { IntegrationCard, PROVIDERS } from "./IntegrationCard";
 import {
+  connectTwitch,
+  useDisconnectTwitch,
   useIntegrations,
+  useRestoreTwitch,
+  useSyncTwitch,
   useNotificationPreferences,
   useProfile,
   useSaveNotifications,
@@ -166,8 +170,42 @@ function ProfileForm({ profile }: { profile: Profile }) {
   );
 }
 
+/** Twitch actions on its card: Sync now, Disconnect with Undo (D16), Reconnect through the sign-in flow. */
+function useTwitchCardActions() {
+  const toast = useToast();
+  const sync = useSyncTwitch();
+  const disconnect = useDisconnectTwitch();
+  const restore = useRestoreTwitch();
+  return {
+    busy: sync.isPending || disconnect.isPending,
+    handlers: {
+      onConnect: connectTwitch,
+      onSync: () =>
+        sync.mutate(undefined, {
+          onSuccess: (card) =>
+            card.state === "connected"
+              ? toast({ kind: "ok", title: "Twitch synced", body: "Your token is valid and the hub is up to date." })
+              : toast({ kind: "err", title: "Twitch needs attention", body: card.lastErrorMessage ?? "Reconnect Twitch to continue." }),
+          onError: (e) => toast({ kind: "err", title: "Could not reach Twitch", body: e.message }),
+        }),
+      onDisconnect: () =>
+        disconnect.mutate(undefined, {
+          onSuccess: () =>
+            toast({
+              kind: "info",
+              title: "Twitch disconnected",
+              body: "Schedule changes no longer reach Twitch.",
+              undo: () => restore.mutate(undefined, { onError: (e) => toast({ kind: "err", title: "Could not undo", body: e.message }) }),
+            }),
+          onError: (e) => toast({ kind: "err", title: "Could not disconnect", body: e.message }),
+        }),
+    },
+  };
+}
+
 function IntegrationsTab() {
   const integrations = useIntegrations();
+  const twitch = useTwitchCardActions();
   return (
     <Card>
       <CardHeader title="Integrations" subtitle="Connect the platforms TroubleCouple Hub reads from and posts to" />
@@ -183,7 +221,17 @@ function IntegrationsTab() {
           {integrations.data
             .filter((i) => i.provider in PROVIDERS)
             .map((i) => (
-              <IntegrationCard key={i.provider} provider={i.provider} state={i.state} accountName={i.accountName} permissionCount={i.permissionCount} errorMessage={i.lastErrorMessage} />
+              <IntegrationCard
+                key={i.provider}
+                provider={i.provider}
+                state={i.state}
+                accountName={i.accountName}
+                permissionCount={i.permissionCount}
+                errorMessage={i.lastErrorMessage}
+                lastSyncAt={i.lastSyncAt}
+                busy={twitch.busy}
+                {...(i.provider === "twitch" ? twitch.handlers : {})}
+              />
             ))}
         </div>
       ) : (

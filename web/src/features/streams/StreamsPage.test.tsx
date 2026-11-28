@@ -1,0 +1,236 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AppRoutes } from "../../app/router";
+import { SESSION, jsonResponse, renderWithProviders, signedIn } from "../../test/render";
+import type { Stream } from "./api";
+
+const CATEGORY = { id: "c1", twitchId: "1234", name: "Lethal Company", boxArtUrl: "" };
+
+const stream = (over: Partial<Stream>): Stream => ({
+  id: "s1",
+  title: "Lethal Company with chat",
+  category: CATEGORY,
+  startsAt: "2026-12-03T19:00:00Z",
+  date: "2026-12-03",
+  time: "20:00",
+  durationMin: 180,
+  status: "scheduled",
+  description: "Quota or bust",
+  tags: ["English", "Co-op", "Horror"],
+  postDiscordAlert: true,
+  cancelReason: null,
+  syncStatus: "synced",
+  syncError: null,
+  stats: null,
+  etag: "41",
+  ...over,
+});
+
+const SCHEDULED = stream({});
+const DRAFT = stream({ id: "s2", title: "Phasmophobia scares", startsAt: "2026-12-01T19:00:00Z", date: "2026-12-01", status: "draft", syncStatus: "not_synced" });
+const CANCELLED = stream({ id: "s3", title: "Cancelled night", startsAt: "2026-11-30T19:00:00Z", date: "2026-11-30", status: "cancelled", cancelReason: "Both down with the flu" });
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date("2026-11-28T13:50:00Z"), toFake: ["Date"] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function open(path = "/streams", extra: Parameters<typeof signedIn>[0] = {}, streams: Stream[] = [SCHEDULED, DRAFT, CANCELLED]) {
+  const api = signedIn({
+    "GET /api/streams": () => jsonResponse({ streams, sessions: [] }),
+    "GET /api/streams/upcoming": () => jsonResponse(streams.filter((s) => s.status === "draft" || s.status === "scheduled").sort((a, b) => a.startsAt.localeCompare(b.startsAt))),
+    "GET /api/categories": () => jsonResponse([CATEGORY]),
+    ...extra,
+  });
+  renderWithProviders(<AppRoutes />, { path, session: SESSION });
+  return api;
+}
+
+const body = (api: ReturnType<typeof open>, method: string, path: string) => {
+  const call = api.mock.calls.find(([url, init]) => String(url).startsWith(path) && init?.method === method);
+  return call ? (JSON.parse(String(call[1]?.body ?? "null")) as Record<string, unknown>) : undefined;
+};
+
+test("the calendar shows the month with chips by status and moves between months", async () => {
+  open();
+
+  expect(await screen.findByRole("heading", { name: "November 2026" })).toBeInTheDocument();
+  const [chip] = await screen.findAllByTitle("Lethal Company with chat");
+  expect(chip).toHaveClass("ev", "scheduled");
+  expect(chip).toHaveTextContent("20:00Lethal Company");
+  expect(screen.getAllByTitle("Phasmophobia scares")[0]).toHaveClass("ev", "draft");
+
+  await userEvent.click(screen.getByRole("button", { name: "Next month" }));
+  expect(await screen.findByRole("heading", { name: "December 2026" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Today" }));
+  expect(await screen.findByRole("heading", { name: "November 2026" })).toBeInTheDocument();
+});
+
+test("clicking an empty future day opens the form on that date; a past day explains why not", async () => {
+  open();
+
+  await userEvent.click(await screen.findByRole("button", { name: "Friday 4 December: plan a stream" }));
+  const dialog = await screen.findByRole("dialog", { name: "Schedule a stream" });
+  expect(within(dialog).getByLabelText("Date")).toHaveValue("2026-12-04");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Tuesday 24 November: plan a stream" }));
+  expect(await screen.findByText("That day has passed")).toBeInTheDocument();
+});
+
+test("the detail panel offers the actions that fit the status", async () => {
+  open();
+  const detail = () => document.querySelector(".detail") as HTMLElement;
+
+  // Nothing selected: the soonest upcoming stream (the draft on 1 Dec).
+  expect(await within(detail()).findByRole("heading", { name: "Phasmophobia scares" })).toBeInTheDocument();
+  expect(within(detail()).getByRole("button", { name: "Publish" })).toBeInTheDocument();
+  expect(within(detail()).getByText("Not on Twitch until published")).toBeInTheDocument();
+
+  const [cancelled] = screen.getAllByTitle("Cancelled night");
+  await userEvent.click(cancelled as HTMLElement);
+  expect(within(detail()).getByRole("button", { name: "Reschedule" })).toBeInTheDocument();
+  expect(within(detail()).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  expect(within(detail()).getByText(/Both down with the flu/)).toBeInTheDocument();
+
+  const [scheduled] = screen.getAllByTitle("Lethal Company with chat");
+  await userEvent.click(scheduled as HTMLElement);
+  expect(within(detail()).getByText("Synced to Twitch")).toBeInTheDocument();
+  expect(within(detail()).getByText("Go-live alert in #announcements")).toBeInTheDocument();
+});
+
+test("publishing a draft puts it on Twitch and says so", async () => {
+  const api = open("/streams", { "POST /api/streams/s2/publish": () => jsonResponse({ ...DRAFT, status: "scheduled", syncStatus: "pending" }) });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Publish" }));
+
+  expect(await screen.findByText("Stream published")).toBeInTheDocument();
+  expect(api.mock.calls.some(([url, init]) => url === "/api/streams/s2/publish" && init?.method === "POST")).toBe(true);
+});
+
+test("creating a stream: the prototype's errors first, then a scheduled stream with the chosen category", async () => {
+  const api = open("/streams", { "POST /api/streams": (init) => jsonResponse({ ...SCHEDULED, id: "new", ...(JSON.parse(String(init?.body)) as object), category: CATEGORY }, 201) });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Create stream" }));
+  const dialog = await screen.findByRole("dialog", { name: "Schedule a stream" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Schedule stream" }));
+  expect(within(dialog).getByText("Give the stream a title so viewers know what to expect")).toBeInTheDocument();
+  expect(within(dialog).getByText("Choose a category")).toBeInTheDocument();
+
+  await userEvent.type(within(dialog).getByLabelText("Stream title"), "Lethal Company with chat");
+  await userEvent.click(within(dialog).getByRole("combobox", { name: "Category" }));
+  await userEvent.click(await within(dialog).findByRole("option", { name: "Lethal Company" }));
+  await userEvent.type(within(dialog).getByLabelText("Tags"), "Viewer games{Enter}");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Schedule stream" }));
+
+  await waitFor(() => expect(body(api, "POST", "/api/streams")).toBeDefined());
+  expect(body(api, "POST", "/api/streams")).toEqual({
+    title: "Lethal Company with chat",
+    categoryId: "c1",
+    date: "2026-11-30",
+    time: "20:00",
+    durationMin: 180,
+    status: "scheduled",
+    description: "",
+    tags: ["English", "Viewer games"],
+    postDiscordAlert: true,
+  });
+  expect(await screen.findByText("Stream scheduled")).toBeInTheDocument();
+});
+
+test("a stream changed in another tab is not overwritten", async () => {
+  open("/streams?stream=s1", {
+    "PUT /api/streams/s1": () => jsonResponse({ status: 412, title: "This stream changed in another tab. Reload to see the latest version" }, 412),
+  });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const dialog = await screen.findByRole("dialog", { name: "Edit stream" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+  expect(await within(dialog).findByText("This stream changed in another tab. Reload to see the latest version")).toBeInTheDocument();
+});
+
+test("delete asks twice, then offers Undo which restores the stream", async () => {
+  const api = open("/streams?stream=s1", {
+    "DELETE /api/streams/s1": () => new Response(null, { status: 204 }),
+    "POST /api/streams/s1/restore": () => jsonResponse(SCHEDULED),
+  });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const dialog = await screen.findByRole("dialog", { name: "Edit stream" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Click again to delete" }));
+
+  expect(await screen.findByText("Stream deleted")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(api.mock.calls.some(([url, init]) => url === "/api/streams/s1/restore" && init?.method === "POST")).toBe(true));
+});
+
+test("a failed Twitch sync shows the reason and can be retried", async () => {
+  const failed = stream({ syncStatus: "failed", syncError: "Invalid category_id" });
+  const api = open("/streams?stream=s1", { "POST /api/streams/s1/sync": () => jsonResponse({ ...failed, syncStatus: "pending" }) }, [failed]);
+
+  expect(await screen.findByText("Twitch sync failed: Invalid category_id")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+  await waitFor(() => expect(api.mock.calls.some(([url, init]) => url === "/api/streams/s1/sync" && init?.method === "POST")).toBe(true));
+});
+
+test("while Twitch is not connected the banner offers Reconnect", async () => {
+  open("/streams", {
+    "GET /api/integrations": () => jsonResponse([{ provider: "twitch", state: "error", accountName: "troublecouple2418", connectedAt: null, permissionCount: 10, lastErrorMessage: "Twitch sign-in expired", lastSyncAt: "2026-11-28T13:32:00Z" }]),
+  });
+
+  expect(await screen.findByText("Twitch is not connected")).toBeInTheDocument();
+  expect(screen.getByText(/last sync \(today, 14:32\)/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reconnect Twitch" })).toBeInTheDocument();
+});
+
+test("the list view adds past streams", async () => {
+  open("/streams?view=list", { "GET /api/streams/past": () => jsonResponse({ items: [stream({ id: "p1", title: "Last week", status: "ended", startsAt: "2026-11-21T19:00:00Z" })], page: 1, totalPages: 1 }) });
+
+  expect(await screen.findByRole("heading", { name: "Past streams" })).toBeInTheDocument();
+  expect(await screen.findByText("Last week")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "November 2026" })).not.toBeInTheDocument();
+});
+
+test("Waiting to sync turns into the result without a reload", async () => {
+  // Twitch confirms after the first round of requests; the page keeps asking while a stream is pending.
+  let calls = 0;
+  const now = () => (++calls > 2 ? stream({}) : stream({ syncStatus: "pending" }));
+  open("/streams?stream=s1", {
+    "GET /api/streams": () => jsonResponse({ streams: [now()], sessions: [] }),
+    "GET /api/streams/upcoming": () => jsonResponse([now()]),
+  });
+
+  expect(await screen.findByText("Waiting to sync")).toBeInTheDocument();
+  expect(await screen.findByText("Synced to Twitch", {}, { timeout: 8000 })).toBeInTheDocument();
+}, 10_000);
+
+test("saving a form opened from a link (?edit=1) closes it", async () => {
+  open("/streams?stream=s1&edit=1", { "PUT /api/streams/s1": () => jsonResponse({ ...SCHEDULED, title: "Renamed", etag: "42" }) });
+
+  const dialog = await screen.findByRole("dialog", { name: "Edit stream" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+
+  expect(await screen.findByText("Stream updated")).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+test("Import from Twitch brings in past broadcasts and reports what changed", async () => {
+  const api = open("/streams?view=list", {
+    "GET /api/streams/past": () => jsonResponse({ items: [stream({ id: "p1", title: "Surprise Just Chatting", status: "ended", category: null, startsAt: "2026-11-24T18:00:00Z" })], page: 1, totalPages: 1 }),
+    "POST /api/streams/import": () => jsonResponse({ added: 1, completed: 1, alreadyKnown: 0 }),
+  });
+
+  expect(await screen.findByText("Twitch broadcast")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Import from Twitch" }));
+
+  expect(await screen.findByText("Imported from Twitch")).toBeInTheDocument();
+  expect(screen.getByText("1 past broadcast added · 1 planned stream completed")).toBeInTheDocument();
+  expect(api.mock.calls.some(([url, init]) => url === "/api/streams/import" && init?.method === "POST")).toBe(true);
+});

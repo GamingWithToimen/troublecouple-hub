@@ -42,7 +42,7 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
         }
       >
         <MenuHeading>Quick actions</MenuHeading>
-        <MenuItem icon="radio" shortcut="S" onSelect={() => navigate("/streams")}>
+        <MenuItem icon="radio" shortcut="S" onSelect={() => navigate("/streams?new=1")}>
           Schedule a stream
         </MenuItem>
         <MenuItem icon="pad" shortcut="G" onSelect={() => navigate("/sessions")}>

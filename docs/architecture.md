@@ -333,3 +333,4 @@ ADRs live in `docs/adr/NNN-title.md` (Context, Decision, Consequences). Initial 
 - ADR-008 Our own analytics from per-minute polling (Twitch has no historical viewer API)
 - ADR-009 Port the prototype's component CSS and icon sprite
 - ADR-010 Sign-in, session and token storage
+- ADR-011 Outbox processor as a hosted service, backoff and the D16 Undo delay

@@ -1,0 +1,148 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+using Shouldly;
+using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Integrations.Twitch;
+
+namespace TroubleCouple.Integrations.Tests.Twitch;
+
+public sealed class TwitchApiTests
+{
+    private sealed class FakeTokens : ITwitchTokens
+    {
+        public int Refreshes { get; private set; }
+
+        public string? InvalidReason { get; private set; }
+
+        public string Token { get; private set; } = "old-token";
+
+        public Task<TwitchCredentials> GetAsync(CancellationToken cancellationToken) => Task.FromResult(new TwitchCredentials("1357020422", Token));
+
+        public Task<TwitchCredentials> RefreshAsync(CancellationToken cancellationToken)
+        {
+            Refreshes++;
+            Token = "new-token";
+            return GetAsync(cancellationToken);
+        }
+
+        public Task MarkInvalidAsync(string message, CancellationToken cancellationToken)
+        {
+            InvalidReason = message;
+            return Task.CompletedTask;
+        }
+    }
+
+    private readonly FakeHttp _http = new();
+    private readonly FakeTokens _tokens = new();
+
+    private TwitchApi Api() => new(
+        new HttpClient(_http) { BaseAddress = new Uri("https://api.twitch.tv/helix/") },
+        _tokens,
+        Options.Create(new TwitchOptions { ClientId = "client-id" }));
+
+    private static readonly TwitchSegment Segment = new(new DateTimeOffset(2026, 12, 3, 19, 0, 0, TimeSpan.Zero), 180, "Lethal Company with chat", "1234");
+
+    [Fact]
+    public async Task Search_maps_box_art_to_the_285x380_size()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"data":[{"id":"1234","name":"Lethal Company","box_art_url":"https://static-cdn.jtvnw.net/ttv-boxart/1234-{width}x{height}.jpg"}]}""");
+
+        var result = await Api().SearchCategoriesAsync("lethal", CancellationToken.None);
+
+        result.ShouldHaveSingleItem().ShouldBe(new TwitchCategory("1234", "Lethal Company", "https://static-cdn.jtvnw.net/ttv-boxart/1234-285x380.jpg"));
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/search/categories?query=lethal&first=20");
+    }
+
+    [Fact]
+    public async Task Create_segment_posts_start_time_timezone_duration_title_category_and_returns_id()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"data":{"segments":[{"id":"seg-1"}]}}""");
+
+        var id = await Api().CreateSegmentAsync(Segment, CancellationToken.None);
+
+        id.ShouldBe("seg-1");
+        var (request, body) = _http.Sent.ShouldHaveSingleItem();
+        request.Method.ShouldBe(HttpMethod.Post);
+        request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/schedule/segment?broadcaster_id=1357020422");
+        request.Headers.GetValues("Client-Id").ShouldBe(["client-id"]);
+        request.Headers.Authorization!.ToString().ShouldBe("Bearer old-token");
+        var json = JsonDocument.Parse(body!).RootElement;
+        json.GetProperty("start_time").GetString().ShouldBe("2026-12-03T19:00:00Z");
+        json.GetProperty("timezone").GetString().ShouldBe("Europe/Amsterdam");
+        json.GetProperty("duration").GetString().ShouldBe("180");
+        json.GetProperty("is_recurring").GetBoolean().ShouldBeFalse();
+        json.GetProperty("category_id").GetString().ShouldBe("1234");
+        json.GetProperty("title").GetString().ShouldBe("Lethal Company with chat");
+    }
+
+    [Fact]
+    public async Task Update_and_cancel_patch_the_segment()
+    {
+        _http.Reply(HttpStatusCode.OK).Reply(HttpStatusCode.OK);
+
+        await Api().UpdateSegmentAsync("seg-1", Segment, CancellationToken.None);
+        await Api().CancelSegmentAsync("seg-1", CancellationToken.None);
+
+        _http.Sent[0].Request.Method.ShouldBe(HttpMethod.Patch);
+        _http.Sent[0].Request.RequestUri!.Query.ShouldBe("?broadcaster_id=1357020422&id=seg-1");
+        JsonDocument.Parse(_http.Sent[1].Body!).RootElement.GetProperty("is_canceled").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Expired_token_is_refreshed_once_and_the_call_retried()
+    {
+        _http.Reply(HttpStatusCode.Unauthorized).Reply(HttpStatusCode.NoContent);
+
+        await Api().DeleteSegmentAsync("seg-1", CancellationToken.None);
+
+        _tokens.Refreshes.ShouldBe(1);
+        _http.Sent.Count.ShouldBe(2);
+        _http.Sent[1].Request.Headers.Authorization!.ToString().ShouldBe("Bearer new-token");
+    }
+
+    [Fact]
+    public async Task Second_401_after_refresh_marks_the_integration_invalid()
+    {
+        _http.Reply(HttpStatusCode.Unauthorized).Reply(HttpStatusCode.Unauthorized);
+
+        var error = await Should.ThrowAsync<TwitchNotConnectedException>(() => Api().DeleteSegmentAsync("seg-1", CancellationToken.None));
+
+        _tokens.InvalidReason.ShouldBe("Twitch sign-in expired");
+        error.Message.ShouldBe("Twitch sign-in expired");
+    }
+
+    [Fact]
+    public async Task Client_error_throws_non_transient_with_twitch_message()
+    {
+        _http.Reply(HttpStatusCode.BadRequest, """{"error":"Bad Request","status":400,"message":"Invalid category_id"}""");
+
+        var error = await Should.ThrowAsync<TwitchApiException>(() => Api().CreateSegmentAsync(Segment, CancellationToken.None));
+
+        error.Status.ShouldBe(400);
+        error.Message.ShouldBe("Invalid category_id");
+        error.IsTransient.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Server_errors_and_rate_limits_are_transient()
+    {
+        _http.Reply(HttpStatusCode.TooManyRequests);
+
+        (await Should.ThrowAsync<TwitchApiException>(() => Api().CancelSegmentAsync("seg-1", CancellationToken.None))).IsTransient.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Past_broadcasts_come_with_their_stream_id_start_and_length()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"data":[{"id":"2000","stream_id":"40000001","title":"Nightmare difficulty","created_at":"2026-11-26T19:04:00Z","duration":"3h15m2s","view_count":812,"type":"archive"},{"id":"2001","stream_id":null,"title":"","created_at":"2026-11-25T19:00:00Z","duration":"42s","view_count":3,"type":"archive"}]}""");
+
+        var result = await Api().GetPastBroadcastsAsync(CancellationToken.None);
+
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/videos?user_id=1357020422&type=archive&first=100");
+        result.Count.ShouldBe(2);
+        result[0].ShouldBe(new TwitchPastBroadcast("2000", "40000001", "Nightmare difficulty", new DateTimeOffset(2026, 11, 26, 19, 4, 0, TimeSpan.Zero), new TimeSpan(3, 15, 2), 812));
+        result[1].StreamId.ShouldBeNull();
+        result[1].Length.ShouldBe(TimeSpan.FromSeconds(42));
+    }
+}

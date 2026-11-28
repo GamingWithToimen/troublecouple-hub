@@ -1,0 +1,60 @@
+namespace TroubleCouple.Application.Abstractions;
+
+public sealed record TwitchCategory(string Id, string Name, string BoxArtUrl);
+
+/// <summary>One schedule segment. Description and tags are hub-only (decision D8).</summary>
+public sealed record TwitchSegment(DateTimeOffset StartsAt, int DurationMin, string Title, string? CategoryId);
+
+/// <summary>A past broadcast (VOD, type archive). Twitch does not say which game was played.</summary>
+public sealed record TwitchPastBroadcast(string VideoId, string? StreamId, string Title, DateTimeOffset StartedAt, TimeSpan Length, int ViewCount);
+
+public sealed record TokenValidation(bool Valid, IReadOnlyList<string> Scopes, TimeSpan? ExpiresIn);
+
+public sealed record TwitchCredentials(string BroadcasterId, string AccessToken);
+
+/// <summary>The Helix endpoints the hub uses (integrations.md §1.4–1.5). Writes go through the outbox, never from a request.</summary>
+public interface ITwitchApi
+{
+    Task<IReadOnlyList<TwitchCategory>> SearchCategoriesAsync(string query, CancellationToken cancellationToken);
+
+    /// <summary>Creates a non-recurring segment in Europe/Amsterdam and returns its id.</summary>
+    Task<string> CreateSegmentAsync(TwitchSegment segment, CancellationToken cancellationToken);
+
+    Task UpdateSegmentAsync(string segmentId, TwitchSegment segment, CancellationToken cancellationToken);
+
+    Task CancelSegmentAsync(string segmentId, CancellationToken cancellationToken);
+
+    Task DeleteSegmentAsync(string segmentId, CancellationToken cancellationToken);
+
+    /// <summary>The channel's past broadcasts Twitch still keeps (7 days for Affiliates), newest first.</summary>
+    Task<IReadOnlyList<TwitchPastBroadcast>> GetPastBroadcastsAsync(CancellationToken cancellationToken);
+
+    Task<TokenValidation> ValidateAsync(CancellationToken cancellationToken);
+
+    /// <summary>Revokes a specific token; used after Disconnect (D16), when the integration no longer hands one out.</summary>
+    Task RevokeAsync(string accessToken, CancellationToken cancellationToken);
+}
+
+/// <summary>The broadcaster token, decrypted only for the call that needs it (D24).</summary>
+public interface ITwitchTokens
+{
+    /// <exception cref="TwitchNotConnectedException">Twitch is not connected (disconnected, in error, or no token).</exception>
+    Task<TwitchCredentials> GetAsync(CancellationToken cancellationToken);
+
+    /// <summary>Uses the refresh token and stores the new tokens; marks the integration invalid when that fails.</summary>
+    Task<TwitchCredentials> RefreshAsync(CancellationToken cancellationToken);
+
+    /// <summary>Sets the integration to <c>error</c> with a reason shown on the card and the banner.</summary>
+    Task MarkInvalidAsync(string message, CancellationToken cancellationToken);
+}
+
+/// <summary>Twitch answered with an error. Server errors, rate limits and timeouts are worth retrying.</summary>
+public sealed class TwitchApiException(int status, string message) : Exception(message)
+{
+    public int Status { get; } = status;
+
+    public bool IsTransient => Status is 0 or 408 or 429 or >= 500;
+}
+
+/// <summary>Twitch is not connected or its token can no longer be used: the owner has to reconnect.</summary>
+public sealed class TwitchNotConnectedException(string message) : Exception(message);

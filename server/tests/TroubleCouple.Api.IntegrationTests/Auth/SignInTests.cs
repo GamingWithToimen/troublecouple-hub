@@ -165,6 +165,18 @@ public sealed class SignInTests(PostgresFixture db) : IAsyncLifetime
         location.ShouldContain("redirect_uri=" + Uri.EscapeDataString("http://localhost/api/auth/callback/twitch"));
     }
 
+    [Fact]
+    public async Task Signing_in_records_the_channel_login_twitch_reports()
+    {
+        using var client = Browser();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/complete");
+        request.Headers.Add(FakeTwitchExternalHandler.TwitchIdHeader, HubFactory.OwnerTwitchUserId);
+        request.Headers.Add(FakeTwitchExternalHandler.TwitchLoginHeader, "troublecouple2418");
+        using var _ = await client.SendAsync(request);
+
+        (await Db(c => c.Workspaces.Select(w => w.TwitchChannelLogin).SingleAsync())).ShouldBe("troublecouple2418");
+    }
+
     private sealed record SessionResponse(SessionUser User, string[] Permissions, SessionIntegrations Integrations);
 
     private sealed record SessionUser(Guid Id, string DisplayName, string? TwitchLogin, string? AvatarUrl, string TeamRole);

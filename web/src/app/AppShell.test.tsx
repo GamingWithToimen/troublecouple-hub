@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SESSION, renderWithProviders, signedIn, signedOut } from "../test/render";
+import { SESSION, jsonResponse, renderWithProviders, signedIn, signedOut } from "../test/render";
 import { AppRoutes } from "./router";
 
 beforeEach(() => {
@@ -114,4 +114,25 @@ test("sign-in lives outside the shell", async () => {
   renderWithProviders(<AppRoutes />, { path: "/sign-in" });
   expect(await screen.findByRole("link", { name: /Continue with Twitch/ })).toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
+});
+
+test("the sidebar shows the real Twitch state, the next stream and what needs attention", async () => {
+  signedIn({
+    "GET /api/integrations": () =>
+      jsonResponse([
+        { provider: "twitch", state: "connected", accountName: "troublecouple2418", connectedAt: null, permissionCount: 10, lastErrorMessage: null },
+        { provider: "discord", state: "disconnected", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null },
+      ]),
+    "GET /api/streams/upcoming": () =>
+      jsonResponse([
+        { id: "s2", title: "Draft night", category: { id: "c", twitchId: "1", name: "Phasmophobia", boxArtUrl: "" }, startsAt: "2099-12-01T19:00:00Z", date: "2099-12-01", time: "20:00", durationMin: 180, status: "draft", description: "", tags: [], postDiscordAlert: true, cancelReason: null, syncStatus: "not_synced", syncError: null, stats: null, etag: "1" },
+      ]),
+  });
+  renderAt("/");
+
+  const nav = screen.getByRole("navigation", { name: "Main navigation" });
+  expect(await within(nav).findByLabelText("1 drafts to publish")).toHaveTextContent("1");
+  expect(within(nav).getByLabelText("1 integrations need attention")).toBeInTheDocument();
+  expect(await screen.findByTitle("Twitch: Connected")).toBeInTheDocument();
+  expect(screen.getByText("Draft night").closest(".nextcard")).toHaveAttribute("href", "/streams?stream=s2");
 });

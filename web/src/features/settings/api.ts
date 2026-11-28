@@ -33,6 +33,7 @@ export interface IntegrationInfo {
   connectedAt: string | null;
   permissionCount: number;
   lastErrorMessage: string | null;
+  lastSyncAt?: string | null;
 }
 
 export interface TeamMember {
@@ -47,7 +48,25 @@ const get = <T,>(path: string) => ({ queryKey: [path], queryFn: ({ signal }: { s
 
 export const useProfile = () => useQuery(get<Profile>("/api/me/profile"));
 export const useNotificationPreferences = () => useQuery(get<NotificationPreferences>("/api/me/notification-preferences"));
-export const useIntegrations = () => useQuery(get<IntegrationInfo[]>("/api/integrations"));
+export const useIntegrations = () => useQuery({ ...get<IntegrationInfo[]>("/api/integrations"), staleTime: 60_000 });
+
+/** The Twitch card state for banners, pills and badges; "unknown" while loading so nothing flashes. */
+export function useTwitchState(): IntegrationState | "unknown" {
+  const { data } = useIntegrations();
+  return data?.find((i) => i.provider === "twitch")?.state ?? "unknown";
+}
+
+function useIntegrationMutation<T>(run: () => Promise<T>) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: run, onSettled: () => client.invalidateQueries({ queryKey: ["/api/integrations"] }) });
+}
+
+export const useSyncTwitch = () => useIntegrationMutation(() => apiSend<IntegrationInfo>("POST", "/api/integrations/twitch/sync"));
+export const useDisconnectTwitch = () => useIntegrationMutation(() => apiSend("DELETE", "/api/integrations/twitch"));
+export const useRestoreTwitch = () => useIntegrationMutation(() => apiSend<IntegrationInfo>("POST", "/api/integrations/twitch/restore"));
+
+/** Reconnect is the same Twitch flow as sign-in: a full page navigation (OAuth + PKCE). */
+export const connectTwitch = () => window.location.assign("/api/integrations/twitch/connect");
 export const useTeam = () => useQuery(get<TeamMember[]>("/api/team"));
 
 function useSave<TBody, TResult>(method: "PUT", path: string) {

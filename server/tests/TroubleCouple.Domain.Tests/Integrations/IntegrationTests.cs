@@ -39,3 +39,78 @@ public sealed class IntegrationTests
         Should.Throw<ArgumentException>(() => Integration.Create("kick")).ParamName.ShouldBe("provider");
     }
 }
+
+public sealed class IntegrationLifecycleTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 28, 14, 0, 0, TimeSpan.Zero);
+
+    private static Integration Connected()
+    {
+        var twitch = Integration.Create(Providers.Twitch);
+        twitch.Connect("1357020422", "troublecouple2418", ["channel:manage:schedule"], "enc-access", "enc-refresh", Now.AddHours(4), Guid.CreateVersion7(), Now);
+        return twitch;
+    }
+
+    [Fact]
+    public void Refreshed_tokens_replace_the_old_ones_and_clear_an_error()
+    {
+        var twitch = Connected();
+        twitch.MarkError("token_invalid", "Twitch sign-in expired");
+
+        twitch.ReplaceTokens("enc-new", "enc-new-refresh", Now.AddHours(8));
+
+        twitch.State.ShouldBe(IntegrationStates.Connected);
+        twitch.AccessTokenProtected.ShouldBe("enc-new");
+        twitch.RefreshTokenProtected.ShouldBe("enc-new-refresh");
+        twitch.LastErrorMessage.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Errors_keep_the_reason_for_the_card()
+    {
+        var twitch = Connected();
+
+        twitch.MarkError("token_invalid", "Twitch sign-in expired");
+
+        twitch.State.ShouldBe(IntegrationStates.Error);
+        twitch.LastErrorCode.ShouldBe("token_invalid");
+        twitch.LastErrorMessage.ShouldBe("Twitch sign-in expired");
+    }
+
+    [Fact]
+    public void Disconnect_is_immediate_but_keeps_the_token_until_it_is_revoked()
+    {
+        var twitch = Connected();
+
+        twitch.Disconnect();
+
+        twitch.State.ShouldBe(IntegrationStates.Disconnected);
+        twitch.AccessTokenProtected.ShouldBe("enc-access");
+
+        twitch.Restore();
+        twitch.State.ShouldBe(IntegrationStates.Connected);
+    }
+
+    [Fact]
+    public void After_revocation_there_is_nothing_to_restore()
+    {
+        var twitch = Connected();
+        twitch.Disconnect();
+
+        twitch.ClearTokens();
+
+        twitch.AccessTokenProtected.ShouldBeNull();
+        twitch.RefreshTokenProtected.ShouldBeNull();
+        Should.Throw<InvalidOperationException>(twitch.Restore);
+    }
+
+    [Fact]
+    public void A_successful_check_records_the_sync_time()
+    {
+        var twitch = Connected();
+
+        twitch.MarkSynced(Now.AddHours(1));
+
+        twitch.LastSyncAt.ShouldBe(Now.AddHours(1));
+    }
+}

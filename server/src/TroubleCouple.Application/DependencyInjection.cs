@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Application.Auth;
 using TroubleCouple.Application.Integrations;
 using TroubleCouple.Application.Me;
+using TroubleCouple.Application.Streams;
 using TroubleCouple.Application.Team;
 using TroubleCouple.Application.Workspaces;
 
@@ -18,6 +20,15 @@ public static class DependencyInjection
         services.AddScoped<MeService>();
         services.AddScoped<TeamService>();
         services.AddScoped<IntegrationsService>();
+        services.AddScoped<TwitchIntegrationService>();
+        services.AddMemoryCache();
+        services.AddScoped<CategoryService>();
+        services.AddScoped<StreamService>();
+        services.AddScoped<TwitchImportService>();
+        services.AddScoped<IOutboxHandler, TwitchScheduleUpsertHandler>();
+        services.AddScoped<IOutboxHandler, TwitchScheduleCancelHandler>();
+        services.AddScoped<IOutboxHandler, TwitchScheduleDeleteHandler>();
+        services.AddScoped<IOutboxHandler, TwitchRevokeHandler>();
         return services;
     }
 }

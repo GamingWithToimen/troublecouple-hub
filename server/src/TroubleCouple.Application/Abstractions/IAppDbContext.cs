@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Domain.Auditing;
 using TroubleCouple.Domain.Integrations;
+using TroubleCouple.Domain.Outbox;
+using TroubleCouple.Domain.Streams;
 using TroubleCouple.Domain.Users;
 using TroubleCouple.Domain.Workspaces;
 
@@ -18,6 +20,12 @@ public interface IAppDbContext
     DbSet<Integration> Integrations { get; }
 
     DbSet<AuditLogEntry> AuditLog { get; }
+
+    DbSet<Category> Categories { get; }
+
+    DbSet<Broadcast> Streams { get; }
+
+    DbSet<OutboxMessage> OutboxMessages { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
