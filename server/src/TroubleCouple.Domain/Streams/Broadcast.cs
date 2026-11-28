@@ -1,0 +1,240 @@
+using TroubleCouple.Domain.Common;
+
+namespace TroubleCouple.Domain.Streams;
+
+public static class BroadcastStatuses
+{
+    public const string Draft = "draft";
+    public const string Scheduled = "scheduled";
+    public const string Live = "live";
+    public const string Ended = "ended";
+    public const string Cancelled = "cancelled";
+
+    public static readonly IReadOnlyList<string> All = [Draft, Scheduled, Live, Ended, Cancelled];
+}
+
+/// <summary>Whether the latest change reached the Twitch schedule (shown on the stream, database.md §3.3).</summary>
+public static class SyncStatuses
+{
+    public const string NotSynced = "not_synced";
+    public const string Pending = "pending";
+    public const string Synced = "synced";
+    public const string Failed = "failed";
+
+    public static readonly IReadOnlyList<string> All = [NotSynced, Pending, Synced, Failed];
+}
+
+/// <summary>What the stream form edits. Description and tags stay in the hub (decision D8).</summary>
+public sealed record BroadcastDetails(
+    string Title, Guid CategoryId, DateTimeOffset StartsAt, int DurationMin, string? Description, IReadOnlyList<string> Tags, bool PostDiscordAlert);
+
+/// <summary>A planned, live or past stream (table <c>streams</c>; "Stream" would clash with System.IO.Stream).</summary>
+public sealed class Broadcast : Entity, IAuditable
+{
+    public const int MaxTitle = 140;
+    public const int MaxDescription = 300;
+    public const int MaxTags = 10;
+    public const int MaxTagLength = 25;
+    public const int MinDuration = 60;
+    public const int MaxDuration = 720;
+    public static readonly TimeSpan UndoDeleteWindow = TimeSpan.FromHours(24);
+
+    private Broadcast()
+    {
+    }
+
+    public string Title { get; private set; } = string.Empty;
+
+    public Guid CategoryId { get; private set; }
+
+    public DateTimeOffset StartsAt { get; private set; }
+
+    public int DurationMin { get; private set; }
+
+    public string Status { get; private set; } = BroadcastStatuses.Draft;
+
+    public string Description { get; private set; } = string.Empty;
+
+    public List<string> Tags { get; private set; } = [];
+
+    public bool PostDiscordAlert { get; private set; }
+
+    public string? CancelReason { get; private set; }
+
+    public string? TwitchSegmentId { get; private set; }
+
+    public string? TwitchStreamId { get; private set; }
+
+    public DateTimeOffset? ActualStartedAt { get; private set; }
+
+    public DateTimeOffset? ActualEndedAt { get; private set; }
+
+    public string SyncStatus { get; private set; } = SyncStatuses.NotSynced;
+
+    public string? SyncError { get; private set; }
+
+    public Guid CreatedByUserId { get; private set; }
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>Twitch has (or should have) a segment for this stream. Drafts never reach Twitch.</summary>
+    public bool NeedsTwitch => Status == BroadcastStatuses.Scheduled || (Status == BroadcastStatuses.Cancelled && TwitchSegmentId is not null);
+
+    public static Broadcast Create(BroadcastDetails details, string status, Guid byUserId, DateTimeOffset now)
+    {
+        if (status is not (BroadcastStatuses.Draft or BroadcastStatuses.Scheduled))
+        {
+            throw new DomainValidationException("status", "Choose Scheduled or Draft");
+        }
+
+        var broadcast = new Broadcast { Status = status, CreatedByUserId = byUserId };
+        broadcast.Apply(details, now);
+        broadcast.QueueSyncIfNeeded();
+        return broadcast;
+    }
+
+    public void Update(BroadcastDetails details, DateTimeOffset now)
+    {
+        EnsurePlanned();
+        Apply(details, now);
+        QueueSyncIfNeeded();
+    }
+
+    public void Publish(DateTimeOffset now)
+    {
+        if (Status != BroadcastStatuses.Draft)
+        {
+            throw new InvalidOperationException("Only drafts can be published.");
+        }
+
+        EnsureFuture(StartsAt, now);
+        Status = BroadcastStatuses.Scheduled;
+        QueueSyncIfNeeded();
+    }
+
+    public void Cancel(string? reason, DateTimeOffset now)
+    {
+        EnsurePlanned();
+        Status = BroadcastStatuses.Cancelled;
+        CancelReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        QueueSyncIfNeeded();
+    }
+
+    public void Delete(DateTimeOffset now)
+    {
+        if (Status == BroadcastStatuses.Live)
+        {
+            throw new InvalidOperationException("A live stream cannot be deleted.");
+        }
+
+        DeletedAt = now;
+    }
+
+    public void Restore(DateTimeOffset now)
+    {
+        if (DeletedAt is null || now - DeletedAt > UndoDeleteWindow)
+        {
+            throw new InvalidOperationException("This stream can no longer be restored.");
+        }
+
+        DeletedAt = null;
+    }
+
+    public void SetSegment(string? segmentId) => TwitchSegmentId = segmentId;
+
+    public void MarkSyncPending()
+    {
+        SyncStatus = SyncStatuses.Pending;
+        SyncError = null;
+    }
+
+    public void MarkSynced()
+    {
+        SyncStatus = SyncStatuses.Synced;
+        SyncError = null;
+    }
+
+    public void MarkSyncFailed(string error)
+    {
+        SyncStatus = SyncStatuses.Failed;
+        SyncError = error;
+    }
+
+    private void QueueSyncIfNeeded()
+    {
+        if (NeedsTwitch)
+        {
+            MarkSyncPending();
+        }
+        else
+        {
+            SyncStatus = SyncStatuses.NotSynced;
+            SyncError = null;
+        }
+    }
+
+    private void EnsurePlanned()
+    {
+        if (Status is not (BroadcastStatuses.Draft or BroadcastStatuses.Scheduled))
+        {
+            throw new InvalidOperationException($"A {Status} stream cannot be changed.");
+        }
+    }
+
+    private static void EnsureFuture(DateTimeOffset startsAt, DateTimeOffset now)
+    {
+        if (startsAt <= now)
+        {
+            throw new DomainValidationException("startsAt", "Pick a time in the future");
+        }
+    }
+
+    private void Apply(BroadcastDetails d, DateTimeOffset now)
+    {
+        var title = d.Title?.Trim() ?? string.Empty;
+        if (title.Length == 0)
+        {
+            throw new DomainValidationException("title", "Give the stream a title so viewers know what to expect");
+        }
+
+        if (title.Length > MaxTitle)
+        {
+            throw new DomainValidationException("title", "Use at most 140 characters");
+        }
+
+        if (d.CategoryId == Guid.Empty)
+        {
+            throw new DomainValidationException("categoryId", "Choose a category");
+        }
+
+        EnsureFuture(d.StartsAt, now);
+        if (d.DurationMin is < MinDuration or > MaxDuration)
+        {
+            throw new DomainValidationException("durationMin", "Choose a length between 1 and 12 hours");
+        }
+
+        var description = d.Description?.Trim() ?? string.Empty;
+        if (description.Length > MaxDescription)
+        {
+            throw new DomainValidationException("description", "Keep the description to 300 characters");
+        }
+
+        var tags = d.Tags.Select(t => t.Trim()).Where(t => t.Length > 0).DistinctBy(t => t.ToLowerInvariant()).ToList();
+        if (tags.Count > MaxTags || tags.Any(t => t.Length > MaxTagLength))
+        {
+            throw new DomainValidationException("tags", "Use up to 10 tags of 25 characters or less");
+        }
+
+        Title = title;
+        CategoryId = d.CategoryId;
+        StartsAt = d.StartsAt;
+        DurationMin = d.DurationMin;
+        Description = description;
+        Tags = tags;
+        PostDiscordAlert = d.PostDiscordAlert;
+    }
+}
