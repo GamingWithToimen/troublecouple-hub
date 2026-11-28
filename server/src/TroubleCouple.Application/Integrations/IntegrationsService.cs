@@ -4,7 +4,8 @@ using TroubleCouple.Domain.Integrations;
 
 namespace TroubleCouple.Application.Integrations;
 
-public sealed record IntegrationDto(string Provider, string State, string? AccountName, DateTimeOffset? ConnectedAt, int PermissionCount, string? LastErrorMessage);
+public sealed record IntegrationDto(
+    string Provider, string State, string? AccountName, DateTimeOffset? ConnectedAt, int PermissionCount, string? LastErrorMessage, DateTimeOffset? LastSyncAt = null);
 
 /// <summary>GET /api/integrations: every card on Settings → Integrations, including the ones that are not available (api.md §12).</summary>
 public sealed class IntegrationsService(IAppDbContext db)
@@ -15,7 +16,7 @@ public sealed class IntegrationsService(IAppDbContext db)
         IntegrationDto Row(string provider)
         {
             var i = rows.GetValueOrDefault(provider);
-            return new IntegrationDto(provider, i?.State ?? IntegrationStates.Disconnected, i?.ExternalAccountName, i?.ConnectedAt, i?.Scopes.Count ?? 0, i?.LastErrorMessage);
+            return i is null ? new IntegrationDto(provider, IntegrationStates.Disconnected, null, null, 0, null) : ToDto(i);
         }
 
         return
@@ -28,4 +29,7 @@ public sealed class IntegrationsService(IAppDbContext db)
             new IntegrationDto("kick", "unavailable", null, null, 0, null),
         ];
     }
+
+    public static IntegrationDto ToDto(Integration i) =>
+        new(i.Provider, i.State, i.ExternalAccountName, i.ConnectedAt, i.Scopes.Count, i.LastErrorMessage, i.LastSyncAt);
 }

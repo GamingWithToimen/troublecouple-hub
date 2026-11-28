@@ -32,4 +32,7 @@ public sealed class Workspace : Entity, IAuditable
             Guard.TwitchLogin(twitchChannelLogin, nameof(twitchChannelLogin)));
 
     public void Rename(string name) => Name = Guard.RequiredText(name, NameMaxLength, nameof(name));
+
+    /// <summary>The channel login as Twitch reports it at sign-in (it can change on Twitch).</summary>
+    public void UseTwitchChannel(string login) => TwitchChannelLogin = Guard.TwitchLogin(login, nameof(login));
 }

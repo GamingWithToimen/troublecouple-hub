@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Application.Auth;
 using TroubleCouple.Infrastructure.Identity;
+using TroubleCouple.Infrastructure.Jobs;
 using TroubleCouple.Infrastructure.Outbox;
 using TroubleCouple.Infrastructure.Persistence;
 using TroubleCouple.Infrastructure.Persistence.Interceptors;
@@ -50,6 +51,7 @@ public static class DependencyInjection
 
         services.AddSingleton<OutboxProcessor>();
         services.AddHostedService<OutboxWorker>();
+        services.AddHostedService<TwitchTokenValidationJob>();
         return services;
     }
 }

@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<MeService>();
         services.AddScoped<TeamService>();
         services.AddScoped<IntegrationsService>();
+        services.AddScoped<TwitchIntegrationService>();
         services.AddMemoryCache();
         services.AddScoped<CategoryService>();
         services.AddScoped<StreamService>();
