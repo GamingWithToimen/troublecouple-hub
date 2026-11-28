@@ -11,7 +11,7 @@ namespace TroubleCouple.Application.Streams;
 public sealed record StreamDto(
     Guid Id, string Title, CategoryDto? Category, DateTimeOffset StartsAt, string Date, string Time, int DurationMin, string Status,
     string Description, IReadOnlyList<string> Tags, bool PostDiscordAlert, string? CancelReason, string SyncStatus, string? SyncError,
-    object? Stats, string Etag);
+    object? Stats, string Etag, string? TwitchStreamId);
 
 /// <summary>The stream form. Date and time are in workspace time (Europe/Amsterdam), not UTC.</summary>
 public sealed record StreamRequest(
@@ -295,7 +295,7 @@ public sealed class StreamService(IAppDbContext db, TimeProvider clock)
             return new StreamDto(
                 s.Id, s.Title, s.CategoryId is { } c ? categories[c] : null, s.StartsAt, date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 time.ToString("HH:mm", CultureInfo.InvariantCulture), s.DurationMin, s.Status, s.Description, s.Tags, s.PostDiscordAlert,
-                s.CancelReason, s.SyncStatus, s.SyncError, null, s.Revision.ToString(CultureInfo.InvariantCulture));
+                s.CancelReason, s.SyncStatus, s.SyncError, null, s.Revision.ToString(CultureInfo.InvariantCulture), s.TwitchStreamId);
         })];
     }
 }

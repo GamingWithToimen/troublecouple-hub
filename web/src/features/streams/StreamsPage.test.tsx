@@ -254,3 +254,11 @@ test("a past stream can be corrected: game, title and notes, not its times", asy
   await waitFor(() => expect(body(api, "PUT", "/api/streams/p1")).toMatchObject({ title: "Birthday stream", categoryId: "c1" }));
   expect(await screen.findByText("Stream updated")).toBeInTheDocument();
 });
+
+test("a stream that happened shows it was broadcast on Twitch", async () => {
+  const past = stream({ id: "p1", title: "BIRTHDAY STREAM", status: "ended", syncStatus: "not_synced", twitchStreamId: "40000002", startsAt: "2026-11-24T18:00:00Z" });
+  open("/streams?stream=p1", {}, [past]);
+
+  expect(await screen.findByText("Streamed on Twitch")).toBeInTheDocument();
+  expect(screen.queryByText("Not on Twitch")).not.toBeInTheDocument();
+});

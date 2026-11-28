@@ -30,6 +30,8 @@ export interface Stream {
   syncError: string | null;
   stats: { avgViewers: number; peakViewers: number; followersGained: number } | null;
   etag: string;
+  /** Set once the stream was broadcast on Twitch (live now, ended, or imported). */
+  twitchStreamId?: string | null;
 }
 
 export interface StreamInput {

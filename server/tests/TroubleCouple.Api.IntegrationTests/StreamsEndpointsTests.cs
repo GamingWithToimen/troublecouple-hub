@@ -297,6 +297,8 @@ public sealed class StreamsEndpointsTests(PostgresFixture db) : IAsyncLifetime
         var past = await _client.GetFromJsonAsync<JsonElement>(new Uri("/api/streams/past", UriKind.Relative));
         past.GetProperty("items").GetArrayLength().ShouldBe(2);
         past.GetProperty("items")[1].GetProperty("category").ValueKind.ShouldBe(JsonValueKind.Null);
+        // Both were broadcast on Twitch, so the detail panel can say so.
+        past.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("twitchStreamId").GetString()).ShouldBe(["40000001", "40000002"]);
 
         var again = await Json(await _client.PostAsync(new Uri("/api/streams/import", UriKind.Relative), null));
         again.GetProperty("added").GetInt32().ShouldBe(0);

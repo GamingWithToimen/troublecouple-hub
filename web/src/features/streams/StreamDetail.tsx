@@ -21,6 +21,24 @@ const seed = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0))
 /** Where the latest change stands on Twitch (database.md §3.3 sync_status). */
 function TwitchSync({ stream, onRetry, busy }: { stream: Stream; onRetry: () => void; busy: boolean }) {
   if (stream.status === "draft") return <span className="dim">Not on Twitch until published</span>;
+  if (stream.status === "live") {
+    return (
+      <span className="row" style={{ gap: 6 }}>
+        <Badge status="live" />
+        Live on Twitch
+      </span>
+    );
+  }
+  if (stream.status === "ended") {
+    return stream.twitchStreamId ? (
+      <span className="row" style={{ gap: 6 }}>
+        <Icon name="check" size="sm" />
+        Streamed on Twitch
+      </span>
+    ) : (
+      <span className="dim">No Twitch broadcast linked</span>
+    );
+  }
   switch (stream.syncStatus) {
     case "synced":
       return (
