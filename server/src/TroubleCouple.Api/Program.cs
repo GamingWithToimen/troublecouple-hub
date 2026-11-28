@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Api.Middleware;
 using TroubleCouple.Infrastructure;
 using TroubleCouple.Infrastructure.Persistence;
 
@@ -8,11 +9,20 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+
+// Every error response is RFC 7807 ProblemDetails with a trace id (api.md §1).
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>
+    ctx.ProblemDetails.Extensions["traceId"] = System.Diagnostics.Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier);
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("database", tags: ["ready"])
     .AddCheck<PendingMigrationsHealthCheck>("migrations", tags: ["ready"]);
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 // Development (and tests) apply migrations on start; production uses the one-off migrate bundle (database.md §1).
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
