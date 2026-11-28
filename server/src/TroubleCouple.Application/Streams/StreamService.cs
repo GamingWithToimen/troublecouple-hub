@@ -11,7 +11,9 @@ namespace TroubleCouple.Application.Streams;
 public sealed record StreamDto(
     Guid Id, string Title, CategoryDto? Category, DateTimeOffset StartsAt, string Date, string Time, int DurationMin, string Status,
     string Description, IReadOnlyList<string> Tags, bool PostDiscordAlert, string? CancelReason, string SyncStatus, string? SyncError,
-    object? Stats, string Etag, string? TwitchStreamId);
+    StreamStatsDto? Stats, string Etag, string? TwitchStreamId);
+
+public sealed record StreamStatsDto(decimal AvgViewers, int PeakViewers, int FollowersGained, int ChatMessages);
 
 /// <summary>The stream form. Date and time are in workspace time (Europe/Amsterdam), not UTC.</summary>
 public sealed record StreamRequest(
@@ -289,13 +291,16 @@ public sealed class StreamService(IAppDbContext db, TimeProvider clock)
         var ids = streams.Where(s => s.CategoryId != null).Select(s => s.CategoryId!.Value).Distinct().ToList();
         var categories = await db.Categories.AsNoTracking().Where(c => ids.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => new CategoryDto(c.Id, c.TwitchCategoryId, c.Name, c.BoxArtUrl), cancellationToken);
+        var streamIds = streams.Select(s => s.Id).ToList();
+        var stats = await db.StreamStats.AsNoTracking().Where(st => streamIds.Contains(st.StreamId))
+            .ToDictionaryAsync(st => st.StreamId, st => new StreamStatsDto(st.AvgViewers, st.PeakViewers, st.FollowersGained, st.ChatMessages), cancellationToken);
         return [.. streams.Select(s =>
         {
             var (date, time) = WorkspaceTime.ToLocal(s.StartsAt, zone);
             return new StreamDto(
                 s.Id, s.Title, s.CategoryId is { } c ? categories[c] : null, s.StartsAt, date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 time.ToString("HH:mm", CultureInfo.InvariantCulture), s.DurationMin, s.Status, s.Description, s.Tags, s.PostDiscordAlert,
-                s.CancelReason, s.SyncStatus, s.SyncError, null, s.Revision.ToString(CultureInfo.InvariantCulture), s.TwitchStreamId);
+                s.CancelReason, s.SyncStatus, s.SyncError, stats.GetValueOrDefault(s.Id), s.Revision.ToString(CultureInfo.InvariantCulture), s.TwitchStreamId);
         })];
     }
 }

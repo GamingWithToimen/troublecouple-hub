@@ -331,6 +331,25 @@ public sealed class StreamsEndpointsTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Past_streams_carry_their_stats()
+    {
+        var id = await Db(async c =>
+        {
+            var s = Broadcast.FromTwitchBroadcast("40000099", "Measured", _factory.Clock.GetUtcNow().AddDays(-1), TimeSpan.FromMinutes(120), await c.Users.Select(u => u.Id).SingleAsync());
+            c.Streams.Add(s);
+            c.StreamStats.Add(StreamStats.FromImport(s.Id, 212.4m, 388, 41, 4210, 120, _factory.Clock.GetUtcNow()));
+            await c.SaveChangesAsync();
+            return s.Id;
+        });
+
+        var stats = (await _client.GetFromJsonAsync<JsonElement>(new Uri($"/api/streams/{id}", UriKind.Relative))).GetProperty("stats");
+
+        stats.GetProperty("avgViewers").GetDecimal().ShouldBe(212.4m);
+        stats.GetProperty("peakViewers").GetInt32().ShouldBe(388);
+        stats.GetProperty("followersGained").GetInt32().ShouldBe(41);
+    }
+
+    [Fact]
     public async Task Import_explains_when_twitch_is_not_connected()
     {
         await Db(c => c.Database.ExecuteSqlRawAsync("UPDATE integrations SET state = 'disconnected'"));
