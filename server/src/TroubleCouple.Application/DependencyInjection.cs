@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Application.Analytics;
 using TroubleCouple.Application.Auth;
 using TroubleCouple.Application.Integrations;
 using TroubleCouple.Application.Live;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddSingleton<LiveTracker>();
         services.TryAddSingleton<ILiveNotifier, NullLiveNotifier>();
         services.AddScoped<LiveStreamService>();
+        services.AddScoped<DailySnapshotService>();
         services.AddScoped<IOutboxHandler, TwitchScheduleUpsertHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleCancelHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleDeleteHandler>();
