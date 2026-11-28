@@ -6,7 +6,7 @@ import { Icon } from "../../components/ui/Icon";
 import { useSession } from "./api";
 
 const ERRORS: Record<string, string> = {
-  not_allowed: "That Twitch account can't open this hub. Sign in with the troublecouple channel account.",
+  not_allowed: "That Twitch account can't open this hub. Sign in with the TroubleCouple channel account.",
   failed: "Signing in didn't complete. Try again.",
 };
 
@@ -91,7 +91,7 @@ export function SignInPage() {
                 <div>
                   <h2 style={{ fontSize: 28, letterSpacing: "-.025em" }}>Sign in to TroubleCouple Hub</h2>
                   <p className="mut" style={{ marginTop: 8 }}>
-                    Use the troublecouple Twitch account. Only that account can open the hub.
+                    Use the TroubleCouple channel's Twitch account. Only that account can open the hub.
                   </p>
                 </div>
                 {error && (
