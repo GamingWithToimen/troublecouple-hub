@@ -13,6 +13,9 @@ import { ApiError } from "../../lib/api/client";
 import { greeting } from "../../lib/greeting";
 import type { LiveStats } from "../../lib/realtime";
 import { useLastStreams, useSummary, type Period } from "../analytics/api";
+import { useClips, useToReview } from "../clips/api";
+import { ClipCard } from "../clips/ClipCard";
+import { DEFAULT_FILTERS } from "../clips/filters";
 import { useLive } from "../live/api";
 import { categoryName, useUpcoming, type Stream } from "../streams/api";
 import { durf, fd, ft, minutesSince, rel, until } from "../streams/format";
@@ -54,6 +57,7 @@ export function OverviewPage() {
   const next = useUpcoming().data?.find((s) => s.status === "scheduled");
   const live = useLive().data;
   const isLive = live?.live === true;
+  const toReview = useToReview().data?.count ?? 0;
 
   return (
     <>
@@ -114,6 +118,11 @@ export function OverviewPage() {
                   <Icon name={icon} size="sm" />
                 </span>
                 <span style={{ flex: 1 }}>{label}</span>
+                {to === "/clips" && toReview > 0 && (
+                  <b className="ct" aria-label={`${toReview} clips to review`}>
+                    {toReview}
+                  </b>
+                )}
               </Link>
             ))}
           </div>
@@ -138,12 +147,7 @@ export function OverviewPage() {
       </div>
 
       <div className="g c84">
-        <Card>
-          <CardHeader title="Recent clips" subtitle="Most recent published clips from your community" action={<CardLink to="/clips">All clips</CardLink>} />
-          <EmptyState icon="film" title="No clips yet">
-            Clips your viewers make during streams will appear here automatically.
-          </EmptyState>
-        </Card>
+        <RecentClips />
         <Card>
           <CardHeader title="Upcoming community events" action={<CardLink to="/sessions">Sessions</CardLink>} />
           <EmptyState icon="cal" title="No events planned">
@@ -407,5 +411,28 @@ function LiveConsole({ live, channel }: { live: LiveStats; channel: string }) {
         )}
       </div>
     </section>
+  );
+}
+
+const RECENT = { ...DEFAULT_FILTERS, status: "published" as const };
+
+/** The four newest published clips (prototype Overview "Recent clips"). */
+function RecentClips() {
+  const clips = useClips(RECENT).data?.items.slice(0, 4) ?? [];
+  return (
+    <Card>
+      <CardHeader title="Recent clips" subtitle="Most recent published clips from your community" action={<CardLink to="/clips">All clips</CardLink>} />
+      {clips.length ? (
+        <div className="mgrid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))" }}>
+          {clips.map((c) => (
+            <ClipCard key={c.id} clip={c} to={`/clips?clip=${c.id}`} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState icon="film" title="No clips yet">
+          Clips your viewers make during streams will appear here automatically.
+        </EmptyState>
+      )}
+    </Card>
   );
 }

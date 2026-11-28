@@ -187,3 +187,40 @@ test("while live the console shows viewers, chat per minute and new follows, and
   await waitFor(() => expect(within(screen.getByRole("region", { name: "Stream status" })).getByText("Offline")).toBeInTheDocument());
   vi.useRealTimers();
 });
+
+const CLIP = {
+  kind: "clip",
+  game: "Lethal Company",
+  creatorName: "pixelpanda_",
+  createdAt: "2026-11-27T20:30:00Z",
+  durationSec: 28,
+  views: 120,
+  viewsFirst24h: 90,
+  status: "published",
+  thumbnailUrl: "",
+  url: "https://clips.twitch.tv/x",
+  streamId: null,
+};
+
+test("recent clips shows the four newest published clips", async () => {
+  const items = ["Quota or divorce", "Ghost RIGHT there", "Jump scare", "Raid hype"].map((title, i) => ({ ...CLIP, id: `c${i}`, title }));
+  const api = stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/clips": () => jsonResponse({ items, page: 1, totalPages: 1, total: 9, matching: 4, facets: { all: 9, clips: 9, highlights: 0, games: [], totalViews: 480 } }),
+  });
+  renderWithProviders(<OverviewPage />);
+
+  const card = (await screen.findByRole("heading", { name: /Recent clips/ })).closest(".card") as HTMLElement;
+  expect(await within(card).findByText("Quota or divorce")).toBeInTheDocument();
+  expect(within(card).getAllByRole("link").filter((a) => a.classList.contains("media"))).toHaveLength(4);
+  expect(within(card).getByText("Raid hype").closest("a")).toHaveAttribute("href", "/clips?clip=c3");
+  expect(api).toHaveBeenCalledWith("/api/clips?status=published", expect.anything());
+});
+
+test("Review clips quick action shows the count", async () => {
+  stubApi({ "GET /api/workspace": () => jsonResponse(WORKSPACE), "GET /api/clips/to-review": () => jsonResponse({ count: 3 }) });
+  renderWithProviders(<OverviewPage />);
+
+  const week = screen.getByRole("region", { name: /Last 7 days/ });
+  expect(await within(week).findByLabelText("3 clips to review")).toHaveTextContent("3");
+});

@@ -2,6 +2,7 @@ import { NavLink } from "react-router";
 import { NAV } from "../../app/navigation";
 import { Icon } from "../ui/Icon";
 import { useIntegrations } from "../../features/settings/api";
+import { useToReview } from "../../features/clips/api";
 import { useLive } from "../../features/live/api";
 import { categoryName, useUpcoming } from "../../features/streams/api";
 import { durf, fd, ft, minutesSince, rel } from "../../features/streams/format";
@@ -11,12 +12,13 @@ import { IntegrationStatusPill } from "./IntegrationBanner";
 function useNavCounts(): Record<string, [number, string]> {
   const upcoming = useUpcoming();
   const integrations = useIntegrations();
+  const toReview = useToReview().data?.count ?? 0;
   const drafts = upcoming.data?.filter((s) => s.status === "draft").length ?? 0;
   const states = integrations.data ?? [];
   const attention = integrations.data
     ? states.filter((i) => i.state === "error").length + ["twitch", "discord"].filter((p) => states.find((i) => i.provider === p)?.state !== "connected").length
     : 0;
-  return { "/streams": [drafts, "drafts to publish"], "/settings": [attention, "integrations need attention"] };
+  return { "/streams": [drafts, "drafts to publish"], "/clips": [toReview, "clips to review"], "/settings": [attention, "integrations need attention"] };
 }
 
 /** The sidebar card (prototype #nextcard): the live stream while live, otherwise the next planned stream. */

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { kf } from "../../components/data/LineChart";
 import { GameArt } from "../../components/media/GameArt";
 import { Badge } from "../../components/ui/Badge";
@@ -21,7 +22,7 @@ export const byline = (c: Clip) => (c.kind === "clip" ? `Clipped by ${c.creatorN
 const DARK = { background: "rgba(0,0,0,.6)" };
 
 /** The thumbnail: Twitch's image over the game art, which stays when the image cannot load. */
-export function ClipThumb({ clip, children }: { clip: Clip; children?: React.ReactNode }) {
+export function ClipThumb({ clip, children }: { clip: Clip; children?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   return (
     <div className="th">
@@ -32,10 +33,26 @@ export function ClipThumb({ clip, children }: { clip: Clip; children?: React.Rea
   );
 }
 
-/** Prototype clipCard, with D5's views in the first 24 h instead of likes and engagement. */
-export function ClipCard({ clip: c, onOpen }: { clip: Clip; onOpen: (c: Clip) => void }) {
+/**
+ * Prototype clipCard, with D5's views in the first 24 h instead of likes and engagement. With `to` it is a link
+ * (the Overview opens the clip on the Clips page); with `onOpen` a button.
+ */
+export function ClipCard({ clip: c, onOpen, to }: { clip: Clip; onOpen?: (c: Clip) => void; to?: string }) {
+  const body = <ClipCardBody clip={c} />;
+  return to ? (
+    <Link className="media" to={to}>
+      {body}
+    </Link>
+  ) : (
+    <button type="button" className="media" onClick={() => onOpen?.(c)}>
+      {body}
+    </button>
+  );
+}
+
+function ClipCardBody({ clip: c }: { clip: Clip }) {
   return (
-    <button type="button" className="media" onClick={() => onOpen(c)}>
+    <>
       <ClipThumb clip={c}>
         <div className="tl">
           <Badge tone={c.kind} style={DARK}>
@@ -67,6 +84,6 @@ export function ClipCard({ clip: c, onOpen }: { clip: Clip; onOpen: (c: Clip) =>
           {kf(c.viewsFirst24h)} in 24 h
         </span>
       </div>
-    </button>
+    </>
   );
 }
