@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 
@@ -28,9 +29,9 @@ export function IntegrationStatusPill({ name, connected, href }: { name: string;
   );
   const className = `istat ${connected ? "connected" : "disconnected"}`;
   return href ? (
-    <a className={className} href={href} title={`${name}: ${connected ? "Connected" : "Not connected"}`}>
+    <Link className={className} to={href} title={`${name}: ${connected ? "Connected" : "Not connected"}`}>
       {content}
-    </a>
+    </Link>
   ) : (
     <span className={className}>{content}</span>
   );
