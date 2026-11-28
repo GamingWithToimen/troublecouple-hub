@@ -11,8 +11,8 @@ namespace TroubleCouple.Api.IntegrationTests;
 /// <summary>The API wired to a real database, with a controllable clock.</summary>
 public sealed class HubFactory(string connectionString) : WebApplicationFactory<Program>
 {
-    /// <summary>A fixed test key for the Data Protection key ring (never used outside tests).</summary>
-    public const string TestKeyEncryptionKey = "dGVzdC1rZXktZm9yLWludGVncmF0aW9uLXRlc3RzISE=";
+    /// <summary>A fixed test key for the Data Protection key ring: 32 readable bytes, base64-encoded at runtime. Not a secret.</summary>
+    public static readonly string TestKeyEncryptionKey = Convert.ToBase64String("test-key-for-integration-tests!!"u8.ToArray());
 
     /// <summary>The Twitch user id allowed to sign in during tests (Bootstrap__OwnerTwitchUserId).</summary>
     public const string OwnerTwitchUserId = "1000001";
