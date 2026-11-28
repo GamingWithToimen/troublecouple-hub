@@ -1,0 +1,149 @@
+import { useState } from "react";
+import { fmt } from "../../components/data/LineChart";
+import { Alert } from "../../components/ui/Alert";
+import { Button } from "../../components/ui/Button";
+import { Icon } from "../../components/ui/Icon";
+import { Modal } from "../../components/ui/Modal";
+import { useToast } from "../../components/ui/Toast";
+import { fd, ft } from "../streams/format";
+import { useClip, useSetClipStatus, type Clip, type ClipStatus } from "./api";
+import { ClipThumb, clipLength } from "./ClipCard";
+
+const SETTABLE: [ClipStatus, string][] = [
+  ["published", "Published"],
+  ["draft", "Draft"],
+  ["archived", "Archived"],
+];
+
+const DONE: Record<ClipStatus, string> = { published: "published", draft: "saved as draft", archived: "archived", processing: "back in review" };
+
+/** Prototype clipModal: preview, D5 numbers, the review status (D6), Copy link; sharing waits for Discord. */
+export function ClipModal({ id, onClose }: { id: string; onClose: () => void }) {
+  const clip = useClip(id).data;
+  if (!clip) return null;
+  return <ClipModalBody clip={clip} onClose={onClose} />;
+}
+
+function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }) {
+  const toast = useToast();
+  const setStatus = useSetClipStatus();
+  const [confirming, setConfirming] = useState(false);
+  const created = new Date(c.createdAt);
+  const noun = c.kind === "clip" ? "Clip" : "Highlight";
+
+  const apply = (status: ClipStatus) => {
+    const before = c.status;
+    setConfirming(false);
+    setStatus.mutate(
+      { id: c.id, status },
+      {
+        onSuccess: () =>
+          toast({
+            kind: "ok",
+            title: `${noun} ${DONE[status]}`,
+            body: c.kind === "highlight" && status === "archived" ? "It is deleted on Twitch in a few seconds unless you undo." : undefined,
+            // Processing is only set by sync (D6), so a clip that was still in review has nothing to go back to.
+            undo: before === "processing" ? undefined : () => setStatus.mutate({ id: c.id, status: before }),
+          }),
+        onError: (e) => toast({ kind: "err", title: "Could not change the status", body: e.message }),
+      },
+    );
+  };
+
+  const choose = (status: ClipStatus) => {
+    if (status === c.status) return;
+    if (c.kind === "highlight" && status === "archived") setConfirming(true);
+    else apply(status);
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(c.url);
+      toast({ kind: "ok", title: "Link copied", body: "Paste it anywhere to share the clip." });
+    } catch {
+      toast({ kind: "err", title: "Could not copy the link", body: c.url });
+    }
+  };
+
+  return (
+    <Modal
+      title={c.title}
+      description={`${c.kind === "clip" ? `Clipped by ${c.creatorName}` : `Highlight exported by ${c.creatorName}`} · ${fd(created)} at ${ft(created)}`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" className="left" icon="link" iconSize="sm" onClick={() => void copy()}>
+            Copy link
+          </Button>
+          <Button icon="discord" iconSize="sm" disabled title="Connect Discord to share clips">
+            Share to Discord
+          </Button>
+          <Button variant="primary" onClick={onClose}>
+            Done
+          </Button>
+        </>
+      }
+    >
+      <a href={c.url} target="_blank" rel="noreferrer" aria-label={`Watch ${c.title} on Twitch`} style={{ display: "block", marginBottom: 16 }}>
+        <ClipThumb clip={c}>
+          <span className="play" style={{ opacity: 1, width: 64, height: 64 }}>
+            <Icon name="play" size="lg" />
+          </span>
+          <div className="ov">
+            <span className="pill">{c.game ?? "Twitch"}</span>
+            <span className="pill">{clipLength(c.durationSec)}</span>
+          </div>
+        </ClipThumb>
+      </a>
+      <div className="g c3" style={{ gap: 12, marginBottom: 16 }}>
+        {(
+          [
+            ["Views", fmt(c.views)],
+            ["First 24 h", fmt(c.viewsFirst24h)],
+            ["Length", clipLength(c.durationSec)],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label} style={{ background: "var(--s2)", borderRadius: 10, padding: "10px 12px" }}>
+            <div className="dim" style={{ fontSize: 12 }}>
+              {label}
+            </div>
+            <b style={{ fontFamily: "var(--fd)", fontSize: 20 }}>{value}</b>
+          </div>
+        ))}
+      </div>
+      <div className="fld">
+        <label htmlFor="clip-status">Status</label>
+        <select id="clip-status" className="sel" value={c.status} onChange={(e) => choose(e.target.value as ClipStatus)} disabled={setStatus.isPending}>
+          {c.status === "processing" && (
+            <option value="processing" disabled>
+              Processing (new from Twitch)
+            </option>
+          )}
+          {SETTABLE.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </div>
+      {confirming && (
+        <Alert
+          tone="warning"
+          title="Archive this highlight? It will be deleted on Twitch."
+          action={
+            <div className="row" style={{ gap: 8 }}>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+                Keep it
+              </Button>
+              <Button size="sm" variant="danger" onClick={() => apply("archived")}>
+                Archive and delete on Twitch
+              </Button>
+            </div>
+          }
+        >
+          You can undo for a few seconds after archiving. After that the highlight is gone from Twitch for good.
+        </Alert>
+      )}
+    </Modal>
+  );
+}

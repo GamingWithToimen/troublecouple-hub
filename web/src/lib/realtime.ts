@@ -32,6 +32,9 @@ export function applyRealtime(client: QueryClient, message: string, payload?: un
     case "syncStatusChanged":
       void client.invalidateQueries({ queryKey: ["streams"] });
       break;
+    case "clipsChanged":
+      void client.invalidateQueries({ queryKey: ["clips"] });
+      break;
   }
 }
 
@@ -43,7 +46,7 @@ export function connectRealtime(client: QueryClient): () => void {
     .configureLogging(LogLevel.Warning)
     .build();
 
-  for (const message of ["liveStatusChanged", "liveStats", "syncStatusChanged"]) {
+  for (const message of ["liveStatusChanged", "liveStats", "syncStatusChanged", "clipsChanged"]) {
     connection.on(message, (payload?: unknown) => applyRealtime(client, message, payload));
   }
   // Messages sent while disconnected are gone: refresh what they would have changed.
