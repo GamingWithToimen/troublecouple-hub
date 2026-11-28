@@ -4,6 +4,10 @@
     <ProjectReference Include="..\TroubleCouple.Domain\TroubleCouple.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+
   <PropertyGroup>
   </PropertyGroup>
 

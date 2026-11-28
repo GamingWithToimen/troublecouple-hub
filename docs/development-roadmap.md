@@ -33,17 +33,30 @@ Goal: an empty but real app that looks exactly like the prototype's shell.
 
 Exit: Playwright visual snapshots of the design system page and the empty shell at 1440, 900 and 390 px match the prototype within an agreed tolerance.
 
-### Phase 2: Sign-in, team and settings basics
+### Phase 2: Foundation completion (added 28 Nov 2026)
+
+Added at the owner's request after Phase 1; the original Phase 2 and every later phase moved up by one.
+
+1. Global exception handling: unhandled exceptions and unknown `/api` routes return RFC 7807 problems with a trace id and no internal details.
+2. Structured logging with the built-in JSON console formatter (no Serilog dependency) and an `X-Correlation-Id` per request in every log entry.
+3. First real endpoint `GET /api/workspace` through the Application layer (`IAppDbContext`, `WorkspaceService`), so the frontend talks to the backend and the backend reads PostgreSQL.
+4. Frontend API client (same origin, ProblemDetails → `ApiError`, HTML from a misconfigured proxy is an error) and TanStack Query.
+5. Overview dashboard in the prototype's layout with honest empty states (Twitch and Discord are not connected yet).
+6. Development README with database setup.
+
+Exit: the Overview greets the workspace loaded from PostgreSQL through the API in the Docker Compose stack; no Twitch or Discord integration.
+
+### Phase 3: Sign-in, team and settings basics
 
 1. Twitch sign-in with the shared `troublecouple` account (D2c): only the configured channel user id may sign in, broadcaster scopes granted in the same step; session endpoint, antiforgery, logout.
-2. Sign-in page + first-run setup checklist (Twitch done; Discord step shows "Connect" but is wired in Phase 6; invite co-host).
+2. Sign-in page + first-run setup checklist (Twitch done; Discord step shows "Connect" but is wired in Phase 7; invite co-host).
 3. Team: invitations, roles, permission policies, moderator areas; Account tab Team list.
-4. Settings: Profile (with avatar upload), Appearance (persisted per user), Notifications matrix (stored; delivery comes in Phase 9).
+4. Settings: Profile (with avatar upload), Appearance (persisted per user), Notifications matrix (stored; delivery comes in Phase 10).
 5. Audit log infrastructure.
 
 Exit: signing in with the troublecouple account works; any other Twitch account is refused.
 
-### Phase 3: Twitch connection and Stream Management
+### Phase 4: Twitch connection and Stream Management
 
 1. Integrations module: `integrations` table, Data Protection token storage, Connect Twitch flow (permissions → OAuth → waiting → success/failure), disconnect, hourly validation, integration status in shell, Settings → Integrations cards.
 2. Categories search + cache.
@@ -53,7 +66,7 @@ Exit: signing in with the troublecouple account works; any other Twitch account 
 
 Exit: a stream scheduled in the hub appears on the real Twitch schedule; editing and deleting update it; a Twitch outage keeps the change and retries.
 
-### Phase 4: Live data and Analytics
+### Phase 5: Live data and Analytics
 
 1. EventSub WebSocket service with reconciliation; live poller; per-minute samples; `stream_stats` at stream end; daily snapshots.
 2. SignalR hub + client; live console (viewers, chat/min, new follows), LIVE badge.
@@ -63,7 +76,7 @@ Exit: a stream scheduled in the hub appears on the real Twitch schedule; editing
 
 Exit: after one real stream, Overview and Analytics show its numbers; going live updates the console within a minute without reload.
 
-### Phase 5: Content & Clips
+### Phase 6: Content & Clips
 
 1. Clip and highlight sync jobs, view refresh, hub status workflow.
 2. Clips page: filters in the URL, grid/list, result count, empty state, preview modal (status change, copy link).
@@ -71,7 +84,7 @@ Exit: after one real stream, Overview and Analytics show its numbers; going live
 
 Exit: a clip made on Twitch shows up in the hub within 5 minutes.
 
-### Phase 6: Discord
+### Phase 7: Discord
 
 1. Connect Discord (OAuth guilds → choose server → bot install → waiting/success), disconnect.
 2. Bot hosted service: gateway, caches (guild, channels, roles), counters, daily stats, restart, status.
@@ -83,7 +96,7 @@ Exit: a clip made on Twitch shows up in the hub within 5 minutes.
 
 Exit: going live posts the alert in #announcements with the configured mention; announcements post from the hub.
 
-### Phase 7: Community and moderation
+### Phase 8: Community and moderation
 
 1. Community members: build from followers, subs, VIPs, mods, bans (Twitch) and guild members (Discord); identity linking per decision D7.
 2. Members table, role filter, search, member drawer (stats, recent activity, private notes, VIP, timeout, ban with reason, unban), CSV export.
@@ -94,7 +107,7 @@ Exit: going live posts the alert in #announcements with the configured mention; 
 
 Exit: held messages can be allowed/denied from the hub and the result is visible on Twitch.
 
-### Phase 8: Gaming sessions
+### Phase 9: Gaming sessions
 
 1. Sessions domain (capacity, waitlist promotion, concurrency) with thorough unit tests.
 2. API + Sessions page (hero, cards, tabs, past table), session form, detail modal, join button states with Undo.
@@ -104,19 +117,19 @@ Exit: held messages can be allowed/denied from the hub and the result is visible
 
 Exit: a community member can join from Discord and appears in the hub instantly.
 
-### Phase 9: Notifications and search
+### Phase 10: Notifications and search
 
 1. In-app notifications (bell, unread dot, mark all read) with realtime delivery.
 2. Delivery by Discord DM according to the matrix and quiet hours; weekly performance report in-app / DM. Email column disabled (D18b).
 3. Global search (`/`, Enter opens first result) over pages, streams, clips, members, sessions.
 4. Keyboard shortcuts S and G; shortcuts toast.
 
-### Phase 9b: StreamElements (decided D4b c)
+### Phase 10b: StreamElements (decided D4b c)
 
 1. Connect flow with the StreamElements JWT, token status and expiry warning, integration card states.
 2. Tips and loyalty data shown where decided (open follow-up).
 
-### Phase 10: Hardening and release
+### Phase 11: Hardening and release
 
 1. Security review (OWASP ASVS level 2 checklist), CSP, headers, rate limits, dependency audit, secret scan.
 2. Accessibility pass (axe in Playwright, keyboard walkthrough, contrast already defined in tokens).
@@ -125,7 +138,7 @@ Exit: a community member can join from Discord and appears in the hub instantly.
 5. Data retention jobs. Delete workspace end-to-end.
 6. Release v1.0.
 
-Phases 6 and 7 can swap order if you want Discord earlier. Phases 3 → 4 → 5 must stay in order because analytics and clips depend on the Twitch connection.
+Phases 7 and 8 can swap order if you want Discord earlier. Phases 4 → 5 → 6 must stay in order because analytics and clips depend on the Twitch connection.
 
 ## 3. Testing strategy
 
@@ -155,4 +168,4 @@ A separate staging environment is optional for a private app; a test Discord ser
 
 ## 5. Rough size
 
-Each phase is roughly 1–2 weeks of focused work for one developer, Phase 1 and Phase 7 at the upper end. Phases 2–5 make the hub useful for streaming on their own; Discord, community and sessions follow.
+Each phase is roughly 1–2 weeks of focused work for one developer, Phase 1 and Phase 8 at the upper end. Phases 3–6 make the hub useful for streaming on their own; Discord, community and sessions follow.

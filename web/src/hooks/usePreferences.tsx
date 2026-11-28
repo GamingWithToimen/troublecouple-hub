@@ -17,7 +17,7 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = { accent: "purple", theme: "midnight", density: "comfortable", sidebarCollapsed: false };
 
-// Stored in the browser for now; Phase 2 persists them per user (GET/PUT /api/me/preferences).
+// Stored in the browser for now; Phase 3 persists them per user (GET/PUT /api/me/preferences).
 const STORAGE_KEY = "tc-hub-preferences";
 
 const pick = <T extends string>(allowed: readonly T[], value: unknown, fallback: T): T =>

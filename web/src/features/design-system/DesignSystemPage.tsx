@@ -363,10 +363,10 @@ export function DesignSystemPage() {
             <Icon name="user" size="sm" />
             Open sign-in screen
           </a>
-          <Button variant="primary" onClick={() => toast({ kind: "info", title: "Create-stream modal", body: "The stream form arrives in Phase 3." })}>
+          <Button variant="primary" onClick={() => toast({ kind: "info", title: "Create-stream modal", body: "The stream form arrives in Phase 4." })}>
             Open create-stream modal
           </Button>
-          <Button onClick={() => toast({ kind: "info", title: "Member drawer", body: "The member drawer arrives in Phase 7." })}>Open member drawer</Button>
+          <Button onClick={() => toast({ kind: "info", title: "Member drawer", body: "The member drawer arrives in Phase 8." })}>Open member drawer</Button>
           <Button onClick={() => toast({ kind: "ok", title: "Stream scheduled", body: "It is on Twitch and posted in #stream-schedule." })}>Success toast</Button>
           <Button onClick={() => toast({ kind: "err", title: "Could not save stream", body: "Twitch did not respond. Your changes are kept, try again." })}>Error toast</Button>
           <Button onClick={() => toast({ kind: "info", title: "Stream deleted", body: "Removed from Twitch and Discord.", undo: () => toast({ kind: "ok", title: "Stream restored" }) })}>

@@ -1,6 +1,6 @@
 # TroubleCouple Hub: open decisions and missing information
 
-Status: all decisions answered on 28 Nov 2026 (see section 0). StreamElements display is deferred to Phase 9b by choice
+Status: all decisions answered on 28 Nov 2026 (see section 0). StreamElements display is deferred to Phase 10b by choice
 
 Each decision has a recommendation. "Approve all recommendations" is a valid answer; then only the missing information in section B is needed before Phase 1 starts.
 
@@ -58,8 +58,8 @@ Information received:
 
 | # | Question | Answer | Consequence for the build |
 |---|---|---|---|
-| D6 | Clip statuses | **Statuses reach Twitch where the API allows it.** Twitch has no API to delete or change clips, so for clips the status stays hub-only. For **highlights**, setting **Archived** deletes the highlight on Twitch (`DELETE /helix/videos`, scope `channel:manage:videos`), after a confirmation and the 7-second Undo window (same pattern as D16). "Processing" keeps its name | Highlight archive is an outbox write; `channel:manage:videos` is added to the broadcaster scopes in Phase 3; clip rows never call Twitch |
-| D4b follow-up | Where StreamElements tips and loyalty points appear | **Decide later.** v1 builds connect + token status only | Phase 9b item 2 waits for a design choice |
+| D6 | Clip statuses | **Statuses reach Twitch where the API allows it.** Twitch has no API to delete or change clips, so for clips the status stays hub-only. For **highlights**, setting **Archived** deletes the highlight on Twitch (`DELETE /helix/videos`, scope `channel:manage:videos`), after a confirmation and the 7-second Undo window (same pattern as D16). "Processing" keeps its name | Highlight archive is an outbox write; `channel:manage:videos` is added to the broadcaster scopes in Phase 4; clip rows never call Twitch |
+| D4b follow-up | Where StreamElements tips and loyalty points appear | **Decide later.** v1 builds connect + token status only | Phase 10b item 2 waits for a design choice |
 | D21 | Repository and CI | **Public GitHub repository** `troublecouple-hub` with **GitHub Actions** | Nothing secret may ever be committed: `.env.example` only, gitleaks in pre-commit and CI. Personal account names are kept out of the docs |
 | D22 | Background work and desktop app | **As in the architecture:** background services run in-process in the API host (ADR-001). No separate Worker Service and no MAUI/WPF desktop app in v1 | Module boundaries stay in code so a Worker host can be split off later |
 | D23 | Local tooling on Windows | Makefile for Linux/VPS plus `dev.ps1` with the same commands for Windows | README documents both |

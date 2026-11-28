@@ -19,7 +19,7 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
       <h1>{title}</h1>
       <div className="search mw">
         <Icon name="search" />
-        {/* Global search is wired in Phase 9; the field and its shortcut hint are already in place. */}
+        {/* Global search is wired in Phase 10; the field and its shortcut hint are already in place. */}
         <input type="search" placeholder="Search streams, clips, members…" autoComplete="off" aria-label="Search" />
         <span className="kbd">/</span>
       </div>

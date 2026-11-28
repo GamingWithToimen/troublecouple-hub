@@ -41,7 +41,7 @@ test("going back to the defaults removes the attributes again", () => {
   expect(root().dataset.density).toBeUndefined();
 });
 
-test("preferences survive a reload (local until Phase 2 stores them per user)", () => {
+test("preferences survive a reload (local until Phase 3 stores them per user)", () => {
   const first = renderHook(() => usePreferences(), { wrapper });
   act(() => first.result.current.update({ accent: "magenta", sidebarCollapsed: true }));
   first.unmount();
