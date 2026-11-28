@@ -12,8 +12,8 @@ const GAMES: Record<string, { c: [string, string]; m: Motif }> = {
   "Just Chatting": { c: ["#a78bfa", "#141238"], m: "bubble" },
   "Jackbox Party Pack": { c: ["#f472b6", "#25205e"], m: "ring" },
   "Rocket League": { c: ["#38bdf8", "#0b1740"], m: "ring" },
-  Variety: { c: ["#8b5cf6", "#0c4a6e"], m: "bubble" },
 };
+const VARIETY = { c: ["#8b5cf6", "#0c4a6e"] as [string, string], m: "bubble" as Motif };
 
 type Motif = "heart" | "tri" | "shard" | "moon" | "block" | "star" | "dice" | "bubble" | "ring";
 
@@ -45,15 +45,19 @@ function Shape({ m, x, y, z, o, r }: { m: Motif; x: number; y: number; z: number
   }
 }
 
-/** Deterministic thumbnail art for a game (same input, same picture), used where there is no real image. */
-export function GameArt({ game, seed = 1 }: { game: string; seed?: number }) {
-  const id = useId().replace(/:/g, "");
-  const a = GAMES[game] ?? GAMES.Variety!;
+/** The prototype seeded RNG (Park–Miller), as a pure function of game and seed. */
+function compose(game: string, seed: number) {
   let s = ((seed * 9301 + game.length * 49297) % 2147483646) + 1;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const shapes = Array.from({ length: 9 }, () => ({ x: r() * 320, y: r() * 180, z: 24 + r() * 80, o: (0.06 + r() * 0.2).toFixed(2), r: r() * 360 }));
-  const hx = 190 + r() * 80;
-  const hy = 70 + r() * 30;
+  return { shapes, hx: 190 + r() * 80, hy: 70 + r() * 30 };
+}
+
+/** Deterministic thumbnail art for a game (same input, same picture), used where there is no real image. */
+export function GameArt({ game, seed = 1 }: { game: string; seed?: number }) {
+  const id = useId().replace(/:/g, "");
+  const a = GAMES[game] ?? VARIETY;
+  const { shapes, hx, hy } = compose(game, seed);
 
   return (
     <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">

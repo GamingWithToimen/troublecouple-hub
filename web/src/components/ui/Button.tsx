@@ -16,13 +16,15 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
   variant?: keyof typeof VARIANT_CLASS;
   size?: "sm" | "md" | "lg";
   loading?: boolean;
+  /** Icon size; defaults to sm for small buttons and md otherwise. */
+  iconSize?: "sm" | "md";
 } & (
     | { children: ReactNode; icon?: IconName; label?: never }
     /** Icon-only buttons need a label; it is also shown as the tooltip. */
     | { children?: never; icon: IconName; label: string }
   );
 
-export function Button({ variant = "secondary", size = "md", loading = false, icon, label, children, className, type = "button", disabled, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", size = "md", loading = false, icon, iconSize, label, children, className, type = "button", disabled, ...rest }: ButtonProps) {
   const iconOnly = children === undefined;
   return (
     <button
@@ -34,7 +36,7 @@ export function Button({ variant = "secondary", size = "md", loading = false, ic
       data-tip={iconOnly ? label : undefined}
       {...rest}
     >
-      {icon && <Icon name={icon} size={size === "sm" && !iconOnly ? "sm" : "md"} />}
+      {icon && <Icon name={icon} size={iconSize ?? (size === "sm" && !iconOnly ? "sm" : "md")} />}
       {children}
     </button>
   );
