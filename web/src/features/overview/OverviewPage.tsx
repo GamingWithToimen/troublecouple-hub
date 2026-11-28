@@ -9,6 +9,7 @@ import { Card, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Icon, type IconName } from "../../components/ui/Icon";
 import { Skeleton } from "../../components/ui/Skeleton";
+import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../lib/api/client";
 import { greeting } from "../../lib/greeting";
 import type { LiveStats } from "../../lib/realtime";
@@ -16,7 +17,7 @@ import { useLastStreams, useSummary, type Period } from "../analytics/api";
 import { useClips, useToReview } from "../clips/api";
 import { ClipCard } from "../clips/ClipCard";
 import { DEFAULT_FILTERS } from "../clips/filters";
-import { useLive } from "../live/api";
+import { useClipIt, useLive } from "../live/api";
 import { categoryName, useUpcoming, type Stream } from "../streams/api";
 import { durf, fd, ft, minutesSince, rel, until } from "../streams/format";
 import { TwitchBanner } from "../streams/TwitchBanner";
@@ -340,6 +341,14 @@ function ViewersCard() {
 
 /** The console while live (prototype live state): viewers, chat per minute and new follows, pushed by liveStats. */
 function LiveConsole({ live, channel }: { live: LiveStats; channel: string }) {
+  const clipIt = useClipIt();
+  const toast = useToast();
+  const lastClip = clipIt.data;
+  const onClip = () =>
+    clipIt.mutate(undefined, {
+      onSuccess: () => toast({ kind: "ok", title: "Clip made", body: "Twitch is processing it. It shows up in Content & Clips within a few minutes." }),
+      onError: (e) => toast({ kind: "err", title: "Could not make the clip", body: e instanceof ApiError ? e.title : e.message }),
+    });
   const game = live.categoryName ?? "Live on Twitch";
   const started = live.startedAt ? new Date(live.startedAt) : null;
   const elapsed = started ? minutesSince(started) : null;
@@ -401,14 +410,24 @@ function LiveConsole({ live, channel }: { live: LiveStats; channel: string }) {
             </span>
           )}
         </div>
-        {live.streamId && (
-          <div className="row" style={{ marginTop: "auto" }}>
+        <div className="row" style={{ marginTop: "auto", flexWrap: "wrap" }}>
+          {/* Decision D29: not in the prototype; clips the last 30 seconds on Twitch. */}
+          <Button variant="primary" icon="scissors" onClick={onClip} loading={clipIt.isPending}>
+            Clip it
+          </Button>
+          {live.streamId && (
             <Link className="btn" to={`/streams?stream=${live.streamId}`}>
               <Icon name="radio" />
               Open stream
             </Link>
-          </div>
-        )}
+          )}
+          {lastClip?.editUrl && (
+            <a className="linkish" href={lastClip.editUrl} target="_blank" rel="noreferrer" aria-label="Edit the last clip on Twitch">
+              Edit last clip
+              <Icon name="right" size="sm" />
+            </a>
+          )}
+        </div>
       </div>
     </section>
   );

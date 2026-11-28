@@ -12,6 +12,9 @@ public sealed record TwitchClip(string Id, string Title, string CreatorName, str
 /// <summary>A Helix video of type highlight; the thumbnail template is already sized.</summary>
 public sealed record TwitchHighlight(string Id, string Title, DateTimeOffset CreatedAt, int DurationSec, int ViewCount, string ThumbnailUrl, string Url);
 
+/// <summary>Twitch accepted a clip; it is processed in the background (D29).</summary>
+public sealed record TwitchCreatedClip(string Id, string EditUrl);
+
 public sealed record TwitchPastBroadcast(string VideoId, string? StreamId, string Title, DateTimeOffset StartedAt, TimeSpan Length, int ViewCount);
 
 /// <summary>The channel is live (Helix Get Streams).</summary>
@@ -45,6 +48,9 @@ public interface ITwitchApi
     Task<IReadOnlyList<TwitchClip>> GetClipsByIdAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<TwitchHighlight>> GetHighlightsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Clips the last 30 seconds of the live stream (D29); needs <c>clips:edit</c>.</summary>
+    Task<TwitchCreatedClip> CreateClipAsync(CancellationToken cancellationToken);
 
     /// <summary>Deletes videos (highlights) on Twitch; needs <c>channel:manage:videos</c> (decision D6).</summary>
     Task DeleteVideosAsync(IReadOnlyList<string> videoIds, CancellationToken cancellationToken);

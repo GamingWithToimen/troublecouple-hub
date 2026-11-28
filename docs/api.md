@@ -55,6 +55,7 @@ This builds on the endpoint list in the developer handoff and adjusts it where t
 | GET | `/api/overview` | **new:** one call for the Overview page: live status or next stream, 7-day KPIs, to-do counts, upcoming events. Avoids six requests on the landing page |
 | GET | `/api/shell` | **new:** sidebar data: nav badge counts, integration status pills, next stream card, unread notifications flag |
 | GET | `/api/live` | Current live status: `{ isLive, streamId, startedAt, viewers, chatPerMinute, newFollows }` |
+| POST | `/api/live/clip` | **D29:** "Clip it": Twitch clips the last 30 s of the live stream → `{ id, editUrl }`. 409 when offline, when the `clips:edit` permission is missing (sign in again), or when Twitch refuses (with its reason). Needs `clips.write` |
 | GET | `/api/search?q=` | Pages, streams, clips, members, sessions; max 8 results |
 | GET | `/api/notifications?page=` | Notification list |
 | POST | `/api/notifications/read-all` | Mark all read |

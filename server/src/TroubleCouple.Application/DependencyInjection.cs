@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddSingleton<LiveTracker>();
         services.TryAddSingleton<ILiveNotifier, NullLiveNotifier>();
         services.AddScoped<LiveStreamService>();
+        services.AddScoped<LiveClipService>();
         services.AddScoped<DailySnapshotService>();
         services.AddScoped<AnalyticsService>();
         services.AddScoped<ClipSyncService>();

@@ -112,6 +112,14 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
             v.Url ?? string.Empty))];
     }
 
+    public async Task<TwitchCreatedClip> CreateClipAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Post, $"clips?broadcaster_id={b}"), cancellationToken);
+        var page = await response.Content.ReadFromJsonAsync<Page<CreatedClipJson>>(cancellationToken);
+        var created = page?.Data?.FirstOrDefault() ?? throw new TwitchApiException(502, "Twitch did not return the clip");
+        return new TwitchCreatedClip(created.Id, created.EditUrl ?? string.Empty);
+    }
+
     public async Task DeleteVideosAsync(IReadOnlyList<string> videoIds, CancellationToken cancellationToken)
     {
         var query = string.Join("&", videoIds.Select(id => $"id={Uri.EscapeDataString(id)}"));
@@ -292,6 +300,8 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
     private sealed record Page<T>([property: JsonPropertyName("data")] List<T>? Data);
 
     private sealed record CursorPage<T>([property: JsonPropertyName("data")] List<T>? Data, [property: JsonPropertyName("pagination")] PaginationJson? Pagination);
+
+    private sealed record CreatedClipJson([property: JsonPropertyName("id")] string Id, [property: JsonPropertyName("edit_url")] string? EditUrl);
 
     private sealed record PaginationJson([property: JsonPropertyName("cursor")] string? Cursor);
 
