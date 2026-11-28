@@ -28,6 +28,24 @@ public sealed partial class GlobalExceptionHandler(IProblemDetailsService proble
             });
         }
 
+        var (status, type) = exception switch
+        {
+            NotFoundException => (StatusCodes.Status404NotFound, "/errors/not-found"),
+            ConflictException => (StatusCodes.Status409Conflict, "/errors/conflict"),
+            PreconditionFailedException => (StatusCodes.Status412PreconditionFailed, "/errors/changed"),
+            _ => (0, string.Empty),
+        };
+        if (status != 0)
+        {
+            // Expected outcomes with a message written for people; safe to show.
+            httpContext.Response.StatusCode = status;
+            return await problemDetails.TryWriteAsync(new ProblemDetailsContext
+            {
+                HttpContext = httpContext,
+                ProblemDetails = new ProblemDetails { Status = status, Type = type, Title = exception.Message },
+            });
+        }
+
         LogUnhandled(logger, exception, httpContext.Request.Method, httpContext.Request.Path);
 
         httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;

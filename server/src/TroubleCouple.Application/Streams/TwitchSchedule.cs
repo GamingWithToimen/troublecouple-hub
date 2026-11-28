@@ -22,10 +22,11 @@ public static class TwitchSchedule
 
     public static OutboxMessage Cancel(Guid streamId, DateTimeOffset now) => OutboxMessage.Create(CancelType, Aggregate, streamId, "{}", now);
 
-    public static OutboxMessage Delete(Guid streamId, string segmentId, DateTimeOffset now) =>
+    /// <param name="segmentId">Null when the create has not reached Twitch yet; the handler then uses the id it got meanwhile.</param>
+    public static OutboxMessage Delete(Guid streamId, string? segmentId, DateTimeOffset now) =>
         OutboxMessage.Create(DeleteType, Aggregate, streamId, JsonSerializer.Serialize(new DeletePayload(segmentId)), now, UndoWindow);
 
-    internal sealed record DeletePayload(string SegmentId);
+    internal sealed record DeletePayload(string? SegmentId);
 }
 
 /// <summary>Shared by the schedule handlers: load the stream and record the result on it.</summary>
@@ -130,9 +131,14 @@ public sealed class TwitchScheduleDeleteHandler(IAppDbContext db, ITwitchApi twi
         }
 
         var payload = JsonSerializer.Deserialize<TwitchSchedule.DeletePayload>(message.Payload)!;
+        if ((stream?.TwitchSegmentId ?? payload.SegmentId) is not { } segmentId)
+        {
+            return; // Never reached Twitch.
+        }
+
         try
         {
-            await twitch.DeleteSegmentAsync(payload.SegmentId, cancellationToken);
+            await twitch.DeleteSegmentAsync(segmentId, cancellationToken);
         }
         catch (TwitchApiException e) when (e.Status == (int)HttpStatusCode.NotFound)
         {

@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<IntegrationsService>();
         services.AddMemoryCache();
         services.AddScoped<CategoryService>();
+        services.AddScoped<StreamService>();
         services.AddScoped<IOutboxHandler, TwitchScheduleUpsertHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleCancelHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleDeleteHandler>();
