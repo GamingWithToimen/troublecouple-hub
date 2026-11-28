@@ -1,0 +1,3 @@
+# Uses gitleaks' default rules. .env.example only contains empty values and is safe to scan.
+[extend]
+useDefault = true
