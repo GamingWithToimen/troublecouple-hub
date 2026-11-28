@@ -76,6 +76,7 @@ This builds on the endpoint list in the developer handoff and adjusts it where t
 | POST | `/api/streams/{id}/restore` | **new:** Undo for delete (within 24 h) | `streams.write` |
 | POST | `/api/streams/import` | **new (D27):** import past broadcasts Twitch still keeps (7 days) as ended streams → `{added, completed, alreadyKnown}` | `streams.write` |
 | POST | `/api/streams/import-csv` | **new (D27, D28):** multipart `file` (≤ 1 MB), the Creator Dashboard "Analytics and Revenue by day" CSV. Each streamed day gives its numbers to the one stream of that day or becomes an ended stream → `{added, updated, kept, skippedDays}`. 400 with `errors.file` naming missing columns or the bad row; nothing is imported then | `streams.write` |
+| POST | `/api/streams/{id}/clip` | **D30:** "Clip from VOD" on an ended stream. Body `{ end: "h:mm:ss" (where the clip ends, from the start of the stream), duration: 5–60 (default 30), title: ≤ 140 }`. The hub finds the Twitch recording that covers that moment and calls `POST /helix/videos/clips` (open beta) → `{ id, editUrl }`. 400 names the field; 409 when the stream has not ended, the recording is gone (14 days), the `channel:manage:clips` permission is missing, or Twitch refuses | `clips.write` |
 | POST | `/api/streams/{id}/sync` | **new (Phase 4):** Retry a failed Twitch sync ("Twitch sync failed" → Retry) | `streams.write` |
 | GET | `/api/categories?q=` | **new:** Twitch category search for the Category select (cached) | `streams.read` |
 

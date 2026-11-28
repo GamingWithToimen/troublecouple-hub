@@ -143,6 +143,6 @@ public sealed class MeEndpointsTests(PostgresFixture db) : IAsyncLifetime
             ["kick"] = "unavailable",
         });
         list[0].GetProperty("accountName").GetString().ShouldBe("troublecouple");
-        list[0].GetProperty("permissionCount").GetInt32().ShouldBe(11); // D29 added clips:edit
+        list[0].GetProperty("permissionCount").GetInt32().ShouldBe(12); // D29 clips:edit, D30 channel:manage:clips
     }
 }

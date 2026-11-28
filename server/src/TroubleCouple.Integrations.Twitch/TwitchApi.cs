@@ -120,6 +120,16 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
         return new TwitchCreatedClip(created.Id, created.EditUrl ?? string.Empty);
     }
 
+    public async Task<TwitchCreatedClip> CreateClipFromVodAsync(string vodId, int vodOffset, double duration, string title, CancellationToken cancellationToken)
+    {
+        var query = string.Create(CultureInfo.InvariantCulture,
+            $"vod_id={Uri.EscapeDataString(vodId)}&vod_offset={vodOffset}&duration={duration:0.#}&title={Uri.EscapeDataString(title)}");
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Post, $"videos/clips?broadcaster_id={b}&editor_id={b}&{query}"), cancellationToken);
+        var page = await response.Content.ReadFromJsonAsync<Page<CreatedClipJson>>(cancellationToken);
+        var created = page?.Data?.FirstOrDefault() ?? throw new TwitchApiException(502, "Twitch did not return the clip");
+        return new TwitchCreatedClip(created.Id, created.EditUrl ?? string.Empty);
+    }
+
     public async Task DeleteVideosAsync(IReadOnlyList<string> videoIds, CancellationToken cancellationToken)
     {
         var query = string.Join("&", videoIds.Select(id => $"id={Uri.EscapeDataString(id)}"));

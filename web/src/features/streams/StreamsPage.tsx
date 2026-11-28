@@ -9,6 +9,7 @@ import { ApiError } from "../../lib/api/client";
 import { categoryName, useCalendar, useCancelStream, useImportFromTwitch, useImportCsv, useDeleteStream, usePast, usePublish, useRestoreStream, useRetrySync, useUpcoming, type Stream } from "./api";
 import { Calendar } from "./Calendar";
 import { fd, ft, isoD, monthGrid, zoned } from "./format";
+import { ClipFromVodModal } from "./ClipFromVodModal";
 import { StreamDetail } from "./StreamDetail";
 import { StreamFormModal, type StreamFormMode } from "./StreamFormModal";
 import { PastTable, UpcomingTable } from "./StreamTables";
@@ -77,6 +78,7 @@ export function StreamsPage() {
   const selected = known.find((s) => s.id === selectedId) ?? (selectedId ? undefined : (upcoming.data?.[0] ?? calendar.data?.streams[0]));
 
   const [mode, setMode] = useState<StreamFormMode | null>(null);
+  const [clipping, setClipping] = useState<Stream | null>(null);
   const urlMode: StreamFormMode | null = params.get("new") === "1" ? { kind: "new" } : params.get("edit") === "1" && selected ? { kind: "edit", stream: selected } : null;
   const formMode = mode ?? urlMode;
 
@@ -230,6 +232,7 @@ export function StreamsPage() {
               busy={publish.isPending || retry.isPending}
               onEdit={(s) => setMode({ kind: "edit", stream: s })}
               onDuplicate={(s) => setMode({ kind: "copy", stream: s })}
+              onClipFromVod={setClipping}
               onPublish={onPublish}
               onRetrySync={(s) => retry.mutate(s.id, { onError: (e) => toast({ kind: "err", title: "Retry failed", body: e.message }) })}
             />
@@ -241,6 +244,7 @@ export function StreamsPage() {
 
       {view === "list" && <PastTable streams={past.data?.items} onSelect={select} onImport={onImport} importing={importer.isPending} onImportCsv={onImportCsv} importingCsv={csvImporter.isPending} />}
 
+      {clipping && <ClipFromVodModal stream={clipping} onClose={() => setClipping(null)} />}
       {formMode && (
         <StreamFormModal
           key={formMode.kind === "new" ? `new-${formMode.date ?? ""}` : `${formMode.kind}-${formMode.stream.id}`}

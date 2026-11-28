@@ -14,6 +14,8 @@ interface StreamDetailProps {
   onDuplicate: (s: Stream) => void;
   onPublish: (s: Stream) => void;
   onRetrySync: (s: Stream) => void;
+  /** D30: clip a moment from the Twitch recording of an ended stream. */
+  onClipFromVod?: (s: Stream) => void;
   busy: boolean;
 }
 
@@ -71,7 +73,7 @@ function TwitchSync({ stream, onRetry, busy }: { stream: Stream; onRetry: () => 
   }
 }
 
-export function StreamDetail({ stream: s, onEdit, onDuplicate, onPublish, onRetrySync, busy }: StreamDetailProps) {
+export function StreamDetail({ stream: s, onEdit, onDuplicate, onPublish, onRetrySync, onClipFromVod, busy }: StreamDetailProps) {
   if (!s) {
     return (
       <EmptyState icon="radio" title="No stream selected">
@@ -160,6 +162,12 @@ export function StreamDetail({ stream: s, onEdit, onDuplicate, onPublish, onRetr
             <Button variant="ghost" icon="copy" onClick={() => onDuplicate(s)}>
               Duplicate
             </Button>
+            {/* Not in the prototype: decision D30. */}
+            {onClipFromVod && (
+              <Button variant="ghost" icon="scissors" onClick={() => onClipFromVod(s)} data-added="clip-from-vod">
+                Clip from VOD
+              </Button>
+            )}
           </>
         ) : s.status === "cancelled" ? (
           <Button icon="refresh" onClick={() => onDuplicate(s)}>

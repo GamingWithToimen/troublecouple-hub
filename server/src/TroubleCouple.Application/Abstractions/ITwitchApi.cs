@@ -52,6 +52,12 @@ public interface ITwitchApi
     /// <summary>Clips the last 30 seconds of the live stream (D29); needs <c>clips:edit</c>.</summary>
     Task<TwitchCreatedClip> CreateClipAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Clips a past broadcast (D30, Twitch's Create Clip From VOD, open beta). <paramref name="vodOffset"/> is where the
+    /// clip ends, in seconds into the recording; it starts <paramref name="duration"/> seconds earlier.
+    /// </summary>
+    Task<TwitchCreatedClip> CreateClipFromVodAsync(string vodId, int vodOffset, double duration, string title, CancellationToken cancellationToken);
+
     /// <summary>Deletes videos (highlights) on Twitch; needs <c>channel:manage:videos</c> (decision D6).</summary>
     Task DeleteVideosAsync(IReadOnlyList<string> videoIds, CancellationToken cancellationToken);
 
