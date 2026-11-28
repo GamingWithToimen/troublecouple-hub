@@ -3,6 +3,7 @@ import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
 import { Menu, MenuHeading, MenuItem, MenuSeparator } from "../ui/Menu";
 import { useToast } from "../ui/Toast";
+import { TEAM_ROLE_LABEL, useLogout, useSession } from "../../features/auth/api";
 
 const ACCOUNT_GRADIENT = "linear-gradient(135deg,#8b5cf6,#3b82f6)";
 
@@ -10,6 +11,12 @@ const ACCOUNT_GRADIENT = "linear-gradient(135deg,#8b5cf6,#3b82f6)";
 export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();
+  const { data: session } = useSession();
+  const logout = useLogout();
+  const name = session?.user.displayName ?? "TroubleCouple";
+  const role = session ? TEAM_ROLE_LABEL[session.user.teamRole] : "Owner";
+  const login = session?.user.twitchLogin ?? "troublecouple";
+  const signOut = () => logout.mutate(undefined, { onSettled: () => navigate("/sign-in", { replace: true }) });
 
   return (
     <header className="top">
@@ -68,10 +75,10 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
         triggerLabel="Account menu"
         trigger={
           <>
-            <Avatar name="TroubleCouple" size="sm" background={ACCOUNT_GRADIENT} initialOverride="T" />
+            <Avatar name={name} size="sm" background={ACCOUNT_GRADIENT} initialOverride={name.charAt(0).toUpperCase()} />
             <span className="who">
-              <b>TroubleCouple</b>
-              <small>Owner</small>
+              <b>{name}</b>
+              <small>{role}</small>
             </span>
             <Icon name="down" size="sm" className="dim" />
           </>
@@ -79,12 +86,12 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
       >
         <MenuHeading>Signed in as</MenuHeading>
         <div className="mi" style={{ pointerEvents: "none" }}>
-          <Avatar name="TroubleCouple" size="xs" background={ACCOUNT_GRADIENT} initialOverride="T" />
+          <Avatar name={name} size="xs" background={ACCOUNT_GRADIENT} initialOverride={name.charAt(0).toUpperCase()} />
           <span>
-            <b>TroubleCouple</b>
+            <b>{name}</b>
             <br />
             <span className="dim" style={{ fontSize: 12 }}>
-              Owner · troublecouple
+              {role} · {login}
             </span>
           </span>
         </div>
@@ -99,7 +106,7 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
           Keyboard shortcuts
         </MenuItem>
         <MenuSeparator />
-        <MenuItem icon="out" danger onSelect={() => navigate("/sign-in")}>
+        <MenuItem icon="out" danger onSelect={signOut}>
           Sign out
         </MenuItem>
       </Menu>

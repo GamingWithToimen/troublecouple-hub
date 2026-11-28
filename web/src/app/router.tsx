@@ -5,12 +5,14 @@ import { OverviewPage } from "../features/overview/OverviewPage";
 import { NotFoundPage } from "../features/placeholder/NotFoundPage";
 import { PlaceholderPage } from "../features/placeholder/PlaceholderPage";
 import { AppShell } from "./AppShell";
+import { AuthGuard } from "./AuthGuard";
 
 // Every page exists as a placeholder in Phase 1; each phase replaces its placeholder with the real page.
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
+      <Route element={<AuthGuard />}>
       <Route element={<AppShell />}>
         <Route index element={<OverviewPage />} />
         <Route path="streams" element={<PlaceholderPage icon="radio" phase={4} description="Plan your schedule. Published streams go to Twitch and Discord." what="The calendar, upcoming streams and the stream form arrive with the Twitch connection." />} />
@@ -22,6 +24,7 @@ export function AppRoutes() {
         <Route path="settings/:tab?" element={<PlaceholderPage icon="cog" phase={3} description="Profile, integrations, notifications, appearance and account." what="Settings start with sign-in, team and appearance." />} />
         <Route path="design-system" element={<DesignSystemPage />} />
         <Route path="*" element={<NotFoundPage />} />
+      </Route>
       </Route>
     </Routes>
   );
