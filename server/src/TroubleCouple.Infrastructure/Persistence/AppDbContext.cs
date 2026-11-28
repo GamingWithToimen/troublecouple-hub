@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Domain.Analytics;
 using TroubleCouple.Domain.Auditing;
+using TroubleCouple.Domain.Clips;
 using TroubleCouple.Domain.Integrations;
 using TroubleCouple.Domain.Outbox;
 using TroubleCouple.Domain.Streams;
@@ -40,11 +41,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<ChannelDailyStats> ChannelDailyStats => Set<ChannelDailyStats>();
 
+    public DbSet<Clip> Clips => Set<Clip>();
+
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.HasPostgresExtension("pg_trgm");
 
         // Identity tables get the names from database.md instead of asp_net_*.
         builder.Entity<User>().ToTable("users");

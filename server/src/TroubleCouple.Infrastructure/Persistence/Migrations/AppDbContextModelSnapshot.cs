@@ -21,6 +21,7 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -250,6 +251,135 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_audit_log_user_id");
 
                     b.ToTable("audit_log", (string)null);
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Clips.Clip", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("CreatedAtTwitch")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_twitch");
+
+                    b.Property<string>("CreatorName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("creator_name");
+
+                    b.Property<int>("DurationSec")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_sec");
+
+                    b.Property<string>("GameName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("game_name");
+
+                    b.Property<string>("HubStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("hub_status");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("LastSyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_synced_at");
+
+                    b.Property<Guid?>("StreamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stream_id");
+
+                    b.Property<string>("ThumbnailUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("thumbnail_url");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("TwitchId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("twitch_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.Property<string>("VideoId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("video_id");
+
+                    b.Property<int>("ViewCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("view_count");
+
+                    b.Property<int>("ViewsFirst24h")
+                        .HasColumnType("integer")
+                        .HasColumnName("views_first24h");
+
+                    b.HasKey("Id")
+                        .HasName("pk_clips");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_clips_category_id");
+
+                    b.HasIndex("CreatedAtTwitch")
+                        .IsDescending()
+                        .HasDatabaseName("ix_clips_created_at_twitch");
+
+                    b.HasIndex("HubStatus")
+                        .HasDatabaseName("ix_clips_hub_status");
+
+                    b.HasIndex("StreamId")
+                        .HasDatabaseName("ix_clips_stream_id");
+
+                    b.HasIndex("Title")
+                        .HasDatabaseName("ix_clips_title");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Title"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Title"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("TwitchId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clips_twitch_id");
+
+                    b.ToTable("clips", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_clips_hub_status", "hub_status IN ('published', 'processing', 'draft', 'archived')");
+
+                            t.HasCheckConstraint("ck_clips_kind", "kind IN ('clip', 'highlight')");
+                        });
                 });
 
             modelBuilder.Entity("TroubleCouple.Domain.Integrations.Integration", b =>
@@ -1076,6 +1206,21 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_audit_log_users_user_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Clips.Clip", b =>
+                {
+                    b.HasOne("TroubleCouple.Domain.Streams.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_clips_categories_category_id");
+
+                    b.HasOne("TroubleCouple.Domain.Streams.Broadcast", null)
+                        .WithMany()
+                        .HasForeignKey("StreamId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_clips_streams_stream_id");
                 });
 
             modelBuilder.Entity("TroubleCouple.Domain.Integrations.Integration", b =>
