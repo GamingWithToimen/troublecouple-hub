@@ -70,8 +70,7 @@ public sealed class DatabaseBaselineTests(PostgresFixture db)
         {
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var workspace = await context.Workspaces.SingleAsync();
-            workspace.Rename("TroubleCouple");
-            workspace.Rename("TroubleCouple ");
+            workspace.Rename("TroubleCouple HQ");
             await context.SaveChangesAsync();
         }
 
@@ -81,6 +80,14 @@ public sealed class DatabaseBaselineTests(PostgresFixture db)
             var workspace = await context.Workspaces.AsNoTracking().SingleAsync();
             workspace.UpdatedAt.ShouldBe(later);
             workspace.CreatedAt.ShouldBeLessThan(later);
+        }
+
+        // Other tests in this collection share the database; put the seeded name back.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            (await context.Workspaces.SingleAsync()).Rename("TroubleCouple");
+            await context.SaveChangesAsync();
         }
     }
 
