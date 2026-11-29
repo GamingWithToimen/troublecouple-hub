@@ -1,0 +1,81 @@
+using TroubleCouple.Domain.Discord;
+
+namespace TroubleCouple.Application.Abstractions;
+
+public sealed record DiscordGuildInfo(
+    string Id, string Name, string? IconUrl, int PremiumTier, int PremiumSubscriptionCount, int MemberCount, int PresenceCount, DateTimeOffset CreatedAt);
+
+/// <summary>Type uses the hub's names (<see cref="DiscordChannelTypes"/>); threads, forums and DMs are left out.</summary>
+public sealed record DiscordChannelInfo(string Id, string Name, string Type, string? ParentId, int Position);
+
+public sealed record DiscordRoleInfo(string Id, string Name, int Color, int Position, bool Managed);
+
+/// <summary>A server listed for the user in the connect flow (OAuth <c>guilds</c> scope).</summary>
+public sealed record DiscordUserGuild(string Id, string Name, string? IconUrl, bool Owner, long Permissions);
+
+/// <summary>An OAuth code exchanged for a user token; <see cref="GuildId"/> is set when the bot was just installed.</summary>
+public sealed record DiscordUserToken(string AccessToken, string? GuildId);
+
+public sealed record DiscordEmbed(string? Title, string? Description, string? Url, string? ImageUrl, int? Color = 0x5865F2);
+
+public sealed record DiscordAttachment(string FileName, Func<Stream> Open);
+
+public sealed record DiscordOutgoingMessage(string Content, DiscordEmbed? Embed, DiscordMention Mention, DiscordAttachment? File = null);
+
+/// <summary>An AutoMod rule as the hub creates it (integrations.md §2.4).</summary>
+public sealed record DiscordAutoModRule(
+    string Name, int TriggerType, IReadOnlyList<int> Presets, IReadOnlyList<string> RegexPatterns, IReadOnlyList<string> ExemptRoleIds, string? AlertChannelId);
+
+/// <summary>Discord REST (bot token unless stated). Only what the hub uses, hand-written so tests can stub it (ADR-013).</summary>
+public interface IDiscordApi
+{
+    bool IsConfigured { get; }
+
+    Task<DiscordGuildInfo> GetGuildAsync(string guildId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<DiscordChannelInfo>> GetChannelsAsync(string guildId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<DiscordRoleInfo>> GetRolesAsync(string guildId, CancellationToken cancellationToken);
+
+    /// <summary>Members per role id; null when Discord does not offer the count (the gateway cache is used then).</summary>
+    Task<IReadOnlyDictionary<string, int>?> GetRoleMemberCountsAsync(string guildId, CancellationToken cancellationToken);
+
+    Task<string> PostMessageAsync(string channelId, DiscordOutgoingMessage message, CancellationToken cancellationToken);
+
+    Task EditMessageAsync(string channelId, string messageId, DiscordOutgoingMessage message, CancellationToken cancellationToken);
+
+    Task DeleteMessageAsync(string channelId, string messageId, CancellationToken cancellationToken);
+
+    Task LeaveGuildAsync(string guildId, CancellationToken cancellationToken);
+
+    Task<string> SaveAutoModRuleAsync(string guildId, string? ruleId, DiscordAutoModRule rule, CancellationToken cancellationToken);
+
+    Task DeleteAutoModRuleAsync(string guildId, string ruleId, CancellationToken cancellationToken);
+
+    Task SetSlowModeAsync(string channelId, int seconds, CancellationToken cancellationToken);
+
+    Task SetVerificationLevelAsync(string guildId, int level, CancellationToken cancellationToken);
+
+    Task PauseInvitesAsync(string guildId, DateTimeOffset until, CancellationToken cancellationToken);
+
+    /// <summary>OAuth: exchange a code from the connect flow (client credentials, not the bot token).</summary>
+    Task<DiscordUserToken> ExchangeCodeAsync(string code, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<DiscordUserGuild>> GetUserGuildsAsync(string userAccessToken, CancellationToken cancellationToken);
+}
+
+/// <summary>Discord said 401/403 to the bot, or the app keys are missing.</summary>
+public sealed class DiscordNotConnectedException(string message) : Exception(message);
+
+/// <summary>Discord asked us to wait (429); the outbox tries again after <see cref="RetryAfter"/> without counting an attempt.</summary>
+public sealed class DiscordRateLimitedException(TimeSpan retryAfter) : Exception($"Discord asked to wait {retryAfter.TotalSeconds:0.#} s")
+{
+    public TimeSpan RetryAfter { get; } = retryAfter;
+}
+
+public sealed class DiscordApiException(int status, string message) : Exception(message)
+{
+    public int Status { get; } = status;
+
+    public bool IsTransient => Status is 0 or 408 or >= 500;
+}

@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<VodClipService>();
         services.AddScoped<ClipUploadService>();
         services.AddScoped<IOutboxHandler, TwitchVideoDeleteHandler>();
+        services.AddScoped<IOutboxHandler, Discord.DiscordPostHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleUpsertHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleCancelHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleDeleteHandler>();

@@ -77,6 +77,22 @@ public sealed class Integration : IAuditable
         LastErrorMessage = null;
     }
 
+    /// <summary>
+    /// Discord: the server TC Bot joined. The bot token lives in server configuration, so no user token is stored here.
+    /// </summary>
+    public void ConnectServer(string guildId, string guildName, Guid connectedByUserId, DateTimeOffset now)
+    {
+        State = IntegrationStates.Connected;
+        ExternalAccountId = guildId;
+        ExternalAccountName = guildName;
+        Scopes = ["bot", "applications.commands"];
+        ConnectedByUserId = connectedByUserId;
+        ConnectedAt = now;
+        LastSyncAt = now;
+        LastErrorCode = null;
+        LastErrorMessage = null;
+    }
+
     /// <summary>New tokens from a refresh; a working token also ends an error state.</summary>
     public void ReplaceTokens(string accessTokenProtected, string? refreshTokenProtected, DateTimeOffset? tokenExpiresAt)
     {

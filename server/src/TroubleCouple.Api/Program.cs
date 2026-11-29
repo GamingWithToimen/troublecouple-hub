@@ -6,6 +6,7 @@ using TroubleCouple.Application;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Infrastructure;
 using TroubleCouple.Infrastructure.Persistence;
+using TroubleCouple.Integrations.Discord;
 using TroubleCouple.Integrations.Twitch;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,6 +28,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddTwitchIntegration(builder.Configuration);
+builder.Services.AddDiscordIntegration(builder.Configuration);
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<ILiveNotifier, SignalRLiveNotifier>();
 builder.Services.AddHubAuth(builder.Configuration, builder.Environment);

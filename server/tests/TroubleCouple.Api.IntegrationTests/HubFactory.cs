@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using TroubleCouple.Api.IntegrationTests.Auth;
 using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Integrations.Discord;
 using TroubleCouple.Integrations.Twitch;
 
 namespace TroubleCouple.Api.IntegrationTests;
@@ -31,6 +32,10 @@ public sealed class HubFactory(string connectionString, IReadOnlyDictionary<stri
         builder.UseSetting("Bootstrap:OwnerTwitchUserId", OwnerTwitchUserId);
         builder.UseSetting("Twitch:ClientId", "test-client-id");
         builder.UseSetting("Twitch:ClientSecret", "test-client-secret");
+        builder.UseSetting("Discord:ClientId", "1111");
+        builder.UseSetting("Discord:ClientSecret", "test-discord-secret");
+        builder.UseSetting("Discord:BotToken", "test-bot");
+        builder.UseSetting("Discord:RedirectUri", "http://localhost/api/integrations/discord/callback");
         // Tests run the outbox by hand (OutboxProcessor.RunOnceAsync) so timing is under their control.
         builder.UseSetting("Outbox:Enabled", "false");
         builder.UseSetting("Jobs:Enabled", "false");
@@ -47,6 +52,8 @@ public sealed class HubFactory(string connectionString, IReadOnlyDictionary<stri
             // Twitch itself is a stub: no test ever calls the real api.twitch.tv.
             services.AddHttpClient<ITwitchApi, TwitchApi>().ConfigurePrimaryHttpMessageHandler(() => Twitch);
             services.AddHttpClient(TwitchTokenStore.IdentityClient).ConfigurePrimaryHttpMessageHandler(() => Twitch);
+            // Discord (discord.com/api/v10) answers from the same stub; routes include the host.
+            services.AddHttpClient<IDiscordApi, DiscordApi>().ConfigurePrimaryHttpMessageHandler(() => Twitch);
         });
     }
 
