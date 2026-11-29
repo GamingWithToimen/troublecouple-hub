@@ -163,3 +163,16 @@ test("the sidebar counts clips to review", async () => {
   expect(badge).toHaveTextContent("4");
   expect(badge.closest("a")).toHaveAttribute("href", "/clips");
 });
+
+test("the sidebar shows the real Discord state", async () => {
+  signedIn({
+    "GET /api/integrations": () =>
+      jsonResponse([
+        { provider: "twitch", state: "connected", accountName: "troublecouple2418", connectedAt: null, permissionCount: 12, lastErrorMessage: null },
+        { provider: "discord", state: "connected", accountName: "TheTroubleCrew", connectedAt: null, permissionCount: 13, lastErrorMessage: null },
+      ]),
+  });
+  renderAt("/");
+
+  expect(await screen.findByTitle("Discord: Connected")).toBeInTheDocument();
+});
