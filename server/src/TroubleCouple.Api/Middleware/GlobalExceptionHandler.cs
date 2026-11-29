@@ -12,6 +12,12 @@ public sealed partial class GlobalExceptionHandler(IProblemDetailsService proble
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        // A domain rule names its field, so it becomes the same 400 as a request validation error.
+        if (exception is TroubleCouple.Domain.Common.DomainValidationException domain)
+        {
+            exception = new ValidationException(new Dictionary<string, string[]> { [domain.Field] = [domain.Message] });
+        }
+
         if (exception is ValidationException validation)
         {
             // Field errors keep the field names so the SPA can show each message under its field.

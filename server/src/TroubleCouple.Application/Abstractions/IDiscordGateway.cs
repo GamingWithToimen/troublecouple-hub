@@ -32,3 +32,9 @@ public interface IDiscordGateway
 
     Task StopAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>"Restart bot": disposes and reconnects the gateway client.</summary>
+public interface IDiscordBotControl
+{
+    Task RestartAsync(CancellationToken cancellationToken);
+}

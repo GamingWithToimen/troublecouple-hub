@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddSingleton<Discord.DiscordActivityTracker>();
         services.AddScoped<Discord.DiscordEventHandler>();
         services.AddScoped<Discord.DiscordStatsService>();
+        services.AddScoped<Discord.DiscordService>();
         services.AddScoped<IOutboxHandler, TwitchScheduleUpsertHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleCancelHandler>();
         services.AddScoped<IOutboxHandler, TwitchScheduleDeleteHandler>();

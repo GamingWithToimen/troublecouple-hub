@@ -15,7 +15,7 @@ namespace TroubleCouple.Infrastructure.Jobs;
 /// are set; counters are flushed every minute and the server is refreshed every 5 minutes ("Online now").
 /// </summary>
 public sealed partial class DiscordJobs(
-    IServiceScopeFactory scopes, IDiscordGateway gateway, IConfiguration configuration, TimeProvider clock, ILogger<DiscordJobs> logger) : BackgroundService
+    IServiceScopeFactory scopes, IDiscordGateway gateway, IConfiguration configuration, TimeProvider clock, ILogger<DiscordJobs> logger) : BackgroundService, IDiscordBotControl
 {
     private static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
     private readonly SemaphoreSlim _gate = new(1, 1);
