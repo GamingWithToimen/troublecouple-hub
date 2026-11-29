@@ -74,4 +74,18 @@ public sealed class ClipTests
             clip.HubStatus.ShouldBe(status);
         }
     }
+
+    [Fact]
+    public void An_uploaded_clip_starts_as_draft_and_is_served_by_the_hub()
+    {
+        var clip = Clip.FromUpload("Cake fail", "Tijme", 28, Made);
+
+        clip.Kind.ShouldBe(ClipKinds.Upload);
+        clip.HubStatus.ShouldBe(ClipStatuses.Draft);
+        clip.TwitchId.ShouldBe($"upload:{clip.Id}");
+        clip.Url.ShouldBe($"/api/clips/{clip.Id}/media");
+        clip.CreatorName.ShouldBe("Tijme");
+        clip.DurationSec.ShouldBe(28);
+        clip.CreatedAtTwitch.ShouldBe(Made);
+    }
 }

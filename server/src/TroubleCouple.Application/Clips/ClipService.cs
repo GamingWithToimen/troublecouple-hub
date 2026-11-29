@@ -13,7 +13,7 @@ public sealed record ClipDto(
     string Status, string ThumbnailUrl, string Url, Guid? StreamId);
 
 /// <summary>Counts for the type segment, the game list and the header, over everything that is not archived.</summary>
-public sealed record ClipFacetsDto(int All, int Clips, int Highlights, IReadOnlyList<string> Games, long TotalViews);
+public sealed record ClipFacetsDto(int All, int Clips, int Highlights, IReadOnlyList<string> Games, long TotalViews, int Uploads = 0);
 
 public sealed record ClipPageDto(IReadOnlyList<ClipDto> Items, int Page, int TotalPages, int Total, int Matching, ClipFacetsDto Facets);
 
@@ -29,7 +29,7 @@ public sealed class ClipService(IAppDbContext db, ClipSyncService sync, TimeProv
     public const int PageSize = 24;
     public const string VideoDeleteType = "twitch.video.delete";
     private const string All = "all";
-    private static readonly string[] Types = [All, ClipKinds.Clip, ClipKinds.Highlight];
+    private static readonly string[] Types = [All, ClipKinds.Clip, ClipKinds.Highlight, ClipKinds.Upload];
     private static readonly string[] Statuses = [All, .. ClipStatuses.All];
     private static readonly string[] Sorts = ["new", "views", "fast"];
 
@@ -45,7 +45,8 @@ public sealed class ClipService(IAppDbContext db, ClipSyncService sync, TimeProv
             await visible.CountAsync(c => c.Kind == ClipKinds.Clip, cancellationToken),
             await visible.CountAsync(c => c.Kind == ClipKinds.Highlight, cancellationToken),
             await visible.Where(c => c.GameName != null).Select(c => c.GameName!).Distinct().OrderBy(g => g).ToListAsync(cancellationToken),
-            await visible.SumAsync(c => (long)c.ViewCount, cancellationToken));
+            await visible.SumAsync(c => (long)c.ViewCount, cancellationToken),
+            await visible.CountAsync(c => c.Kind == ClipKinds.Upload, cancellationToken));
 
         var clips = status == All ? visible : db.Clips.AsNoTracking().Where(c => c.HubStatus == status);
         if (type != All)
@@ -163,7 +164,7 @@ public sealed class ClipService(IAppDbContext db, ClipSyncService sync, TimeProv
             : throw new ValidationException(new Dictionary<string, string[]> { [field] = [$"Use one of: {string.Join(", ", allowed)}"] });
     }
 
-    private static ClipDto ToDto(Clip c) =>
+    internal static ClipDto ToDto(Clip c) =>
         new(c.Id, c.Kind, c.Title, c.GameName, c.CreatorName, c.CreatedAtTwitch, c.DurationSec, c.ViewCount, c.ViewsFirst24h, c.HubStatus, c.ThumbnailUrl, c.Url, c.StreamId);
 
     internal sealed record VideoDeletePayload(string VideoId);

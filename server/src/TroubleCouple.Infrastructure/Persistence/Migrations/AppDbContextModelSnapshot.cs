@@ -378,7 +378,7 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_clips_hub_status", "hub_status IN ('published', 'processing', 'draft', 'archived')");
 
-                            t.HasCheckConstraint("ck_clips_kind", "kind IN ('clip', 'highlight')");
+                            t.HasCheckConstraint("ck_clips_kind", "kind IN ('clip', 'highlight', 'upload')");
                         });
                 });
 

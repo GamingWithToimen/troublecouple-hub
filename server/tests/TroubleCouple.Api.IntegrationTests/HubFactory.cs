@@ -11,7 +11,8 @@ using TroubleCouple.Integrations.Twitch;
 namespace TroubleCouple.Api.IntegrationTests;
 
 /// <summary>The API wired to a real database, with a controllable clock.</summary>
-public sealed class HubFactory(string connectionString) : WebApplicationFactory<Program>
+/// <param name="settings">Extra configuration for one test class (for example a small upload limit).</param>
+public sealed class HubFactory(string connectionString, IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
 {
     /// <summary>A fixed test key for the Data Protection key ring: 32 readable bytes, base64-encoded at runtime. Not a secret.</summary>
     public static readonly string TestKeyEncryptionKey = Convert.ToBase64String("test-key-for-integration-tests!!"u8.ToArray());
@@ -33,6 +34,11 @@ public sealed class HubFactory(string connectionString) : WebApplicationFactory<
         // Tests run the outbox by hand (OutboxProcessor.RunOnceAsync) so timing is under their control.
         builder.UseSetting("Outbox:Enabled", "false");
         builder.UseSetting("Jobs:Enabled", "false");
+        builder.UseSetting("Media:Root", MediaRoot);
+        foreach (var (key, value) in settings ?? new Dictionary<string, string>())
+        {
+            builder.UseSetting(key, value);
+        }
         builder.ConfigureServices(services =>
         {
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
@@ -43,6 +49,9 @@ public sealed class HubFactory(string connectionString) : WebApplicationFactory<
             services.AddHttpClient(TwitchTokenStore.IdentityClient).ConfigurePrimaryHttpMessageHandler(() => Twitch);
         });
     }
+
+    /// <summary>Where this test host stores uploaded clips (D31); a fresh folder per host.</summary>
+    public string MediaRoot { get; } = Path.Combine(Path.GetTempPath(), $"tc-media-{Guid.NewGuid():N}");
 
     /// <summary>The stubbed Twitch (api.twitch.tv and id.twitch.tv) for this test host.</summary>
     public TwitchHttpStub Twitch { get; } = new();

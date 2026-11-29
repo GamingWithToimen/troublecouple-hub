@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Application.Authorization;
 using TroubleCouple.Application.Clips;
+using TroubleCouple.Domain.Clips;
 
 namespace TroubleCouple.Api.Controllers;
 
@@ -9,8 +11,11 @@ namespace TroubleCouple.Api.Controllers;
 [ApiController]
 [Route("api/clips")]
 [Authorize(Policy = Permissions.ClipsRead)]
-public sealed class ClipsController(ClipService clips) : ControllerBase
+public sealed class ClipsController(ClipService clips, ClipUploadService uploads, IMediaStore media, TroubleCouple.Application.Abstractions.IAppDbContext db) : ControllerBase
 {
+    /// <summary>Above the largest upload (500 MB) plus the multipart overhead; the exact limit is checked by the service.</summary>
+    private const long MaxRequestBytes = 520L * 1024 * 1024;
+
     [HttpGet]
     public Task<ClipPageDto> List([FromQuery] string? q, [FromQuery] string? type, [FromQuery] string? game, [FromQuery] string? status, [FromQuery] string? sort, [FromQuery] int page = 1, CancellationToken ct = default) =>
         clips.ListAsync(new ClipQuery(q, type, game, status, sort, page), ct);
@@ -24,6 +29,25 @@ public sealed class ClipsController(ClipService clips) : ControllerBase
     [HttpPatch("{id:guid}")]
     [Authorize(Policy = Permissions.ClipsWrite)]
     public Task<ClipDto> SetStatus(Guid id, ClipStatusRequest request, CancellationToken ct) => clips.SetStatusAsync(id, request, ct);
+
+    /// <summary>Decision D31: upload one mp4 (the service checks the configured limit, 500 MB by default).</summary>
+    [HttpPost("upload")]
+    [Authorize(Policy = Permissions.ClipsWrite)]
+    [RequestSizeLimit(MaxRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes)]
+    public async Task<IActionResult> Upload(IFormFile file, [FromForm] string? title, CancellationToken ct)
+    {
+        var clip = await uploads.UploadAsync(file.OpenReadStream, file.Length, file.FileName, title, User.Identity?.Name ?? "TroubleCouple", ct);
+        return Created(clip.Url, clip);
+    }
+
+    /// <summary>Plays an uploaded clip; range requests let the browser seek.</summary>
+    [HttpGet("{id:guid}/media")]
+    public async Task<IActionResult> Media(Guid id, CancellationToken ct)
+    {
+        var isUpload = await db.Clips.AnyAsync(c => c.Id == id && c.Kind == ClipKinds.Upload, ct);
+        return isUpload && media.PathOf(id) is { } path ? PhysicalFile(path, "video/mp4", enableRangeProcessing: true) : NotFound();
+    }
 
     [HttpPost("import")]
     [Authorize(Policy = Permissions.ClipsWrite)]

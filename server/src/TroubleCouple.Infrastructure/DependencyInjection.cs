@@ -5,8 +5,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Application.Auth;
+using TroubleCouple.Application.Clips;
 using TroubleCouple.Infrastructure.Identity;
 using TroubleCouple.Infrastructure.Jobs;
+using TroubleCouple.Infrastructure.Media;
 using TroubleCouple.Infrastructure.Outbox;
 using TroubleCouple.Infrastructure.Persistence;
 using TroubleCouple.Infrastructure.Persistence.Interceptors;
@@ -37,6 +39,8 @@ public static class DependencyInjection
         var keySection = configuration.GetSection(KeyEncryptionOptions.SectionName);
         var key = KeyEncryptionOptions.ParseKey(keySection[nameof(KeyEncryptionOptions.KeyEncryptionKey)]);
         services.Configure<KeyEncryptionOptions>(keySection);
+        services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));
+        services.AddSingleton<IMediaStore, FileMediaStore>();
         services.AddDataProtection()
             .SetApplicationName("TroubleCouple.Hub")
             .PersistKeysToDbContext<AppDbContext>()

@@ -20,6 +20,7 @@ services:
       - ./server:/src/server
       - api-artifacts:/artifacts
       - nuget:/root/.nuget/packages
+      - media:/data/media # uploaded clips (D31)
     ports:
       - "127.0.0.1:5080:5080"
     depends_on:
@@ -42,6 +43,7 @@ services:
       - api
 
 volumes:
+  media:
   api-artifacts:
   nuget:
   web-node-modules:

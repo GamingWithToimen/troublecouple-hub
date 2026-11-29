@@ -10,7 +10,10 @@ public static class ClipKinds
     /// <summary>A Helix video of type highlight, exported by the channel.</summary>
     public const string Highlight = "highlight";
 
-    public static readonly IReadOnlyList<string> All = [Clip, Highlight];
+    /// <summary>An mp4 the team uploaded to the hub (decision D31); never on Twitch.</summary>
+    public const string Upload = "upload";
+
+    public static readonly IReadOnlyList<string> All = [Clip, Highlight, Upload];
 }
 
 /// <summary>The hub's review workflow (decision D6). Only sync sets Processing; the team picks one of <see cref="Settable"/>.</summary>
@@ -91,6 +94,27 @@ public sealed class Clip : Entity, IAuditable
             HubStatus = ClipStatuses.Processing,
         };
         clip.ApplySync(title, viewCount, thumbnailUrl, categoryId, gameName, now);
+        return clip;
+    }
+
+    /// <summary>
+    /// An mp4 the team uploaded (D31). It starts as Draft (the team chose to add it), the hub serves the file itself, and
+    /// <see cref="TwitchId"/> carries an "upload:" key so the unique index still holds.
+    /// </summary>
+    public static Clip FromUpload(string title, string uploaderName, int durationSec, DateTimeOffset now)
+    {
+        var clip = new Clip
+        {
+            Kind = ClipKinds.Upload,
+            Title = title,
+            CreatorName = uploaderName,
+            CreatedAtTwitch = now,
+            DurationSec = Math.Max(0, durationSec),
+            HubStatus = ClipStatuses.Draft,
+            LastSyncedAt = now,
+        };
+        clip.TwitchId = $"upload:{clip.Id}";
+        clip.Url = $"/api/clips/{clip.Id}/media";
         return clip;
     }
 
