@@ -78,6 +78,83 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
         }
     }
 
+    public async Task<IReadOnlyList<DiscordMemberInfo>> GetMembersAsync(string guildId, CancellationToken cancellationToken)
+    {
+        const int PageSize = 1000;
+        var members = new List<DiscordMemberInfo>();
+        string? after = null;
+        while (true)
+        {
+            var page = await GetAsync<List<MemberJson>>($"guilds/{guildId}/members?limit={PageSize}{(after is null ? string.Empty : $"&after={after}")}", cancellationToken);
+            members.AddRange(page.Where(m => m.User is { Bot: not true }).Select(m => new DiscordMemberInfo(
+                m.User!.Id, m.User.Username, m.Nick ?? m.User.GlobalName ?? m.User.Username, m.JoinedAt, false)));
+            if (page.Count < PageSize)
+            {
+                return members;
+            }
+
+            after = page.Where(m => m.User is not null).Max(m => ulong.Parse(m.User!.Id, CultureInfo.InvariantCulture)).ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    public async Task TimeoutMemberAsync(string guildId, string userId, DateTimeOffset? until, CancellationToken cancellationToken)
+    {
+        var body = new JsonObject { ["communication_disabled_until"] = until is { } u ? Iso(u) : null };
+        using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Patch, $"guilds/{guildId}/members/{userId}")
+        {
+            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+        }, cancellationToken);
+    }
+
+    public async Task BanMemberAsync(string guildId, string userId, string? reason, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(() =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Put, $"guilds/{guildId}/bans/{userId}") { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+            if (!string.IsNullOrWhiteSpace(reason))
+            {
+                request.Headers.Add("X-Audit-Log-Reason", Uri.EscapeDataString(reason));
+            }
+
+            return request;
+        }, cancellationToken);
+    }
+
+    public async Task UnbanMemberAsync(string guildId, string userId, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete, $"guilds/{guildId}/bans/{userId}"), cancellationToken);
+    }
+
+    public async Task AddMemberRoleAsync(string guildId, string userId, string roleId, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Put, $"guilds/{guildId}/members/{userId}/roles/{roleId}"), cancellationToken);
+    }
+
+    public async Task RemoveMemberRoleAsync(string guildId, string userId, string roleId, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete, $"guilds/{guildId}/members/{userId}/roles/{roleId}"), cancellationToken);
+    }
+
+    public async Task<string> CreateScheduledEventAsync(string guildId, string name, DateTimeOffset start, DateTimeOffset end, string location, CancellationToken cancellationToken)
+    {
+        var body = new JsonObject
+        {
+            ["name"] = name,
+            ["scheduled_start_time"] = Iso(start),
+            ["scheduled_end_time"] = Iso(end),
+            ["privacy_level"] = 2,
+            ["entity_type"] = 3,
+            ["entity_metadata"] = new JsonObject { ["location"] = location },
+        };
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, $"guilds/{guildId}/scheduled-events")
+        {
+            Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+        }, cancellationToken);
+        return (await response.Content.ReadFromJsonAsync<IdJson>(Json, cancellationToken))?.Id ?? throw new DiscordApiException(502, "Discord sent an empty answer");
+    }
+
+    private static string Iso(DateTimeOffset value) => value.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+
     public async Task<string> PostMessageAsync(string channelId, DiscordOutgoingMessage message, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, $"channels/{channelId}/messages") { Content = MessageContent(message) }, cancellationToken);
@@ -390,6 +467,10 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
     }
 
     private sealed record IdJson(string Id);
+
+    private sealed record MemberUserJson(string Id, string Username, string? GlobalName, bool? Bot);
+
+    private sealed record MemberJson(MemberUserJson? User, string? Nick, DateTimeOffset? JoinedAt);
 
     private sealed record MessageJson(string Id, DateTimeOffset Timestamp);
 

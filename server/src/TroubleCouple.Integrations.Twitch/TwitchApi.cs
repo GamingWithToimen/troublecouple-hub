@@ -187,6 +187,80 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
         return (await response.Content.ReadFromJsonAsync<TotalJson>(cancellationToken))?.Total ?? 0;
     }
 
+    private static readonly JsonSerializerOptions OmitNulls = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
+    public async Task<IReadOnlyList<TwitchFollower>> GetFollowersAsync(CancellationToken cancellationToken) =>
+        [.. (await PagesAsync<UserJson>(b => $"channels/followers?broadcaster_id={b}&first=100", cancellationToken))
+            .Select(u => new TwitchFollower(u.UserId, u.UserLogin, u.UserName, u.FollowedAt ?? DateTimeOffset.MinValue))];
+
+    public async Task<IReadOnlyList<TwitchSubscriber>> GetSubscribersAsync(CancellationToken cancellationToken) =>
+        [.. (await PagesAsync<UserJson>(b => $"subscriptions?broadcaster_id={b}&first=100", cancellationToken))
+            .Select(u => new TwitchSubscriber(u.UserId, u.UserLogin, u.UserName, u.Tier ?? "1000"))];
+
+    public async Task<IReadOnlyList<TwitchUserRef>> GetVipsAsync(CancellationToken cancellationToken) =>
+        Refs(await PagesAsync<UserJson>(b => $"channels/vips?broadcaster_id={b}&first=100", cancellationToken));
+
+    public async Task<IReadOnlyList<TwitchUserRef>> GetModeratorsAsync(CancellationToken cancellationToken) =>
+        Refs(await PagesAsync<UserJson>(b => $"moderation/moderators?broadcaster_id={b}&first=100", cancellationToken));
+
+    public async Task<IReadOnlyList<TwitchBan>> GetBannedAsync(CancellationToken cancellationToken) =>
+        [.. (await PagesAsync<UserJson>(b => $"moderation/banned?broadcaster_id={b}&first=100", cancellationToken))
+            .Where(u => string.IsNullOrEmpty(u.ExpiresAt))
+            .Select(u => new TwitchBan(u.UserId, u.UserLogin, u.UserName, u.CreatedAt ?? DateTimeOffset.MinValue, null))];
+
+    public async Task<IReadOnlyList<TwitchUserRef>> GetChattersAsync(CancellationToken cancellationToken) =>
+        Refs(await PagesAsync<UserJson>(b => $"chat/chatters?broadcaster_id={b}&moderator_id={b}&first=1000", cancellationToken));
+
+    public async Task ResolveAutoModAsync(string messageId, bool allow, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(b => new HttpRequestMessage(HttpMethod.Post, "moderation/automod/message")
+        {
+            Content = JsonContent.Create(new { user_id = b, msg_id = messageId, action = allow ? "ALLOW" : "DENY" }),
+        }, cancellationToken);
+    }
+
+    public async Task BanAsync(string userId, int? durationSec, string reason, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(b => new HttpRequestMessage(HttpMethod.Post, $"moderation/bans?broadcaster_id={b}&moderator_id={b}")
+        {
+            Content = JsonContent.Create(new BanBody(new BanData(userId, durationSec, reason)), options: OmitNulls),
+        }, cancellationToken);
+    }
+
+    public async Task UnbanAsync(string userId, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(b => new HttpRequestMessage(HttpMethod.Delete, $"moderation/bans?broadcaster_id={b}&moderator_id={b}&user_id={Uri.EscapeDataString(userId)}"), cancellationToken);
+    }
+
+    public async Task AddVipAsync(string userId, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(b => new HttpRequestMessage(HttpMethod.Post, $"channels/vips?broadcaster_id={b}&user_id={Uri.EscapeDataString(userId)}"), cancellationToken);
+    }
+
+    public async Task RemoveVipAsync(string userId, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(b => new HttpRequestMessage(HttpMethod.Delete, $"channels/vips?broadcaster_id={b}&user_id={Uri.EscapeDataString(userId)}"), cancellationToken);
+    }
+
+    private static List<TwitchUserRef> Refs(List<UserJson> users) => [.. users.Select(u => new TwitchUserRef(u.UserId, u.UserLogin, u.UserName))];
+
+    private async Task<List<T>> PagesAsync<T>(Func<string, string> path, CancellationToken cancellationToken)
+    {
+        var items = new List<T>();
+        string? cursor = null;
+        do
+        {
+            var after = cursor is null ? string.Empty : $"&after={Uri.EscapeDataString(cursor)}";
+            using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Get, path(b) + after), cancellationToken);
+            var page = await response.Content.ReadFromJsonAsync<CursorPage<T>>(cancellationToken);
+            items.AddRange(page?.Data ?? []);
+            cursor = page?.Pagination?.Cursor is { Length: > 0 } next ? next : null;
+        }
+        while (cursor is not null);
+
+        return items;
+    }
+
     public async Task<TwitchCategory?> GetCategoryAsync(string twitchCategoryId, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(_ => new HttpRequestMessage(HttpMethod.Get, $"games?id={Uri.EscapeDataString(twitchCategoryId)}"), cancellationToken);
@@ -314,6 +388,22 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
     private sealed record CursorPage<T>([property: JsonPropertyName("data")] List<T>? Data, [property: JsonPropertyName("pagination")] PaginationJson? Pagination);
 
     private sealed record CreatedClipJson([property: JsonPropertyName("id")] string Id, [property: JsonPropertyName("edit_url")] string? EditUrl);
+
+    private sealed record UserJson(
+        [property: JsonPropertyName("user_id")] string UserId,
+        [property: JsonPropertyName("user_login")] string UserLogin,
+        [property: JsonPropertyName("user_name")] string UserName,
+        [property: JsonPropertyName("followed_at")] DateTimeOffset? FollowedAt,
+        [property: JsonPropertyName("tier")] string? Tier,
+        [property: JsonPropertyName("created_at")] DateTimeOffset? CreatedAt,
+        [property: JsonPropertyName("expires_at")] string? ExpiresAt);
+
+    private sealed record BanBody([property: JsonPropertyName("data")] BanData Data);
+
+    private sealed record BanData(
+        [property: JsonPropertyName("user_id")] string UserId,
+        [property: JsonPropertyName("duration")] int? Duration,
+        [property: JsonPropertyName("reason")] string Reason);
 
     private sealed record PaginationJson([property: JsonPropertyName("cursor")] string? Cursor);
 

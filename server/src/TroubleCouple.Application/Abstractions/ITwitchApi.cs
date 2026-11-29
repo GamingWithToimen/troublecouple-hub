@@ -20,6 +20,16 @@ public sealed record TwitchPastBroadcast(string VideoId, string? StreamId, strin
 /// <summary>The channel is live (Helix Get Streams).</summary>
 public sealed record TwitchLiveStream(string StreamId, string Title, string? CategoryId, string? CategoryName, DateTimeOffset StartedAt, int ViewerCount);
 
+public sealed record TwitchFollower(string UserId, string Login, string Name, DateTimeOffset FollowedAt);
+
+/// <summary>Tier is Twitch's "1000", "2000" or "3000".</summary>
+public sealed record TwitchSubscriber(string UserId, string Login, string Name, string Tier);
+
+public sealed record TwitchUserRef(string UserId, string Login, string Name);
+
+/// <summary>A ban; <paramref name="ExpiresAt"/> is set for a timeout.</summary>
+public sealed record TwitchBan(string UserId, string Login, string Name, DateTimeOffset CreatedAt, DateTimeOffset? ExpiresAt);
+
 public sealed record TokenValidation(bool Valid, IReadOnlyList<string> Scopes, TimeSpan? ExpiresIn);
 
 public sealed record TwitchCredentials(string BroadcasterId, string AccessToken);
@@ -70,6 +80,32 @@ public interface ITwitchApi
     Task<int> GetFollowerTotalAsync(CancellationToken cancellationToken);
 
     Task<int> GetSubscriberTotalAsync(CancellationToken cancellationToken);
+
+    // Community (Phase 8): reads follow the cursor; the broadcaster acts as the moderator.
+    Task<IReadOnlyList<TwitchFollower>> GetFollowersAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TwitchSubscriber>> GetSubscribersAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TwitchUserRef>> GetVipsAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TwitchUserRef>> GetModeratorsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Permanent bans only; timeouts are left out.</summary>
+    Task<IReadOnlyList<TwitchBan>> GetBannedAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<TwitchUserRef>> GetChattersAsync(CancellationToken cancellationToken);
+
+    /// <summary>Allow or deny a message AutoMod held. These moderation writes are called directly: a hold expires within minutes.</summary>
+    Task ResolveAutoModAsync(string messageId, bool allow, CancellationToken cancellationToken);
+
+    /// <summary>A ban, or a timeout when <paramref name="durationSec"/> is set.</summary>
+    Task BanAsync(string userId, int? durationSec, string reason, CancellationToken cancellationToken);
+
+    Task UnbanAsync(string userId, CancellationToken cancellationToken);
+
+    Task AddVipAsync(string userId, CancellationToken cancellationToken);
+
+    Task RemoveVipAsync(string userId, CancellationToken cancellationToken);
 
     Task<TwitchCategory?> GetCategoryAsync(string twitchCategoryId, CancellationToken cancellationToken);
 
