@@ -62,6 +62,8 @@ public static class DependencyInjection
         services.AddHostedService<LivePoller>();
         services.AddHostedService<DailySnapshotJob>();
         services.AddHostedService<ClipJobs>();
+        services.AddSingleton<DiscordJobs>();
+        services.AddHostedService(sp => sp.GetRequiredService<DiscordJobs>());
         return services;
     }
 }

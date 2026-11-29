@@ -20,6 +20,7 @@ public static class DependencyInjection
                 o.Retry.DisableForUnsafeHttpMethods();
                 o.Retry.ShouldHandle = args => ValueTask.FromResult(args.Outcome.Result is { StatusCode: >= System.Net.HttpStatusCode.InternalServerError } || args.Outcome.Exception is HttpRequestException);
             });
+        services.AddSingleton<IDiscordGateway, DiscordGateway>();
         return services;
     }
 }

@@ -1,0 +1,173 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Application.Discord;
+using TroubleCouple.Domain.Integrations;
+using TroubleCouple.Infrastructure.Persistence;
+
+namespace TroubleCouple.Infrastructure.Jobs;
+
+/// <summary>
+/// TC Bot's lifecycle and chores (integrations.md §2.3): the gateway runs while Discord is connected and the app keys
+/// are set; counters are flushed every minute and the server is refreshed every 5 minutes ("Online now").
+/// </summary>
+public sealed partial class DiscordJobs(
+    IServiceScopeFactory scopes, IDiscordGateway gateway, IConfiguration configuration, TimeProvider clock, ILogger<DiscordJobs> logger) : BackgroundService
+{
+    private static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private bool _running;
+    private bool _subscribed;
+    private bool _toldNotConfigured;
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!configuration.GetValue("Jobs:Enabled", true))
+        {
+            return;
+        }
+
+        await SafelyAsync("bot", EnsureBotAsync, stoppingToken);
+        using var timer = new PeriodicTimer(Tick, clock);
+        for (var tick = 1; await timer.WaitForNextTickAsync(stoppingToken); tick++)
+        {
+            await SafelyAsync("bot", EnsureBotAsync, stoppingToken);
+            if (!_running)
+            {
+                continue;
+            }
+
+            await SafelyAsync("counters", ct => WithScope<DiscordStatsService>(s => s.FlushAsync(ct)), stoppingToken);
+            if (tick % 5 == 0)
+            {
+                await SafelyAsync("refresh", RefreshAsync, stoppingToken);
+            }
+        }
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        if (_running)
+        {
+            await gateway.StopAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>Starts the bot when Discord is connected and configured, stops it when it is not (also used by "Restart bot").</summary>
+    public async Task EnsureBotAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var token = configuration["Discord:BotToken"];
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var connected = await db.Integrations.AsNoTracking().AnyAsync(i => i.Provider == Providers.Discord && i.State == IntegrationStates.Connected, cancellationToken);
+            var wanted = connected && !string.IsNullOrWhiteSpace(token);
+            if (string.IsNullOrWhiteSpace(token) && !_toldNotConfigured)
+            {
+                _toldNotConfigured = true;
+                LogNotConfigured();
+            }
+
+            if (wanted && !_running)
+            {
+                if (!_subscribed)
+                {
+                    gateway.Received += OnReceivedAsync;
+                    _subscribed = true;
+                }
+
+                await gateway.StartAsync(token!, cancellationToken);
+                _running = true;
+            }
+            else if (!wanted && _running)
+            {
+                await gateway.StopAsync(cancellationToken);
+                _running = false;
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>"Restart bot": dispose and reconnect the client.</summary>
+    public async Task RestartAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_running)
+            {
+                await gateway.StopAsync(cancellationToken);
+                _running = false;
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        await EnsureBotAsync(cancellationToken);
+    }
+
+    private async Task OnReceivedAsync(DiscordGatewayEvent e)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<DiscordEventHandler>().HandleAsync(e, CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            LogEventFailed(error, e.GetType().Name);
+        }
+    }
+
+    private async Task RefreshAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var guildId = await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
+        await scope.ServiceProvider.GetRequiredService<DiscordRefreshService>().RefreshAsync(guildId, cancellationToken);
+    }
+
+    private async Task WithScope<T>(Func<T, Task> work)
+        where T : notnull
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await work(scope.ServiceProvider.GetRequiredService<T>());
+    }
+
+    /// <summary>A failing chore is logged and tried again on the next tick; it never stops the host.</summary>
+    private async Task SafelyAsync(string what, Func<CancellationToken, Task> work, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await work(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            LogFailed(e, what);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Discord is not configured: TC Bot stays offline until Discord__BotToken is set")]
+    private partial void LogNotConfigured();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Discord {What} failed; trying again on the next tick")]
+    private partial void LogFailed(Exception error, string what);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Handling Discord {Event} failed")]
+    private partial void LogEventFailed(Exception error, string @event);
+}

@@ -1,0 +1,111 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Domain.Auditing;
+using TroubleCouple.Domain.Discord;
+using TroubleCouple.Domain.Streams;
+
+namespace TroubleCouple.Application.Discord;
+
+/// <summary>
+/// What TC Bot does with a gateway event: count it, and when the team turned the tool on, delete shouting (D11),
+/// lock joins during a raid, and welcome new members (D13). Handlers stay thin (integrations.md §2.6).
+/// </summary>
+public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, DiscordActivityTracker tracker, TimeProvider clock)
+{
+    /// <summary>Roles whose members may shout (prototype: mods, VIPs, the streamers).</summary>
+    public static readonly IReadOnlyList<string> CapsExemptRoles = ["Moderators", "VIP", "Streamers"];
+    private const int MinLetters = 10;
+    private const double CapsShare = 0.7;
+    private static readonly TimeSpan RaidLock = TimeSpan.FromMinutes(10);
+
+    public async Task HandleAsync(DiscordGatewayEvent e, CancellationToken cancellationToken)
+    {
+        var zone = await db.Workspaces.AsNoTracking().Select(w => w.TimeZone).FirstAsync(cancellationToken);
+        tracker.Record(e, WorkspaceTime.ToLocal(e.At, zone).Date);
+        switch (e)
+        {
+            case MessageSeen m when !m.IsBot && IsShouting(m.Content):
+                await CapsFilterAsync(m, cancellationToken);
+                break;
+            case MemberJoined j:
+                await RaidProtectionAsync(cancellationToken);
+                await WelcomeAsync(j, cancellationToken);
+                break;
+        }
+    }
+
+    /// <summary>D11: at least 10 letters, more than 70 % of them capitals.</summary>
+    public static bool IsShouting(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return false;
+        }
+
+        var letters = text.Where(char.IsLetter).ToList();
+        return letters.Count >= MinLetters && letters.Count(char.IsUpper) > letters.Count * CapsShare;
+    }
+
+    private async Task CapsFilterAsync(MessageSeen m, CancellationToken cancellationToken)
+    {
+        var moderation = await db.DiscordModerationSettings.AsNoTracking().SingleAsync(cancellationToken);
+        if (!moderation.CapsFilter)
+        {
+            return;
+        }
+
+        var exempt = await db.DiscordRoles.AsNoTracking().Where(r => CapsExemptRoles.Contains(r.Name)).Select(r => r.RoleId).ToListAsync(cancellationToken);
+        if (m.AuthorRoleIds.Any(exempt.Contains))
+        {
+            return;
+        }
+
+        await DiscordConnection.GuardAsync(db, () => discord.DeleteMessageAsync(m.ChannelId, m.MessageId, cancellationToken), cancellationToken);
+        tracker.Forget(m.At, m.ChannelId);
+        // No message text in the log (D17), only where and whose.
+        db.AuditLog.Add(AuditLogEntry.Record(null, "discord.caps_deleted", clock.GetUtcNow(), "discord_channel", m.ChannelId, JsonSerializer.Serialize(new { author = m.AuthorName })));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task RaidProtectionAsync(CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        if (!tracker.IsRaid(now))
+        {
+            return;
+        }
+
+        var moderation = await db.DiscordModerationSettings.AsNoTracking().SingleAsync(cancellationToken);
+        if (!moderation.RaidProtection || !tracker.TryStartRaidLock(now))
+        {
+            return;
+        }
+
+        var guildId = await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
+        await DiscordConnection.GuardAsync(db, () => discord.PauseInvitesAsync(guildId, now + RaidLock, cancellationToken), cancellationToken);
+        db.AuditLog.Add(AuditLogEntry.Record(null, "discord.raid_locked", now, "discord_guild", guildId));
+        var log = await db.DiscordNotificationSettings.AsNoTracking().Select(s => s.LogChannelId).SingleAsync(cancellationToken);
+        if (log is not null)
+        {
+            db.OutboxMessages.Add(DiscordPosts.Message(
+                log, "Raid protection: more than 30 accounts joined within a minute. New joins are locked for 10 minutes.", DiscordMention.None, null, now));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task WelcomeAsync(MemberJoined j, CancellationToken cancellationToken)
+    {
+        var on = await db.DiscordBotModules.AsNoTracking().Select(m => m.WelcomeMessages).SingleAsync(cancellationToken);
+        var settings = await db.DiscordNotificationSettings.AsNoTracking().SingleAsync(cancellationToken);
+        if (!on || settings.WelcomeChannelId is null)
+        {
+            return;
+        }
+
+        var text = DiscordTemplate.Render(settings.WelcomeTemplate, new Dictionary<string, string> { ["member"] = $"<@{j.UserId}>" });
+        db.OutboxMessages.Add(DiscordPosts.Message(settings.WelcomeChannelId, text, DiscordMention.None, null, clock.GetUtcNow()));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+}
