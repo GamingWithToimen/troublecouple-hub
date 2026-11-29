@@ -30,6 +30,9 @@ public sealed class IntegrationsService(IAppDbContext db)
         ];
     }
 
+    /// <summary>TC Bot asks for 13 permissions (integrations.md §2.2); Twitch counts its scopes.</summary>
+    public const int DiscordPermissionCount = 13;
+
     public static IntegrationDto ToDto(Integration i) =>
-        new(i.Provider, i.State, i.ExternalAccountName, i.ConnectedAt, i.Scopes.Count, i.LastErrorMessage, i.LastSyncAt);
+        new(i.Provider, i.State, i.ExternalAccountName, i.ConnectedAt, i.Provider == Providers.Discord ? DiscordPermissionCount : i.Scopes.Count, i.LastErrorMessage, i.LastSyncAt);
 }
