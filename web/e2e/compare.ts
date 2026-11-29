@@ -36,6 +36,7 @@ async function signedInApi(page: Page, extra: Record<string, unknown>) {
   const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path in extra) return route.fulfill(json(extra[path]));
     if (path === "/api/auth/session") {
       return route.fulfill(
         json({
@@ -45,7 +46,6 @@ async function signedInApi(page: Page, extra: Record<string, unknown>) {
         }),
       );
     }
-    if (path in extra) return route.fulfill(json(extra[path]));
     if (path === "/api/me/preferences") return route.fulfill(json({ theme: "midnight", accent: "purple", density: "comfortable", sidebarCollapsed: false }));
     return route.fulfill(json({ status: 404, title: "Not found" }, 404));
   });

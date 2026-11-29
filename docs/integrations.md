@@ -143,6 +143,8 @@ Requested explicitly (never Administrator):
 
 Privileged intents are a toggle in the Developer Portal for bots in fewer than 100 servers; no verification needed.
 
+As built (Phase 7, ADR-013): Discord.Net is used for the gateway only; REST calls are a hand-written client (`DiscordApi`) so tests can stub them. Without `Discord__BotToken` the bot stays offline and the connect button explains the setup. A gateway event is counted per channel per workspace-local day and flushed every minute; the server, channels and roles are refreshed every 5 minutes. Role member counts come from `GET /guilds/{id}/roles/member-counts`, or from the gateway member cache when Discord does not offer it. A 401, or 403 "Missing Access", turns the integration amber ("TC Bot lost access to the server. Reconnect Discord in Settings."); a 429 is retried after `retry_after` without using up an outbox attempt.
+
 "Restart bot" disposes and reconnects the client. Version, uptime and gateway latency come from the client. "View logs" shows the bot's recent actions from `audit_log` (commands are not part of the design, decision D13).
 
 ### 2.4 Features and how they map to Discord
@@ -150,8 +152,8 @@ Privileged intents are a toggle in the Developer Portal for bots in fewer than 1
 | Hub feature | Discord mechanism |
 |---|---|
 | Go-live alert | On `stream.online`: post embed in the configured channel with the rendered template, `allowed_mentions` limited to the chosen role. Thumbnail = Twitch stream thumbnail URL |
-| Schedule change post (#stream-schedule) | Proposal: one bot message per week that the bot edits when the schedule changes, instead of a new post per change |
-| Clip feed to #clips | Post when a clip is synced (and when it passes 1,000 views if enabled) |
+| Schedule change post (#stream-schedule) | One bot message listing the next 7 days, edited when the schedule changes (queued after the 7-second Undo window, merged while one is pending; a deleted post is posted again) |
+| Clip feed to #clips | Post when the team sets a clip to **Published** (once per clip, D32), and when it passes 1,000 views if enabled. Share to Discord posts any clip on demand; uploads attach the mp4 within the server's file limit |
 | Raid alert | On outgoing `channel.raid` |
 | Welcome messages | On member join, post in #welcome. The welcome text is not designed yet (decision D13) |
 | Subscriber role sync | Recommended: use **Discord's built-in Twitch integration** (Server Settings → Integrations → Twitch), which creates the managed "Twitch Subscriber" role. The hub shows it as "Synced with Twitch" and does not reimplement it (decision D7c) |

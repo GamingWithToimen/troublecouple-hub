@@ -80,7 +80,7 @@ export function BotCard() {
           <div key={key} className="setrow" style={{ padding: "10px 0" }}>
             <div className="tx">
               <b style={{ fontWeight: 500 }}>{label}</b>
-              {later && <span>Coming later</span>}
+              {later && <span data-added="coming-later">Coming later</span>}
             </div>
             <label className="sw" title={later ? "Coming later" : undefined}>
               <input type="checkbox" role="switch" aria-label={label} checked={bot.modules[key]} disabled={later} onChange={(e) => toggle(key, label, e.target.checked)} />

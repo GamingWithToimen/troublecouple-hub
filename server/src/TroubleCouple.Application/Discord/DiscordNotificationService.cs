@@ -118,7 +118,7 @@ public sealed class DiscordNotificationService(IAppDbContext db, IMediaStore med
         var game = gameName ?? (stream.CategoryId is { } c ? await db.Categories.Where(x => x.Id == c).Select(x => x.Name).SingleOrDefaultAsync(cancellationToken) : null) ?? "Just Chatting";
         var values = await ValuesAsync(stream.Title, game, s.Mention, cancellationToken);
         var login = await LoginAsync(cancellationToken);
-        var embed = new DiscordEmbed(stream.Title, game, values["link"], $"https://static-cdn.jtvnw.net/previews-ttv/live_user_{login}-1280x720.jpg");
+        var embed = new DiscordEmbed(stream.Title, $"Playing {game}", values["link"], $"https://static-cdn.jtvnw.net/previews-ttv/live_user_{login}-1280x720.jpg");
         db.OutboxMessages.Add(DiscordPosts.Message(s.GoLiveChannelId, DiscordTemplate.Render(s.Template, values), s.Mention, embed, now, GoLiveAggregate, stream.Id));
         await db.SaveChangesAsync(cancellationToken);
     }
