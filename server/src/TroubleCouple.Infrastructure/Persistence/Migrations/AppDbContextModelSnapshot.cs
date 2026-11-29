@@ -390,6 +390,462 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TroubleCouple.Domain.Community.ActivityEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("actor_name");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("SourceEventId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("source_event_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_activity_events");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_activity_events_member_id");
+
+                    b.HasIndex("OccurredAt")
+                        .IsDescending()
+                        .HasDatabaseName("ix_activity_events_occurred_at");
+
+                    b.HasIndex("SourceEventId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_activity_events_source_event_id");
+
+                    b.ToTable("activity_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_activity_events_type", "type IN ('follow', 'subscribe', 'resubscribe', 'gift_subs', 'raid', 'discord_join')");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.CommunityEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("DiscordScheduledEventId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("discord_scheduled_event_id");
+
+                    b.Property<Guid?>("GamingSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("gaming_session_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<Guid?>("StreamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stream_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_community_events");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_community_events_created_by_user_id");
+
+                    b.HasIndex("StartsAt")
+                        .HasDatabaseName("ix_community_events_starts_at");
+
+                    b.HasIndex("StreamId")
+                        .HasDatabaseName("ix_community_events_stream_id");
+
+                    b.ToTable("community_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_community_events_type", "type IN ('discord_event', 'stream_event', 'gaming_session')");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.CommunityMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("BannedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("banned_at");
+
+                    b.Property<int>("ChatMessageCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("chat_message_count");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DiscordUserId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("discord_user_id");
+
+                    b.Property<string>("DiscordUsername")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("discord_username");
+
+                    b.Property<DateTimeOffset?>("FirstChatAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_chat_at");
+
+                    b.Property<DateTimeOffset?>("FollowedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("followed_at");
+
+                    b.Property<bool>("IsBanned")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_banned");
+
+                    b.Property<bool>("IsModerator")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_moderator");
+
+                    b.Property<bool>("IsSubscriber")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_subscriber");
+
+                    b.Property<bool>("IsVip")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_vip");
+
+                    b.Property<DateTimeOffset?>("JoinedDiscordAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_discord_at");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<string>("LinkSource")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("link_source");
+
+                    b.Property<int>("SubMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("sub_months");
+
+                    b.Property<string>("SubTier")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("sub_tier");
+
+                    b.Property<string>("TwitchDisplayName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("twitch_display_name");
+
+                    b.Property<string>("TwitchLogin")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("twitch_login");
+
+                    b.Property<string>("TwitchUserId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("twitch_user_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("WatchMinutesEstimate")
+                        .HasColumnType("integer")
+                        .HasColumnName("watch_minutes_estimate");
+
+                    b.HasKey("Id")
+                        .HasName("pk_community_members");
+
+                    b.HasIndex("DiscordUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_community_members_discord_user_id");
+
+                    b.HasIndex("DiscordUsername")
+                        .HasDatabaseName("ix_community_members_discord_username");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("DiscordUsername"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("DiscordUsername"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("LastSeenAt")
+                        .IsDescending()
+                        .HasDatabaseName("ix_community_members_last_seen_at");
+
+                    b.HasIndex("TwitchLogin")
+                        .HasDatabaseName("ix_community_members_twitch_login");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TwitchLogin"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("TwitchLogin"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("TwitchUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_community_members_twitch_user_id");
+
+                    b.ToTable("community_members", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_community_members_identity", "twitch_user_id IS NOT NULL OR discord_user_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_community_members_link_source", "link_source IS NULL OR link_source IN ('manual', 'discord_connection', 'name_match')");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.MemberNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AuthorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_user_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_member_notes");
+
+                    b.HasIndex("AuthorUserId")
+                        .HasDatabaseName("ix_member_notes_author_user_id");
+
+                    b.HasIndex("MemberId", "CreatedAt")
+                        .HasDatabaseName("ix_member_notes_member_id_created_at");
+
+                    b.ToTable("member_notes", (string)null);
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.ModerationAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("action");
+
+                    b.Property<int?>("DurationSec")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_sec");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<DateTimeOffset>("PerformedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("performed_at");
+
+                    b.Property<Guid?>("PerformedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("performed_by_user_id");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("platform");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("result");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moderation_actions");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_moderation_actions_member_id");
+
+                    b.HasIndex("PerformedAt")
+                        .IsDescending()
+                        .HasDatabaseName("ix_moderation_actions_performed_at");
+
+                    b.HasIndex("PerformedByUserId")
+                        .HasDatabaseName("ix_moderation_actions_performed_by_user_id");
+
+                    b.ToTable("moderation_actions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('timeout', 'ban', 'unban', 'vip_add', 'vip_remove', 'message_deny')");
+
+                            t.HasCheckConstraint("ck_moderation_actions_platform", "platform IN ('twitch', 'discord')");
+
+                            t.HasCheckConstraint("ck_moderation_actions_result", "result IN ('succeeded', 'failed')");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.ModerationQueueItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("author_name");
+
+                    b.Property<string>("AuthorTwitchUserId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("author_twitch_user_id");
+
+                    b.Property<string>("ExternalMessageId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("external_message_id");
+
+                    b.Property<DateTimeOffset>("HeldAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("held_at");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<string>("MessageText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("message_text");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("platform");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moderation_queue_items");
+
+                    b.HasIndex("ExternalMessageId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_moderation_queue_items_external_message_id");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_moderation_queue_items_member_id");
+
+                    b.HasIndex("ResolvedByUserId")
+                        .HasDatabaseName("ix_moderation_queue_items_resolved_by_user_id");
+
+                    b.HasIndex("Status", "HeldAt")
+                        .HasDatabaseName("ix_moderation_queue_items_status_held_at");
+
+                    b.ToTable("moderation_queue_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_moderation_queue_items_platform", "platform = 'twitch'");
+
+                            t.HasCheckConstraint("ck_moderation_queue_items_status", "status IN ('pending', 'allowed', 'denied', 'expired')");
+                        });
+                });
+
             modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordAnnouncement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1712,6 +2168,76 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasForeignKey("StreamId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_clips_streams_stream_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.ActivityEvent", b =>
+                {
+                    b.HasOne("TroubleCouple.Domain.Community.CommunityMember", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_activity_events_community_members_member_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.CommunityEvent", b =>
+                {
+                    b.HasOne("TroubleCouple.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_community_events_users_created_by_user_id");
+
+                    b.HasOne("TroubleCouple.Domain.Streams.Broadcast", null)
+                        .WithMany()
+                        .HasForeignKey("StreamId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_community_events_streams_stream_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.MemberNote", b =>
+                {
+                    b.HasOne("TroubleCouple.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_member_notes_users_author_user_id");
+
+                    b.HasOne("TroubleCouple.Domain.Community.CommunityMember", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_member_notes_community_members_member_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.ModerationAction", b =>
+                {
+                    b.HasOne("TroubleCouple.Domain.Community.CommunityMember", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_moderation_actions_community_members_member_id");
+
+                    b.HasOne("TroubleCouple.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("PerformedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_moderation_actions_users_performed_by_user_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Community.ModerationQueueItem", b =>
+                {
+                    b.HasOne("TroubleCouple.Domain.Community.CommunityMember", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_moderation_queue_items_community_members_member_id");
+
+                    b.HasOne("TroubleCouple.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_moderation_queue_items_users_resolved_by_user_id");
                 });
 
             modelBuilder.Entity("TroubleCouple.Domain.Integrations.Integration", b =>
