@@ -143,6 +143,23 @@ public sealed class DiscordConnectTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Default_channels_are_found_behind_emoji_and_separators()
+    {
+        await DiscordSeed.ConnectAsync(_factory);
+        await Db(c => c.Database.ExecuteSqlRawAsync(
+            $"UPDATE discord_channels SET name = '🔴・live-now' WHERE channel_id = '{DiscordSeed.LiveNow}'; UPDATE discord_channels SET name = '🎬・stream-clips' WHERE channel_id = '{DiscordSeed.StreamClips}'; UPDATE discord_notification_settings SET go_live_channel_id = NULL, clip_channel_id = NULL"));
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<TroubleCouple.Application.Discord.DiscordRefreshService>().ApplyDefaultsAsync(CancellationToken.None);
+        }
+
+        var settings = await Db(c => c.DiscordNotificationSettings.AsNoTracking().SingleAsync());
+        settings.GoLiveChannelId.ShouldBe(DiscordSeed.LiveNow);
+        settings.ClipChannelId.ShouldBe(DiscordSeed.StreamClips);
+    }
+
+    [Fact]
     public async Task A_server_that_was_not_offered_cannot_be_installed()
     {
         await ChooseStepAsync();

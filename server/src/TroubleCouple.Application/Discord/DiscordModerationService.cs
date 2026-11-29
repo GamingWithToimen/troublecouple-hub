@@ -60,9 +60,11 @@ public sealed class DiscordModerationHandler(IAppDbContext db, IDiscordApi disco
         {
             // Keyword presets 1-3: profanity, sexual content, slurs.
             await RuleAsync(guildId, s, FilterRule, s.AutomodFilter, new DiscordAutoModRule("TC Bot: harassment and slurs", 4, [1, 2, 3], [], [], log), cancellationToken);
-            var exempt = await db.DiscordRoles.AsNoTracking().Where(r => LinkExemptRoles.Contains(r.Name) || r.SyncedWithTwitch).Select(r => r.RoleId).ToListAsync(cancellationToken);
+            var roles = await db.DiscordRoles.AsNoTracking().ToListAsync(cancellationToken);
+            var exempt = roles.Where(r => LinkExemptRoles.Any(n => DiscordRefreshService.Plain(n) == DiscordRefreshService.Plain(r.Name)) || r.SyncedWithTwitch).Select(r => r.RoleId).ToList();
             await RuleAsync(guildId, s, LinksRule, s.BlockUnknownLinks, new DiscordAutoModRule("TC Bot: unknown links", 1, [], ["https?://"], exempt, log), cancellationToken);
-            var general = await db.DiscordChannels.AsNoTracking().Where(c => c.Name == GeneralChannel && c.Type == DiscordChannelTypes.Text).Select(c => c.ChannelId).FirstOrDefaultAsync(cancellationToken);
+            var texts = await db.DiscordChannels.AsNoTracking().Where(c => c.Type == DiscordChannelTypes.Text).ToListAsync(cancellationToken);
+            var general = texts.FirstOrDefault(c => DiscordRefreshService.Plain(c.Name) == GeneralChannel)?.ChannelId;
             if (general is not null)
             {
                 await discord.SetSlowModeAsync(general, s.SlowModeGeneral ? 10 : 0, cancellationToken);

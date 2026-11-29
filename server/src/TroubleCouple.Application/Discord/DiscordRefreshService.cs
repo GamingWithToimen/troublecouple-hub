@@ -89,14 +89,22 @@ public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord,
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// A name without decoration, for matching: servers often prefix names with emoji and separators
+    /// ("🔴・live-now", "📢 | announcements"), so only letters, digits and hyphens count, lower-cased.
+    /// </summary>
+    public static string Plain(string name) =>
+        new string([.. name.ToLowerInvariant().Replace(' ', '-').Where(c => char.IsAsciiLetterOrDigit(c) || c == '-')]).Trim('-');
+
     /// <summary>B6 defaults: channels found by name, the "Stream Pings" role as the go-live mention.</summary>
     public async Task ApplyDefaultsAsync(CancellationToken cancellationToken)
     {
         var channels = await db.DiscordChannels.AsNoTracking().Where(c => c.Type != DiscordChannelTypes.Category && c.Type != DiscordChannelTypes.Voice).ToListAsync(cancellationToken);
-        string? Find(string name) => channels.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))?.ChannelId;
+        string? Find(string name) => channels.FirstOrDefault(c => Plain(c.Name) == name)?.ChannelId;
         var settings = await db.DiscordNotificationSettings.SingleAsync(cancellationToken);
         settings.SetChannels(Find(GoLiveChannel), Find(ScheduleChannel), Find(ClipChannel), Find(WelcomeChannel), Find(LogChannel));
-        var pings = await db.DiscordRoles.AsNoTracking().Where(r => r.Name == PingRole).Select(r => r.RoleId).FirstOrDefaultAsync(cancellationToken);
+        var roles = await db.DiscordRoles.AsNoTracking().Select(r => new { r.RoleId, r.Name }).ToListAsync(cancellationToken);
+        var pings = roles.FirstOrDefault(r => Plain(r.Name) == Plain(PingRole))?.RoleId;
         settings.SetMention(pings is null ? DiscordMention.None : DiscordMention.RolePrefix + pings);
         await db.SaveChangesAsync(cancellationToken);
     }

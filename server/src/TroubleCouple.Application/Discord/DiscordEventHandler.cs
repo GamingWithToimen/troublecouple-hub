@@ -55,7 +55,8 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
             return;
         }
 
-        var exempt = await db.DiscordRoles.AsNoTracking().Where(r => CapsExemptRoles.Contains(r.Name)).Select(r => r.RoleId).ToListAsync(cancellationToken);
+        var roles = await db.DiscordRoles.AsNoTracking().ToListAsync(cancellationToken);
+        var exempt = roles.Where(r => CapsExemptRoles.Any(n => DiscordRefreshService.Plain(n) == DiscordRefreshService.Plain(r.Name))).Select(r => r.RoleId).ToList();
         if (m.AuthorRoleIds.Any(exempt.Contains))
         {
             return;
