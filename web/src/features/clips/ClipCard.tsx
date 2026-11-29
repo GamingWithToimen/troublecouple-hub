@@ -17,7 +17,10 @@ export const clipLength = (sec: number) => {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 };
 
-export const byline = (c: Clip) => (c.kind === "clip" ? `Clipped by ${c.creatorName}` : `Exported by ${c.creatorName}`);
+export const byline = (c: Clip) =>
+  c.kind === "clip" ? `Clipped by ${c.creatorName}` : c.kind === "upload" ? `Uploaded by ${c.creatorName}` : `Exported by ${c.creatorName}`;
+
+export const KIND_LABEL: Record<Clip["kind"], string> = { clip: "Clip", highlight: "Highlight", upload: "Upload" };
 
 const DARK = { background: "rgba(0,0,0,.6)" };
 
@@ -55,8 +58,8 @@ function ClipCardBody({ clip: c }: { clip: Clip }) {
     <>
       <ClipThumb clip={c}>
         <div className="tl">
-          <Badge tone={c.kind} style={DARK}>
-            {c.kind === "clip" ? "Clip" : "Highlight"}
+          <Badge tone={c.kind === "upload" ? "acc" : c.kind} style={DARK}>
+            {KIND_LABEL[c.kind]}
           </Badge>
           {/* As in the prototype's cards: the status word without the dot the Badge component adds. */}
           {c.status !== "published" && (

@@ -92,6 +92,9 @@ Duplicate / Reschedule are client-side (prefill the form) and use `POST /api/str
 | GET | `/api/clips/to-review` | `{count}` of processing + draft (nav badge, Overview quick action) | `clips.read` |
 | GET | `/api/clips/{id}` | Preview modal | `clips.read` |
 | PATCH | `/api/clips/{id}` | `{ status }`: published, draft or archived (never `processing`, D6). Archiving a **highlight** queues `twitch.video.delete` 7 s later; changing it back inside that window cancels it | `clips.write` |
+| POST | `/api/clips/upload` | **D31:** multipart `file` (mp4 only, ≤ 500 MB, `Media:MaxUploadBytes`) and optional `title` (the file name otherwise) → 201 `ClipDto` of kind `upload`, status `draft`, length read from the file. 400 `errors.file` for another format or a file that is too large | `clips.write` |
+| GET | `/api/clips/{id}/media` | **D31:** the uploaded file (`video/mp4`, range requests so the player can seek); 404 for Twitch clips | `clips.read` |
+| POST | `/api/clips/import` | "Import all from Twitch": every existing clip of the channel (most viewed first, up to ~1,000) plus highlights. Clips older than 48 h come in as Published; known clips keep their status → `{added, updated}` | `clips.write` |
 | POST | `/api/clips/sync` | "Sync from Twitch" now (recent clips + highlights) → `{added, updated}`; 409 when Twitch is not connected or does not answer | `clips.write` |
 | POST | `/api/clips/{id}/share` | Bot posts the clip in #clips. **Discord phase**; the modal shows the button disabled until then | `clips.write` |
 | ~~POST~~ | ~~new highlight~~ | Not possible through the Twitch API (decision D4); "New highlight" opens Twitch's video producer | |

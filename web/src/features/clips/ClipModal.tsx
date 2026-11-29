@@ -7,7 +7,7 @@ import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
 import { fd, ft } from "../streams/format";
 import { useClip, useSetClipStatus, type Clip, type ClipStatus } from "./api";
-import { ClipThumb, clipLength } from "./ClipCard";
+import { ClipThumb, byline, clipLength } from "./ClipCard";
 
 const SETTABLE: [ClipStatus, string][] = [
   ["published", "Published"],
@@ -63,7 +63,8 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(c.url);
+      // An upload lives in the hub, so its link is the hub's own (it opens for signed-in team members).
+      await navigator.clipboard.writeText(c.kind === "upload" ? new URL(c.url, window.location.origin).toString() : c.url);
       toast({ kind: "ok", title: "Link copied", body: "Paste it anywhere to share the clip." });
     } catch {
       toast({ kind: "err", title: "Could not copy the link", body: c.url });
@@ -73,7 +74,7 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
   return (
     <Modal
       title={c.title}
-      description={`${c.kind === "clip" ? `Clipped by ${c.creatorName}` : `Highlight exported by ${c.creatorName}`} · ${fd(created)} at ${ft(created)}`}
+      description={`${c.kind === "highlight" ? `Highlight exported by ${c.creatorName}` : byline(c)} · ${fd(created)} at ${ft(created)}`}
       onClose={onClose}
       footer={
         <>
@@ -89,6 +90,10 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
         </>
       }
     >
+      {c.kind === "upload" ? (
+        // D31: the hub plays its own file; range requests let the player seek.
+        <video controls preload="metadata" src={c.url} style={{ width: "100%", aspectRatio: "16/9", borderRadius: 12, background: "#000", marginBottom: 16 }} />
+      ) : (
       <a href={c.url} target="_blank" rel="noreferrer" aria-label={`Watch ${c.title} on Twitch`} style={{ display: "block", marginBottom: 16 }}>
         <ClipThumb clip={c}>
           <span className="play" style={{ opacity: 1, width: 64, height: 64 }}>
@@ -100,6 +105,7 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
           </div>
         </ClipThumb>
       </a>
+      )}
       <div className="g c3" style={{ gap: 12, marginBottom: 16 }}>
         {(
           [

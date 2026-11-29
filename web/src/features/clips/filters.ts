@@ -1,6 +1,6 @@
 import type { ClipStatus } from "./api";
 
-export type ClipType = "all" | "clip" | "highlight";
+export type ClipType = "all" | "clip" | "highlight" | "upload";
 export type ClipSort = "new" | "views" | "fast";
 
 export interface ClipFilters {
@@ -15,7 +15,7 @@ export interface ClipFilters {
 
 export const DEFAULT_FILTERS: ClipFilters = { q: "", type: "all", game: "all", status: "all", sort: "new", view: "grid", page: 1 };
 
-const TYPES: ClipType[] = ["all", "clip", "highlight"];
+const TYPES: ClipType[] = ["all", "clip", "highlight", "upload"];
 const STATUSES: ClipFilters["status"][] = ["all", "published", "processing", "draft", "archived"];
 const SORTS: ClipSort[] = ["new", "views", "fast"];
 

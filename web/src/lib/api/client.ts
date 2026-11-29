@@ -27,7 +27,7 @@ const isJson = (response: Response) => /^application\/(problem\+)?json/.test(res
  * kept in the browser. Anything that is not JSON (for example the SPA page from a misconfigured dev proxy) is an error.
  */
 /** Reads the antiforgery token the API put in the XSRF-TOKEN cookie at /api/auth/session (ADR-005). */
-function xsrfToken(): string | undefined {
+export function xsrfToken(): string | undefined {
   const match = document.cookie.split("; ").find((c) => c.startsWith("XSRF-TOKEN="));
   return match ? decodeURIComponent(match.slice("XSRF-TOKEN=".length)) : undefined;
 }

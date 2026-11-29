@@ -71,6 +71,8 @@ New items arrive as **Processing**, raise the "clips to review" badge, and show 
 - Statuses are hub-only for clips.
 - Archiving a **highlight** deletes it on Twitch after a confirmation and a 7-second Undo window.
 - "New highlight" opens Twitch's video producer, because Twitch has no API for it (D4).
+- **Import all from Twitch** brings in the clips made before the hub. Older clips come in as Published.
+- **Upload mp4** (D31) adds your own clip files, at most 500 MB each. They stay in the hub (Twitch has no upload API). Files live in the `media` Docker volume (`Media__Root`, default `/data/media`). Back it up with the database.
 
 ## Database
 

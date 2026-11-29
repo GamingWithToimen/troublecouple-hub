@@ -178,7 +178,7 @@ PK (stream_id, sampled_at). About 200 rows per stream, ~40k per year: no partiti
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| kind | text (`clip`, `highlight`) | Clip = Helix clip; highlight = Helix video of type `highlight` |
+| kind | text (`clip`, `highlight`, `upload`) | Clip = Helix clip; highlight = Helix video of type `highlight`; upload = an mp4 the team uploaded (D31), file at `{Media:Root}/{id}.mp4`, `twitch_id` = `upload:{id}` |
 | twitch_id | text unique | Clip id or video id |
 | title | text | |
 | category_id | uuid FK, nullable | |

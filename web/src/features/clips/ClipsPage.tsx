@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { kf } from "../../components/data/LineChart";
 import { Button } from "../../components/ui/Button";
@@ -5,9 +7,11 @@ import { Icon } from "../../components/ui/Icon";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
+import { ApiError } from "../../lib/api/client";
+import { uploadFile } from "../../lib/api/upload";
 import { TwitchBanner } from "../streams/TwitchBanner";
 import { useWorkspace } from "../workspace/api";
-import { useClips, useImportClips, useSyncClips, type Clip } from "./api";
+import { CLIPS, useClips, useImportClips, useSyncClips, type Clip } from "./api";
 import { ClipCard } from "./ClipCard";
 import { ClipModal } from "./ClipModal";
 import { DEFAULT_FILTERS, hasFilters, parseFilters, toParams, type ClipFilters, type ClipSort, type ClipType } from "./filters";
@@ -34,6 +38,9 @@ export function ClipsPage() {
   const list = useClips(filters);
   const sync = useSyncClips();
   const importer = useImportClips();
+  const client = useQueryClient();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState<{ index: number; total: number; fraction: number } | null>(null);
   const toast = useToast();
   const channel = useWorkspace().data?.twitchChannelLogin ?? "troublecouple";
 
@@ -76,6 +83,26 @@ export function ClipsPage() {
       onError: (e) => toast({ kind: "err", title: "Could not import clips", body: e.message }),
     });
 
+  /** D31: one file at a time, so each gets its own progress and its own error. */
+  const onUpload = async (files: File[]) => {
+    let done = 0;
+    for (const [index, file] of files.entries()) {
+      setUploading({ index, total: files.length, fraction: 0 });
+      const form = new FormData();
+      form.append("file", file);
+      try {
+        await uploadFile<Clip>("/api/clips/upload", form, (fraction) => setUploading({ index, total: files.length, fraction }));
+        done++;
+      } catch (e) {
+        const reason = e instanceof ApiError ? (e.errors?.file?.[0] ?? e.title) : e instanceof Error ? e.message : "";
+        toast({ kind: "err", title: `Could not upload ${file.name}`, body: reason });
+      }
+    }
+    setUploading(null);
+    void client.invalidateQueries({ queryKey: CLIPS });
+    if (done > 0) toast({ kind: "ok", title: `${done} ${done === 1 ? "clip" : "clips"} uploaded`, body: "They are Drafts until you publish them." });
+  };
+
   const data = list.data;
   const facets = data?.facets;
   const active = hasFilters(filters);
@@ -91,6 +118,23 @@ export function ClipsPage() {
           </p>
         </div>
         <div className="acts">
+          {/* Not in the prototype (D31): upload mp4 clips to the hub, up to 500 MB each. */}
+          <Button variant="ghost" icon="plus" onClick={() => fileInput.current?.click()} loading={uploading !== null} data-added="upload-clips">
+            {uploading ? `Uploading ${uploading.index + 1} of ${uploading.total} · ${Math.round(uploading.fraction * 100)}%` : "Upload mp4"}
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="video/mp4,.mp4"
+            multiple
+            hidden
+            aria-label="mp4 files to upload"
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = "";
+              if (files.length) void onUpload(files);
+            }}
+          />
           {/* Not in the prototype: brings in the clips made before the hub (the sync only looks back 48 hours). */}
           <Button variant="ghost" icon="down" onClick={onImport} loading={importer.isPending} data-added="import-clips">
             Import all from Twitch
@@ -129,6 +173,8 @@ export function ClipsPage() {
               ["all", <>All<span className="dim">{facets?.all ?? ""}</span></>],
               ["clip", <>Clips<span className="dim">{facets?.clips ?? ""}</span></>],
               ["highlight", <>Highlights<span className="dim">{facets?.highlights ?? ""}</span></>],
+              // D31: only once there are uploads, so the bar matches the prototype until then.
+              ...((facets?.uploads ?? 0) > 0 || filters.type === "upload" ? [["upload", <>Uploads<span className="dim">{facets?.uploads ?? ""}</span></>] as [ClipType, React.ReactNode]] : []),
             ]}
           />
           <select className="sel sm" aria-label="Game" style={{ width: "auto" }} value={filters.game} onChange={(e) => update({ game: e.target.value })}>

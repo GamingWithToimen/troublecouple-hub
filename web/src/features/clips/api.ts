@@ -6,7 +6,8 @@ export type ClipStatus = "published" | "processing" | "draft" | "archived";
 
 export interface Clip {
   id: string;
-  kind: "clip" | "highlight";
+  /** "upload": an mp4 the team uploaded to the hub (D31); its url is the hub's own media link. */
+  kind: "clip" | "highlight" | "upload";
   title: string;
   game: string | null;
   creatorName: string;
@@ -27,6 +28,7 @@ export interface ClipFacets {
   highlights: number;
   games: string[];
   totalViews: number;
+  uploads?: number;
 }
 
 export interface ClipPage {

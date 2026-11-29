@@ -234,3 +234,64 @@ test("Import all from Twitch brings in the channel's existing clips", async () =
   expect(screen.getByText("Older clips are marked Published; clips from the last two days wait for review.")).toBeInTheDocument();
   expect(api.mock.calls.some(([url, init]) => url === "/api/clips/import" && init?.method === "POST")).toBe(true);
 });
+
+/** A stand-in for XMLHttpRequest (uploads use it for progress); `answer` decides each response by file name. */
+function stubUploads(answer: (file: File) => { status: number; body: unknown }) {
+  const sent: File[] = [];
+  class FakeXhr {
+    upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
+    status = 0;
+    responseText = "";
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    withCredentials = false;
+    open() {}
+    setRequestHeader() {}
+    send(form: FormData) {
+      const file = form.get("file") as File;
+      sent.push(file);
+      setTimeout(() => {
+        this.upload.onprogress?.({ lengthComputable: true, loaded: 50, total: 100 });
+        const { status, body } = answer(file);
+        this.status = status;
+        this.responseText = JSON.stringify(body);
+        this.onload?.();
+      }, 0);
+    }
+  }
+  vi.stubGlobal("XMLHttpRequest", FakeXhr);
+  return sent;
+}
+
+test("uploading mp4 files adds them as clips and reports what happened", async () => {
+  const sent = stubUploads((f) => ({ status: 201, body: clip({ id: f.name, kind: "upload", title: f.name.replace(".mp4", ""), status: "draft" }) }));
+  open("/clips");
+
+  await screen.findByText("Quota or divorce");
+  const files = [new File(["a"], "Cake fail.mp4", { type: "video/mp4" }), new File(["b"], "Raid hype.mp4", { type: "video/mp4" })];
+  await userEvent.upload(screen.getByLabelText("mp4 files to upload"), files);
+
+  expect(await screen.findByText("2 clips uploaded")).toBeInTheDocument();
+  expect(screen.getByText("They are Drafts until you publish them.")).toBeInTheDocument();
+  expect(sent.map((f) => f.name)).toEqual(["Cake fail.mp4", "Raid hype.mp4"]);
+});
+
+test("a refused upload says which file and why", async () => {
+  stubUploads(() => ({ status: 400, body: { status: 400, title: "Check the highlighted fields", errors: { file: ["Only mp4 files can be uploaded."] } } }));
+  open("/clips");
+
+  await screen.findByText("Quota or divorce");
+  await userEvent.upload(screen.getByLabelText("mp4 files to upload"), new File(["x"], "holiday.mp4", { type: "video/mp4" }));
+
+  expect(await screen.findByText("Could not upload holiday.mp4")).toBeInTheDocument();
+  expect(screen.getByText("Only mp4 files can be uploaded.")).toBeInTheDocument();
+});
+
+test("an uploaded clip plays in the preview", async () => {
+  const upload = clip({ id: "u1", kind: "upload", title: "Cake fail", creatorName: "Tijme", status: "draft", url: "/api/clips/u1/media", thumbnailUrl: "" });
+  open("/clips?clip=u1", { "GET /api/clips/u1": () => jsonResponse(upload) }, [upload]);
+
+  const dialog = await screen.findByRole("dialog", { name: "Cake fail" });
+  expect(within(dialog).getByText("Uploaded by Tijme", { exact: false })).toBeInTheDocument();
+  expect(dialog.querySelector("video")).toHaveAttribute("src", "/api/clips/u1/media");
+});
