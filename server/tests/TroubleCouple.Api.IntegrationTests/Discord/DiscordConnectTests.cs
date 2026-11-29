@@ -160,6 +160,24 @@ public sealed class DiscordConnectTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Sync_fills_only_empty_channels_and_keeps_choices()
+    {
+        await DiscordSeed.ConnectAsync(_factory);
+        // The team chose #general for go-live; the clip channel was not visible before.
+        await Db(c => c.Database.ExecuteSqlRawAsync($"UPDATE discord_notification_settings SET go_live_channel_id = '{DiscordSeed.General}', clip_channel_id = NULL, mention = 'none'"));
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<TroubleCouple.Application.Discord.DiscordRefreshService>().ApplyDefaultsAsync(CancellationToken.None, fillOnly: true);
+        }
+
+        var settings = await Db(c => c.DiscordNotificationSettings.AsNoTracking().SingleAsync());
+        settings.GoLiveChannelId.ShouldBe(DiscordSeed.General);
+        settings.ClipChannelId.ShouldBe(DiscordSeed.StreamClips);
+        settings.Mention.ShouldBe("none");
+    }
+
+    [Fact]
     public async Task A_server_that_was_not_offered_cannot_be_installed()
     {
         await ChooseStepAsync();

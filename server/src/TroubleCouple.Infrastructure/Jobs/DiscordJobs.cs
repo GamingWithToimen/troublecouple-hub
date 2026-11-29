@@ -135,7 +135,9 @@ public sealed partial class DiscordJobs(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var guildId = await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
-        await scope.ServiceProvider.GetRequiredService<DiscordRefreshService>().RefreshAsync(guildId, cancellationToken);
+        var refresh = scope.ServiceProvider.GetRequiredService<DiscordRefreshService>();
+        await refresh.RefreshAsync(guildId, cancellationToken);
+        await refresh.ApplyDefaultsAsync(cancellationToken, fillOnly: true);
     }
 
     private async Task WithScope<T>(Func<T, Task> work)

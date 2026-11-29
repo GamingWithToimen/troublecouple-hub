@@ -75,6 +75,7 @@ public sealed class DiscordConnectService(IAppDbContext db, IDiscordApi discord,
         try
         {
             await DiscordConnection.GuardAsync(db, () => refresh.RefreshAsync(guildId, cancellationToken), cancellationToken);
+            await refresh.ApplyDefaultsAsync(cancellationToken, fillOnly: true);
         }
         catch (DiscordNotConnectedException e)
         {

@@ -97,11 +97,19 @@ public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord,
         new string([.. name.ToLowerInvariant().Replace(' ', '-').Where(c => char.IsAsciiLetterOrDigit(c) || c == '-')]).Trim('-');
 
     /// <summary>B6 defaults: channels found by name, the "Stream Pings" role as the go-live mention.</summary>
-    public async Task ApplyDefaultsAsync(CancellationToken cancellationToken)
+    /// <param name="fillOnly">On a refresh: fill only empty channels and keep the mention the team chose.</param>
+    public async Task ApplyDefaultsAsync(CancellationToken cancellationToken, bool fillOnly = false)
     {
         var channels = await db.DiscordChannels.AsNoTracking().Where(c => c.Type != DiscordChannelTypes.Category && c.Type != DiscordChannelTypes.Voice).ToListAsync(cancellationToken);
         string? Find(string name) => channels.FirstOrDefault(c => Plain(c.Name) == name)?.ChannelId;
         var settings = await db.DiscordNotificationSettings.SingleAsync(cancellationToken);
+        if (fillOnly)
+        {
+            settings.FillChannels(Find(GoLiveChannel), Find(ScheduleChannel), Find(ClipChannel), Find(WelcomeChannel), Find(LogChannel));
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
         settings.SetChannels(Find(GoLiveChannel), Find(ScheduleChannel), Find(ClipChannel), Find(WelcomeChannel), Find(LogChannel));
         var roles = await db.DiscordRoles.AsNoTracking().Select(r => new { r.RoleId, r.Name }).ToListAsync(cancellationToken);
         var pings = roles.FirstOrDefault(r => Plain(r.Name) == Plain(PingRole))?.RoleId;

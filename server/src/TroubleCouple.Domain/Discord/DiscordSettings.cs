@@ -74,6 +74,16 @@ public sealed class DiscordNotificationSettings : IAuditable
         LogChannelId = log;
     }
 
+    /// <summary>Fills only the channels that are not chosen yet (a refresh after the bot got access to more channels).</summary>
+    public void FillChannels(string? goLive, string? schedule, string? clips, string? welcome, string? log)
+    {
+        GoLiveChannelId ??= goLive;
+        ScheduleChannelId ??= schedule;
+        ClipChannelId ??= clips;
+        WelcomeChannelId ??= welcome;
+        LogChannelId ??= log;
+    }
+
     public void SetMention(string mention) => Mention = DiscordMention.Parse(mention).Value;
 
     public void SetScheduleMessage(string? messageId) => ScheduleMessageId = messageId;
