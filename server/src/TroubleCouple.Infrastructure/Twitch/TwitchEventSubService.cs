@@ -88,6 +88,16 @@ public sealed partial class TwitchEventSubService(
         }
 
         await using var scope = scopes.CreateAsyncScope();
+        switch (subscription)
+        {
+            case "automod.message.hold":
+                await scope.ServiceProvider.GetRequiredService<Application.Community.ModerationQueueService>().HoldAsync(e, cancellationToken);
+                return;
+            case "automod.message.update":
+                await scope.ServiceProvider.GetRequiredService<Application.Community.ModerationQueueService>().UpdateAsync(e, cancellationToken);
+                return;
+        }
+
         if (subscription is not null && Application.Community.CommunityEventIngest.Types.Contains(subscription)
             && await scope.ServiceProvider.GetRequiredService<Application.Community.CommunityEventIngest>().HandleAsync(subscription, e, messageId, cancellationToken))
         {

@@ -10,7 +10,7 @@ namespace TroubleCouple.Infrastructure.Jobs;
 
 /// <summary>
 /// Community cadence: chat counts written every minute, watch time sampled every 5 minutes while live (D7b), and the
-/// member list synced from Twitch and Discord at start and every 15 minutes. Failures are logged and retried next tick.
+/// member list synced from Twitch and Discord at start and every 15 minutes, and the AutoMod queue purged daily (D17). Failures are logged and retried next tick.
 /// </summary>
 public sealed partial class CommunityJobs(IServiceScopeFactory scopes, CommunityChatCounter chat, TimeProvider clock, IConfiguration configuration, ILogger<CommunityJobs> logger)
     : BackgroundService
@@ -25,6 +25,7 @@ public sealed partial class CommunityJobs(IServiceScopeFactory scopes, Community
         }
 
         await SafelyAsync("member sync", sp => sp.GetRequiredService<CommunitySyncService>().SyncAsync(stoppingToken), stoppingToken);
+        await SafelyAsync("queue purge", sp => sp.GetRequiredService<ModerationQueueService>().PurgeAsync(stoppingToken), stoppingToken);
         using var timer = new PeriodicTimer(Tick, clock);
         for (var tick = 1; await timer.WaitForNextTickAsync(stoppingToken); tick++)
         {
@@ -32,6 +33,11 @@ public sealed partial class CommunityJobs(IServiceScopeFactory scopes, Community
             if (tick % 5 == 0)
             {
                 await SafelyAsync("chatter sample", sp => sp.GetRequiredService<ChatterSampler>().SampleAsync(stoppingToken), stoppingToken);
+            }
+
+            if (tick % (24 * 60) == 0)
+            {
+                await SafelyAsync("queue purge", sp => sp.GetRequiredService<ModerationQueueService>().PurgeAsync(stoppingToken), stoppingToken);
             }
 
             if (tick % 15 == 0)
