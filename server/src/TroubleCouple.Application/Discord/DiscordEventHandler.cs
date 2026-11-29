@@ -28,11 +28,11 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
             return;
         }
 
-        var zone = await db.Workspaces.AsNoTracking().Select(w => w.TimeZone).FirstAsync(cancellationToken);
+        var zone = await tracker.TimeZoneAsync(clock.GetUtcNow(), () => db.Workspaces.AsNoTracking().Select(w => w.TimeZone).FirstAsync(cancellationToken));
         tracker.Record(e, WorkspaceTime.ToLocal(e.At, zone).Date);
         switch (e)
         {
-            case MessageSeen m when !m.IsBot && IsShouting(m.Content):
+            case MessageSeen m when !m.IsBot && !m.AuthorCanModerate && IsShouting(m.Content):
                 await CapsFilterAsync(m, cancellationToken);
                 break;
             case MemberJoined j:
@@ -105,6 +105,11 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
 
     private async Task WelcomeAsync(MemberJoined j, CancellationToken cancellationToken)
     {
+        if (tracker.RaidLockActive(clock.GetUtcNow()))
+        {
+            return; // no welcome flood during a raid
+        }
+
         var on = await db.DiscordBotModules.AsNoTracking().Select(m => m.WelcomeMessages).SingleAsync(cancellationToken);
         var settings = await db.DiscordNotificationSettings.AsNoTracking().SingleAsync(cancellationToken);
         if (!on || settings.WelcomeChannelId is null)

@@ -41,6 +41,12 @@ public sealed partial class DiscordJobs(
             }
 
             await SafelyAsync("counters", ct => WithScope<DiscordStatsService>(s => s.FlushAsync(ct)), stoppingToken);
+            await SafelyAsync("daily", async ct =>
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                var zone = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Workspaces.AsNoTracking().Select(w => w.TimeZone).FirstAsync(ct);
+                await DailyAsync(Domain.Streams.WorkspaceTime.ToLocal(clock.GetUtcNow(), zone).Date, ct);
+            }, stoppingToken);
             if (tick % 5 == 0)
             {
                 await SafelyAsync("refresh", RefreshAsync, stoppingToken);
@@ -117,6 +123,23 @@ public sealed partial class DiscordJobs(
 
         await EnsureBotAsync(cancellationToken);
     }
+
+    /// <summary>Once per workspace day: the schedule post is refreshed so "today" moves on.</summary>
+    public async Task DailyAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        if (_lastDay == day)
+        {
+            return;
+        }
+
+        _lastDay = day;
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await DiscordSchedule.QueueAsync(db, clock.GetUtcNow(), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private DateOnly? _lastDay;
 
     /// <summary>The 5-minute refresh, run now.</summary>
     public Task RefreshNowAsync(CancellationToken cancellationToken) => SafelyAsync("refresh", RefreshAsync, cancellationToken);

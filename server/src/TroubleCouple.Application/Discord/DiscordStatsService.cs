@@ -56,7 +56,7 @@ public sealed class DiscordStatsService(IAppDbContext db, DiscordActivityTracker
                 await db.DiscordChannels.Where(c => c.ChannelId == channelId).ExecuteUpdateAsync(s => s.SetProperty(c => c.VoiceMemberCount, n), cancellationToken);
             }
 
-            if (gateway.RoleMemberCounts is { Count: > 0 } roleCounts && await db.DiscordRoles.AllAsync(r => r.MemberCount == 0, cancellationToken))
+            if (tracker.RoleCountsFromGateway && gateway.RoleMemberCounts is { Count: > 0 } roleCounts)
             {
                 foreach (var role in await db.DiscordRoles.ToListAsync(cancellationToken))
                 {

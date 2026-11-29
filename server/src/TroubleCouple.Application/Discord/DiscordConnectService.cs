@@ -30,6 +30,9 @@ public sealed class DiscordConnectService(IAppDbContext db, IDiscordApi discord,
 
     public Task<DiscordUserToken> ExchangeAsync(string code, CancellationToken cancellationToken) => discord.ExchangeCodeAsync(code, cancellationToken);
 
+    public Task RevokeAsync(string? userToken, CancellationToken cancellationToken) =>
+        userToken is null ? Task.CompletedTask : discord.RevokeUserTokenAsync(userToken, cancellationToken);
+
     /// <summary>The bot was added to <paramref name="guildId"/>: connect, copy the server and apply the B6 defaults.</summary>
     public async Task<string> CompleteInstallAsync(string guildId, Guid userId, CancellationToken cancellationToken)
     {
@@ -73,6 +76,11 @@ public sealed class DiscordConnectService(IAppDbContext db, IDiscordApi discord,
 
         var now = clock.GetUtcNow();
         integration.Disconnect();
+        // Posts still waiting would reach a server the team just disconnected (review M7).
+        var waiting = await db.OutboxMessages
+            .Where(m => m.Type.StartsWith("discord.") && m.Type != LeaveType && m.Status == OutboxStatuses.Pending)
+            .ToListAsync(cancellationToken);
+        db.OutboxMessages.RemoveRange(waiting);
         if (leaveServer && integration.ExternalAccountId is { } guildId)
         {
             db.OutboxMessages.Add(OutboxMessage.Create(LeaveType, "integration", null, DiscordPosts.Write(new LeavePayload(guildId)), now));

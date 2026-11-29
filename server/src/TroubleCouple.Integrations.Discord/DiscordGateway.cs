@@ -99,16 +99,46 @@ public sealed partial class DiscordGateway(TimeProvider clock, ILogger<DiscordGa
 
     private static string Id(ulong id) => id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private async Task RaiseAsync(DiscordGatewayEvent e)
-    {
-        // Discord.Net waits for handlers: hand the work off so the gateway never blocks on the database.
-        if (Received is { } handler)
+    /// <summary>
+    /// Events go through one bounded queue with a single reader: the gateway never waits for the database, and a raid or
+    /// chat burst cannot start hundreds of database calls at once. When the queue is full the oldest event is dropped.
+    /// </summary>
+    private readonly System.Threading.Channels.Channel<DiscordGatewayEvent> _queue =
+        System.Threading.Channels.Channel.CreateBounded<DiscordGatewayEvent>(new System.Threading.Channels.BoundedChannelOptions(2000)
         {
-            _ = Task.Run(() => handler(e));
-        }
+            FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest,
+            SingleReader = true,
+        });
 
-        await Task.CompletedTask;
+    private Task? _reader;
+
+    private Task RaiseAsync(DiscordGatewayEvent e)
+    {
+        _reader ??= Task.Run(ReadAsync);
+        _queue.Writer.TryWrite(e);
+        return Task.CompletedTask;
     }
+
+    private async Task ReadAsync()
+    {
+        await foreach (var e in _queue.Reader.ReadAllAsync())
+        {
+            if (Received is { } handler)
+            {
+                try
+                {
+                    await handler(e);
+                }
+                catch (Exception error)
+                {
+                    LogHandlerFailed(error);
+                }
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Handling a Discord event failed")]
+    private partial void LogHandlerFailed(Exception error);
 
     private Task OnLogAsync(LogMessage message)
     {

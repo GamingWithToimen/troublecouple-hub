@@ -63,6 +63,8 @@ function NotificationForm({ saved }: { saved: DiscordNotifications }) {
   const [typed, setTyped] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const error = templateError(form.template);
+  const welcomeError = templateError(form.welcomeTemplate, ["member"]);
+  const valid = (f: DiscordNotificationsInput) => templateError(f.template) === null && templateError(f.welcomeTemplate, ["member"]) === null;
 
   const persist = (next: DiscordNotificationsInput) =>
     save.mutate(next, { onError: (e) => toast({ kind: "err", title: "Could not save the notifications", body: e.message }) });
@@ -70,19 +72,19 @@ function NotificationForm({ saved }: { saved: DiscordNotifications }) {
   const change = (patch: Partial<DiscordNotificationsInput>) => {
     const next = { ...form, ...patch };
     setForm(next);
-    if (templateError(next.template) === null) persist(next);
+    if (valid(next)) persist(next);
   };
 
-  // The message saves 600 ms after the last keystroke, and only when it is valid.
+  // The messages save 600 ms after the last keystroke, and only when both are valid.
   useEffect(() => {
-    if (!typed || error) return;
+    if (!typed || error || welcomeError) return;
     const timer = setTimeout(() => {
       setTyped(false);
       persist(form);
     }, SAVE_DELAY);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- saves the latest form when typing stops
-  }, [form.template, typed, error]);
+  }, [form.template, form.welcomeTemplate, typed, error, welcomeError]);
 
   const insert = (name: string) => {
     const el = area.current;
@@ -196,6 +198,25 @@ function NotificationForm({ saved }: { saved: DiscordNotifications }) {
                 </button>
               ))}
             </div>
+          </div>
+          {/* Decision D13: the welcome text is editable like the go-live one; {member} mentions the new member. */}
+          <div className={cx("fld", welcomeError && "bad")} data-added="welcome-template">
+            <label htmlFor="nwm">Welcome message</label>
+            <textarea
+              id="nwm"
+              className="in"
+              rows={2}
+              value={form.welcomeTemplate}
+              aria-invalid={welcomeError !== null}
+              onChange={(e) => {
+                setForm({ ...form, welcomeTemplate: e.target.value });
+                setTyped(true);
+              }}
+            />
+            <span className="msg">
+              <Icon name="alert" size="sm" />
+              {welcomeError}
+            </span>
           </div>
         </div>
         <DiscordMessagePreview

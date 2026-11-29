@@ -185,6 +185,24 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
             long.TryParse(g.Permissions, NumberStyles.Integer, CultureInfo.InvariantCulture, out var p) ? p : 0))];
     }
 
+    public async Task RevokeUserTokenAsync(string userAccessToken, CancellationToken cancellationToken)
+    {
+        var o = options.Value;
+        using var request = new HttpRequestMessage(HttpMethod.Post, "oauth2/token/revoke")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["token"] = userAccessToken, ["token_type_hint"] = "access_token" }),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{o.ClientId}:{o.ClientSecret}")));
+        try
+        {
+            using var response = await SendRawAsync(request, cancellationToken);
+        }
+        catch (DiscordApiException)
+        {
+            // Best effort: the token expires by itself within a week.
+        }
+    }
+
     /// <summary>Snowflakes carry their creation time (ms since 2015-01-01 in the top 42 bits).</summary>
     public static DateTimeOffset CreatedAt(string snowflake) =>
         ulong.TryParse(snowflake, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? DiscordEpoch.AddMilliseconds(id >> 22) : DiscordEpoch;

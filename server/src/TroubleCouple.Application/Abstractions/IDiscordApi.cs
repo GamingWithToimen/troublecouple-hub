@@ -63,6 +63,9 @@ public interface IDiscordApi
     Task<DiscordUserToken> ExchangeCodeAsync(string code, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<DiscordUserGuild>> GetUserGuildsAsync(string userAccessToken, CancellationToken cancellationToken);
+
+    /// <summary>OAuth: ends the user's short-lived token once the connect flow no longer needs it (best effort).</summary>
+    Task RevokeUserTokenAsync(string userAccessToken, CancellationToken cancellationToken);
 }
 
 /// <summary>Discord said 401/403 to the bot, or the app keys are missing.</summary>

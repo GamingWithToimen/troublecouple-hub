@@ -36,10 +36,10 @@ public sealed class DiscordIntegrationController(
         var o = options.Value;
         if (!o.IsConfigured)
         {
-            return Failed(DiscordConnectService.NotConfigured);
+            return Failed("not_configured");
         }
 
-        var flow = new Flow(NewState(), "identify", null, null, null, clock.GetUtcNow());
+        var flow = new Flow(NewState(), "identify", null, null, null, clock.GetUtcNow(), User.UserId());
         Save(flow);
         return Redirect(Authorize(new Dictionary<string, string>
         {
@@ -70,13 +70,13 @@ public sealed class DiscordIntegrationController(
     {
         if (Load() is not { UserToken: { } token } flow)
         {
-            return Failed("The sign-in with Discord expired. Try again.");
+            return Failed("expired");
         }
 
         var allowed = flow.Allowed ?? [.. (await connect.ListGuildsAsync(token, ct)).Select(g => g.Id)];
         if (!allowed.Contains(guildId))
         {
-            return Forbid();
+            return Failed("not_offered");
         }
 
         var next = flow with { State = NewState(), Step = "install", GuildId = guildId };
@@ -102,13 +102,14 @@ public sealed class DiscordIntegrationController(
         var flow = Load();
         if (flow is null || state is null || !CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(flow.State), System.Text.Encoding.UTF8.GetBytes(state)))
         {
-            return Failed("The sign-in with Discord expired. Try again.");
+            return Failed("expired");
         }
 
         if (error is not null || code is null)
         {
             Response.Cookies.Delete(Cookie);
-            return Failed("Discord was not authorized, so nothing changed.");
+            await connect.RevokeAsync(flow.UserToken, ct);
+            return Failed("declined");
         }
 
         try
@@ -128,17 +129,21 @@ public sealed class DiscordIntegrationController(
                     await connect.LeaveWrongServerAsync(installed, ct);
                 }
 
-                return Failed("TC Bot was added to a different server than the one you chose. Try again.");
+                await connect.RevokeAsync(flow.UserToken, ct);
+                return Failed("wrong_server");
             }
 
             await connect.CompleteInstallAsync(installed, User.UserId(), ct);
             Response.Cookies.Delete(Cookie);
+            // The user's token was only needed to list servers; end it (review M8).
+            await connect.RevokeAsync(flow.UserToken, ct);
+            await connect.RevokeAsync(token.AccessToken, ct);
             return Redirect($"{Settings}?discord=connected");
         }
         catch (Exception e) when (e is DiscordApiException or DiscordNotConnectedException)
         {
             Response.Cookies.Delete(Cookie);
-            return Failed(e.Message);
+            return Failed(e is DiscordNotConnectedException ? "not_configured" : "discord_error");
         }
     }
 
@@ -157,7 +162,11 @@ public sealed class DiscordIntegrationController(
 
     private static string NewState() => Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
 
-    private RedirectResult Failed(string reason) => Redirect($"{Settings}?discord=failed&reason={Uri.EscapeDataString(reason)}");
+    /// <summary>
+    /// Back to Settings with a reason code; the page shows its own sentence for each code, so a crafted link cannot put
+    /// text of its choosing in the hub (review M8): not_configured, expired, declined, not_offered, wrong_server, discord_error.
+    /// </summary>
+    private RedirectResult Failed(string reason) => Redirect($"{Settings}?discord=failed&reason={reason}");
 
     private void Save(Flow flow) =>
         Response.Cookies.Append(Cookie, Protector.Protect(JsonSerializer.Serialize(flow)), new CookieOptions
@@ -179,7 +188,8 @@ public sealed class DiscordIntegrationController(
         {
             var flow = JsonSerializer.Deserialize<Flow>(Protector.Unprotect(value));
             // The 10 minutes are checked here, not by the cookie's expiry, so the hub's clock decides.
-            return flow is not null && clock.GetUtcNow() - flow.StartedAt <= CookieLifetime ? flow : null;
+            // The flow belongs to the hub user who started it.
+            return flow is not null && clock.GetUtcNow() - flow.StartedAt <= CookieLifetime && flow.UserId == User.UserId() ? flow : null;
         }
         catch (Exception e) when (e is CryptographicException or JsonException)
         {
@@ -187,5 +197,5 @@ public sealed class DiscordIntegrationController(
         }
     }
 
-    private sealed record Flow(string State, string Step, string? UserToken, string? GuildId, IReadOnlyList<string>? Allowed, DateTimeOffset StartedAt);
+    private sealed record Flow(string State, string Step, string? UserToken, string? GuildId, IReadOnlyList<string>? Allowed, DateTimeOffset StartedAt, Guid UserId);
 }

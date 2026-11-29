@@ -12,7 +12,11 @@ public abstract record DiscordGatewayEvent(DateTimeOffset At)
 
 public sealed record MessageSeen(
     string ChannelId, string MessageId, string AuthorId, string AuthorName, bool IsBot, IReadOnlyList<string> AuthorRoleIds, string? Content, DateTimeOffset At)
-    : DiscordGatewayEvent(At);
+    : DiscordGatewayEvent(At)
+{
+    /// <summary>The owner, admins and anyone who may manage messages: never caught by the caps filter.</summary>
+    public bool AuthorCanModerate { get; init; }
+}
 
 public sealed record MemberJoined(string UserId, string Name, DateTimeOffset At) : DiscordGatewayEvent(At);
 

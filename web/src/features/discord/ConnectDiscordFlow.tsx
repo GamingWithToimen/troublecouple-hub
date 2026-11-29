@@ -18,6 +18,17 @@ interface GuildChoice {
   role: "Owner" | "Admin";
 }
 
+/** The server sends a reason code; only these sentences are ever shown, so a crafted link cannot show its own text. */
+const REASONS: Record<string, string> = {
+  not_configured: "Discord is not set up on the server yet. Add the Discord app keys to .env.",
+  expired: "The sign-in with Discord expired. Try again.",
+  declined: "Discord was not authorized, so nothing changed.",
+  not_offered: "Choose one of the servers in the list. You need the Manage Server permission there.",
+  wrong_server: "TC Bot was added to a different server than the one you chose, so it left again. Try again.",
+  discord_error: "Discord did not answer as expected. Try again in a moment.",
+};
+const UNKNOWN_REASON = "Something went wrong on the way back from Discord. Nothing was changed.";
+
 const PERMISSIONS = ["Read server members, channels and roles", "Add TC Bot to post go-live alerts", "Manage roles for subscriber sync", "Use moderation tools you enable"];
 const TOTAL = 3;
 
@@ -115,7 +126,7 @@ export function ConnectDiscordFlow({ step, reason, onStep, onClose }: { step: Co
         <Icon name="alert" />
         <div>
           <b>Discord was not connected</b>
-          <span>{reason || "Something went wrong on the way back from Discord. Nothing was changed."}</span>
+          <span>{(reason && REASONS[reason]) || UNKNOWN_REASON}</span>
         </div>
       </div>
     </Modal>

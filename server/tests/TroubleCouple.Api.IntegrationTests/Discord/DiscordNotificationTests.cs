@@ -99,7 +99,8 @@ public sealed class DiscordNotificationTests(PostgresFixture db) : IAsyncLifetim
         var embed = body.GetProperty("embeds")[0];
         embed.GetProperty("title").GetString().ShouldBe("It Takes Two finale");
         embed.GetProperty("url").GetString().ShouldBe("https://twitch.tv/troublecouple");
-        embed.GetProperty("image").GetProperty("url").GetString().ShouldBe("https://static-cdn.jtvnw.net/previews-ttv/live_user_troublecouple-1280x720.jpg");
+        // The start time busts Discord's image cache (review M10).
+        embed.GetProperty("image").GetProperty("url").GetString().ShouldBe("https://static-cdn.jtvnw.net/previews-ttv/live_user_troublecouple-1280x720.jpg?t=1795874580");
     }
 
     [Fact]

@@ -128,8 +128,10 @@ public sealed class DiscordNotificationService(IAppDbContext db, IMediaStore med
         var game = gameName ?? (stream.CategoryId is { } c ? await db.Categories.Where(x => x.Id == c).Select(x => x.Name).SingleOrDefaultAsync(cancellationToken) : null) ?? "Just Chatting";
         var values = await ValuesAsync(stream.Title, game, s.Mention, cancellationToken);
         var login = await LoginAsync(cancellationToken);
-        var embed = new DiscordEmbed(stream.Title, $"Playing {game}", values["link"], $"https://static-cdn.jtvnw.net/previews-ttv/live_user_{login}-1280x720.jpg");
-        db.OutboxMessages.Add(DiscordPosts.Message(s.GoLiveChannelId, DiscordTemplate.Render(s.Template, values), s.Mention, embed, now, GoLiveAggregate, stream.Id));
+        // The start time busts Discord's image cache, so the preview is this stream's and not an old one.
+        var started = (stream.ActualStartedAt ?? now).ToUnixTimeSeconds();
+        var embed = new DiscordEmbed(stream.Title, $"Playing {game}", values["link"], $"https://static-cdn.jtvnw.net/previews-ttv/live_user_{login}-1280x720.jpg?t={started}");
+        db.OutboxMessages.Add(DiscordPosts.Message(s.GoLiveChannelId, Fit(DiscordTemplate.Render(s.Template, values)), s.Mention, embed, now, GoLiveAggregate, stream.Id));
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -230,6 +232,9 @@ public sealed class DiscordNotificationService(IAppDbContext db, IMediaStore med
     }
 
     private const string GoLiveAggregate = "discord.golive";
+
+    /// <summary>A rendered post longer than Discord's 2,000 characters is cut with an ellipsis instead of being refused.</summary>
+    public static string Fit(string text) => text.Length <= DiscordTemplate.MaxLength ? text : string.Concat(text.AsSpan(0, DiscordTemplate.MaxLength - 1), "…");
 
     private Domain.Outbox.OutboxMessage ClipPost(string channelId, Clip clip, string content) =>
         DiscordPosts.Message(channelId, content, DiscordMention.None, Embed(clip), clock.GetUtcNow(), "clip", clip.Id, clip.Kind == ClipKinds.Upload ? clip.Id : null);

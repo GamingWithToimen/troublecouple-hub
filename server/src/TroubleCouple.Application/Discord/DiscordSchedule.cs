@@ -51,7 +51,7 @@ public sealed class DiscordScheduleHandler(IAppDbContext db, IDiscordApi discord
         }
 
         var text = await RenderAsync(cancellationToken);
-        var outgoing = new DiscordOutgoingMessage(string.Empty, new DiscordEmbed("Stream schedule", text, null, null), DiscordMention.Parse(DiscordMention.None));
+        var outgoing = new DiscordOutgoingMessage(string.Empty, new DiscordEmbed("Stream schedule", text, null, null), DiscordMention.Parse(DiscordMention.None), Nonce: DiscordConnection.Nonce(message.Id));
         await DiscordConnection.GuardAsync(db, discord, async () =>
         {
             if (settings.ScheduleMessageId is { } messageId)

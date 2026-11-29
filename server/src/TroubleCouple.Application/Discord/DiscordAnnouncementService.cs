@@ -43,7 +43,17 @@ public sealed class DiscordAnnouncementService(IAppDbContext db, TimeProvider cl
         db.DiscordAnnouncements.Add(announcement);
         db.OutboxMessages.Add(OutboxMessage.Create(Type, "discord_announcement", announcement.Id, "{}", now));
         db.AuditLog.Add(AuditLogEntry.Record(userId, "discord.announcement_posted", now, "discord_channel", channel.ChannelId));
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (announcement.IdempotencyKey is { } sameKey)
+        {
+            // A simultaneous request with the same key won: answer with its announcement.
+            var winner = await db.DiscordAnnouncements.AsNoTracking().SingleAsync(a => a.PostedByUserId == userId && a.IdempotencyKey == sameKey, cancellationToken);
+            return await ToDtoAsync(winner, cancellationToken);
+        }
+
         return new DiscordAnnouncementDto(announcement.Id, announcement.Status, "#" + channel.Name);
     }
 

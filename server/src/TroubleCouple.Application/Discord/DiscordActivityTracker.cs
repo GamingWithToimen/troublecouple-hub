@@ -153,6 +153,33 @@ public sealed class DiscordActivityTracker
         }
     }
 
+    /// <summary>While joins are locked for a raid.</summary>
+    public bool RaidLockActive(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            return _lockedAt is { } at && now - at < RaidLock;
+        }
+    }
+
+    /// <summary>Set by the refresh when Discord offers no role member counts; the member cache counts then (review M5).</summary>
+    public bool RoleCountsFromGateway { get; set; }
+
+    private (string Zone, DateTimeOffset Until)? _zone;
+
+    /// <summary>The workspace time zone, cached for 5 minutes so a chat burst does not query it per message.</summary>
+    public async Task<string> TimeZoneAsync(DateTimeOffset now, Func<Task<string>> load)
+    {
+        if (_zone is { } cached && now < cached.Until)
+        {
+            return cached.Zone;
+        }
+
+        var zone = await load();
+        _zone = (zone, now.AddMinutes(5));
+        return zone;
+    }
+
     /// <summary>True once per 10 minutes: the caller locks invites only then.</summary>
     public bool TryStartRaidLock(DateTimeOffset now)
     {

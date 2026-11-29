@@ -66,7 +66,7 @@ test("after the install the success step names the server and channel", async ()
 });
 
 test("a failed connect explains why and offers try again", async () => {
-  const { go } = open(`/settings/integrations?discord=failed&reason=${encodeURIComponent("Discord was not authorized, so nothing changed.")}`);
+  const { go } = open("/settings/integrations?discord=failed&reason=declined");
 
   const dialog = await screen.findByRole("dialog", { name: "Could not connect Discord" });
   expect(within(dialog).getByText("Discord was not authorized, so nothing changed.")).toBeInTheDocument();
@@ -87,4 +87,12 @@ test("disconnect can also remove the bot", async () => {
   await userEvent.click(within(dialog).getByRole("button", { name: "Disconnect" }));
 
   await waitFor(() => expect(api.mock.calls.some(([url, init]) => String(url) === "/api/integrations/discord?leaveServer=true" && init?.method === "DELETE")).toBe(true));
+});
+
+test("a crafted reason in the link is not shown as text", async () => {
+  open(`/settings/integrations?discord=failed&reason=${encodeURIComponent("Your account is locked, call 0800-FAKE")}`);
+
+  const dialog = await screen.findByRole("dialog", { name: "Could not connect Discord" });
+  expect(within(dialog).queryByText(/0800-FAKE/)).not.toBeInTheDocument();
+  expect(within(dialog).getByText("Something went wrong on the way back from Discord. Nothing was changed.")).toBeInTheDocument();
 });

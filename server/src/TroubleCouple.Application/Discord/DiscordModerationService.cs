@@ -62,7 +62,16 @@ public sealed class DiscordModerationHandler(IAppDbContext db, IDiscordApi disco
 
     public async Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
-        var guildId = await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
+        string guildId;
+        try
+        {
+            guildId = await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
+        }
+        catch (Common.ConflictException)
+        {
+            return; // disconnected meanwhile: nothing to apply
+        }
+
         var s = await db.DiscordModerationSettings.SingleAsync(cancellationToken);
         var log = await db.DiscordNotificationSettings.AsNoTracking().Select(x => x.LogChannelId).SingleAsync(cancellationToken);
         var apply = message.Payload is "{}" or "" ? new DiscordModerationService.ApplyPayload(true, true, true) : DiscordPosts.ReadAs<DiscordModerationService.ApplyPayload>(message);

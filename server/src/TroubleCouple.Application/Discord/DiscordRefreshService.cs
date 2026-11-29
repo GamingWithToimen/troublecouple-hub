@@ -6,7 +6,7 @@ using TroubleCouple.Domain.Integrations;
 namespace TroubleCouple.Application.Discord;
 
 /// <summary>Copies the server, its channels and roles into the hub (on connect, every 5 minutes, and on "Sync now").</summary>
-public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord, TimeProvider clock)
+public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord, DiscordActivityTracker tracker, TimeProvider clock)
 {
     /// <summary>Default channels by name (B6). Roles are read from the server, never hard-coded.</summary>
     public const string GoLiveChannel = "live-now";
@@ -23,6 +23,7 @@ public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord,
         var channels = await discord.GetChannelsAsync(guildId, cancellationToken);
         var roles = await discord.GetRolesAsync(guildId, cancellationToken);
         var counts = await discord.GetRoleMemberCountsAsync(guildId, cancellationToken);
+        tracker.RoleCountsFromGateway = counts is null;
 
         await db.DiscordGuilds.Where(g => g.GuildId != guildId).ExecuteDeleteAsync(cancellationToken);
         var guild = await db.DiscordGuilds.SingleOrDefaultAsync(g => g.GuildId == guildId, cancellationToken);

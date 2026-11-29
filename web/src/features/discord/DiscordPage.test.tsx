@@ -139,3 +139,19 @@ test("every channel TC Bot posts in can be chosen", async () => {
   expect(screen.getByRole("combobox", { name: "Welcome messages" })).toBeInTheDocument();
   expect(screen.getByRole("combobox", { name: "Bot log and tests" })).toBeInTheDocument();
 });
+
+test("the welcome message can be edited and only knows {member}", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const api = open({ "PUT /api/discord/notifications": (init) => jsonResponse({ ...NOTIFICATIONS, ...JSON.parse(String(init?.body)) }) });
+  const welcome = await screen.findByRole("textbox", { name: "Welcome message" });
+
+  fireEvent.change(welcome, { target: { value: "Hi {title}" } });
+  await act(() => vi.advanceTimersByTimeAsync(700));
+  expect(screen.getByText("Unknown variable {title}. Use {member}.")).toBeInTheDocument();
+  expect(calls(api, "PUT", "/api/discord/notifications")).toHaveLength(0);
+
+  fireEvent.change(welcome, { target: { value: "Welcome {member}, grab a role in #roles!" } });
+  await act(() => vi.advanceTimersByTimeAsync(700));
+  await waitFor(() => expect(calls(api, "PUT", "/api/discord/notifications")).toHaveLength(1));
+  expect(JSON.parse(String(calls(api, "PUT", "/api/discord/notifications")[0]?.[1]?.body)).welcomeTemplate).toBe("Welcome {member}, grab a role in #roles!");
+});

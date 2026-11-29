@@ -184,7 +184,7 @@ public sealed class DiscordConnectTests(PostgresFixture db) : IAsyncLifetime
 
         var install = await _client.GetAsync(new Uri("/api/integrations/discord/install?guildId=44", UriKind.Relative));
 
-        install.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        install.Headers.Location!.ToString().ShouldBe("/settings/integrations?discord=failed&reason=not_offered");
     }
 
     [Fact]
@@ -194,8 +194,7 @@ public sealed class DiscordConnectTests(PostgresFixture db) : IAsyncLifetime
 
         var back = await _client.GetAsync(new Uri("/api/integrations/discord/callback?code=abc&state=forged", UriKind.Relative));
 
-        back.Headers.Location!.ToString().ShouldStartWith("/settings/integrations?discord=failed&reason=");
-        Uri.UnescapeDataString(back.Headers.Location!.ToString()).ShouldContain("The sign-in with Discord expired. Try again.");
+        back.Headers.Location!.ToString().ShouldBe("/settings/integrations?discord=failed&reason=expired");
         _factory.Twitch.Calls.ShouldNotContain(c => c.Route == Token);
     }
 
@@ -206,7 +205,7 @@ public sealed class DiscordConnectTests(PostgresFixture db) : IAsyncLifetime
 
         var back = await _client.GetAsync(new Uri($"/api/integrations/discord/callback?error=access_denied&state={state}", UriKind.Relative));
 
-        Uri.UnescapeDataString(back.Headers.Location!.ToString()).ShouldContain("Discord was not authorized, so nothing changed.");
+        back.Headers.Location!.ToString().ShouldBe("/settings/integrations?discord=failed&reason=declined");
     }
 
     [Fact]
@@ -235,6 +234,6 @@ public sealed class DiscordConnectTests(PostgresFixture db) : IAsyncLifetime
         var start = await client.GetAsync(new Uri("/api/integrations/discord/connect", UriKind.Relative));
 
         start.StatusCode.ShouldBe(HttpStatusCode.Redirect);
-        Uri.UnescapeDataString(start.Headers.Location!.ToString()).ShouldContain("Discord is not set up on the server yet. Add the Discord app keys to .env.");
+        start.Headers.Location!.ToString().ShouldBe("/settings/integrations?discord=failed&reason=not_configured");
     }
 }
