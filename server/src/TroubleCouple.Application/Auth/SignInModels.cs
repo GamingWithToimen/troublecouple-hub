@@ -8,7 +8,7 @@ public sealed class BootstrapOptions
     public string? OwnerTwitchUserId { get; set; }
 }
 
-/// <summary>Broadcaster scopes requested at sign-in (integrations.md §1.2, D24), plus channel:manage:videos for D6.</summary>
+/// <summary>Broadcaster scopes requested at sign-in (integrations.md §1.2, D24), plus channel:manage:videos for D6 and clips:edit for D29 and channel:manage:clips for D30.</summary>
 public static class TwitchScopes
 {
     public static readonly IReadOnlyList<string> Broadcaster =
@@ -18,6 +18,8 @@ public static class TwitchScopes
         "moderator:read:chatters",
         "channel:manage:schedule",
         "channel:manage:videos",
+        "clips:edit",
+        "channel:manage:clips",
         "moderator:manage:automod",
         "moderator:manage:banned_users",
         "channel:manage:vips",

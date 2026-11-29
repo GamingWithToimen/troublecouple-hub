@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using TroubleCouple.Api.Auth;
 using TroubleCouple.Application.Authorization;
+using TroubleCouple.Application.Clips;
+using TroubleCouple.Application.Live;
 using TroubleCouple.Application.Streams;
 
 namespace TroubleCouple.Api.Controllers;
@@ -10,7 +12,7 @@ namespace TroubleCouple.Api.Controllers;
 [ApiController]
 [Route("api/streams")]
 [Authorize(Policy = Permissions.StreamsRead)]
-public sealed class StreamsController(StreamService streams, TwitchImportService import, CsvImportService csv) : ControllerBase
+public sealed class StreamsController(StreamService streams, TwitchImportService import, CsvImportService csv, VodClipService vodClips) : ControllerBase
 {
     [HttpGet]
     public Task<CalendarDto> Range([FromQuery] string? from, [FromQuery] string? to, CancellationToken ct) => streams.GetRangeAsync(from, to, ct);
@@ -75,6 +77,11 @@ public sealed class StreamsController(StreamService streams, TwitchImportService
         await using var content = file.OpenReadStream();
         return await csv.ImportAsync(content, file.Length, User.UserId(), ct);
     }
+
+    /// <summary>Decision D30: clip a moment of an ended stream from its Twitch recording.</summary>
+    [HttpPost("{id:guid}/clip")]
+    [Authorize(Policy = Permissions.ClipsWrite)]
+    public Task<CreatedClipDto> Clip(Guid id, VodClipRequest request, CancellationToken ct) => vodClips.ClipAsync(id, request, ct);
 
     private StreamDto WithEtag(StreamDto stream)
     {

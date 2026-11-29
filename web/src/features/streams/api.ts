@@ -106,8 +106,10 @@ export interface CsvImportResult {
   added: number;
   updated: number;
   kept: number;
-  /** yyyy-mm-dd days with more than one stream: Twitch's day totals cannot be split between them. */
+  /** yyyy-mm-dd days with different streams: Twitch's day totals cannot be split between them. */
   skippedDays: string[];
+  /** Restarted streams (same title, same day) joined into one (D28). */
+  merged?: number;
 }
 
 /** D27/D28: the Creator Dashboard "Analytics and Revenue by day" export; analytics change with it. */

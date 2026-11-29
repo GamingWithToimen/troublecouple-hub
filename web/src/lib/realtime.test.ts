@@ -19,3 +19,12 @@ test("status and sync changes make the affected data refetch", () => {
 
   expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toEqual([["live"], ["streams"], ["analytics"], ["streams"]]);
 });
+
+test("new clips make the clip lists refetch", () => {
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+
+  applyRealtime(client, "clipsChanged", { added: 1, title: "Quota", creatorName: "pixelpanda_" });
+
+  expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toEqual([["clips"]]);
+});

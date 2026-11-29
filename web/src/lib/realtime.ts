@@ -32,19 +32,26 @@ export function applyRealtime(client: QueryClient, message: string, payload?: un
     case "syncStatusChanged":
       void client.invalidateQueries({ queryKey: ["streams"] });
       break;
+    case "clipsChanged":
+      void client.invalidateQueries({ queryKey: ["clips"] });
+      break;
   }
 }
 
 /** Opens /hubs/live with the session cookie and keeps it open; returns a function that closes it. */
-export function connectRealtime(client: QueryClient): () => void {
+/** `onMessage` sees every message after the cache is updated (for example to show a toast). */
+export function connectRealtime(client: QueryClient, onMessage?: (message: string, payload?: unknown) => void): () => void {
   const connection = new HubConnectionBuilder()
     .withUrl("/hubs/live")
     .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
     .configureLogging(LogLevel.Warning)
     .build();
 
-  for (const message of ["liveStatusChanged", "liveStats", "syncStatusChanged"]) {
-    connection.on(message, (payload?: unknown) => applyRealtime(client, message, payload));
+  for (const message of ["liveStatusChanged", "liveStats", "syncStatusChanged", "clipsChanged"]) {
+    connection.on(message, (payload?: unknown) => {
+      applyRealtime(client, message, payload);
+      onMessage?.(message, payload);
+    });
   }
   // Messages sent while disconnected are gone: refresh what they would have changed.
   connection.onreconnected(() => applyRealtime(client, "liveStatusChanged"));

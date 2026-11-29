@@ -31,7 +31,7 @@ Minimum set, mapped to the four permissions the connect modal already lists:
 |---|---|
 | Read your stream status, schedule and analytics | `channel:read:subscriptions`, `moderator:read:followers`, `moderator:read:chatters` (only if decision D7b) |
 | Create and edit scheduled streams | `channel:manage:schedule` (+ `channel:manage:broadcast` only if decision D8 pushes title/tags at go-live) |
-| Read and manage clips | none needed to read clips and highlights (public data). `clips:edit` is not requested because the hub never creates clips |
+| Read and manage clips | none needed to read clips and highlights (public data). `clips:edit` is requested for "Clip it" while live (D29, `POST /helix/clips`) |
 | Moderate chat (timeouts, bans, AutoMod) | `moderator:manage:automod`, `moderator:manage:banned_users`, `channel:manage:vips`, `moderation:read`, `user:read:chat` (chat message counts) |
 
 The integration card shows "6 permissions"; the real number is shown from the granted scope list.

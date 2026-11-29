@@ -195,4 +195,69 @@ public sealed class TwitchApiTests
         (await Api().GetCategoryAsync("1234", CancellationToken.None)).ShouldBe(new TwitchCategory("1234", "Lethal Company", "https://x/1234-285x380.jpg"));
         _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/games?id=1234");
     }
+    private static string ClipJson(string id, int views = 5) =>
+        $$"""{"id":"{{id}}","url":"https://clips.twitch.tv/{{id}}","creator_name":"pixelpanda_","video_id":"2201","game_id":"1234","title":"Quota or divorce","view_count":{{views}},"created_at":"2026-11-28T20:00:00Z","thumbnail_url":"https://clips.test/{{id}}.jpg","duration":28.4}""";
+
+    [Fact]
+    public async Task Clips_follow_the_pagination_cursor()
+    {
+        _http.Reply(HttpStatusCode.OK, "{\"data\":[" + ClipJson("A") + "," + ClipJson("B") + "],\"pagination\":{\"cursor\":\"next-page\"}}")
+            .Reply(HttpStatusCode.OK, "{\"data\":[" + ClipJson("C", 9) + "],\"pagination\":{}}");
+
+        var clips = await Api().GetClipsAsync(new DateTimeOffset(2026, 11, 26, 20, 0, 0, TimeSpan.Zero), CancellationToken.None);
+
+        clips.Select(c => c.Id).ShouldBe(["A", "B", "C"]);
+        clips[2].ShouldBe(new TwitchClip("C", "Quota or divorce", "pixelpanda_", "1234", "2201", new DateTimeOffset(2026, 11, 28, 20, 0, 0, TimeSpan.Zero), 28.4, 9, "https://clips.test/C.jpg", "https://clips.twitch.tv/C"));
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/clips?broadcaster_id=1357020422&started_at=2026-11-26T20%3A00%3A00Z&first=100");
+        _http.Sent[1].Request.RequestUri!.ToString().ShouldEndWith("&first=100&after=next-page");
+    }
+
+    [Fact]
+    public async Task Clips_by_id_are_requested_100_at_a_time()
+    {
+        _http.Reply(HttpStatusCode.OK, "{\"data\":[" + ClipJson("c0") + "]}").Reply(HttpStatusCode.OK, "{\"data\":[" + ClipJson("c100") + "]}");
+        var ids = Enumerable.Range(0, 150).Select(i => $"c{i}").ToList();
+
+        var clips = await Api().GetClipsByIdAsync(ids, CancellationToken.None);
+
+        clips.Count.ShouldBe(2);
+        _http.Sent.Count.ShouldBe(2);
+        _http.Sent[0].Request.RequestUri!.Query.Split("id=").Length.ShouldBe(101);
+        _http.Sent[1].Request.RequestUri!.Query.Split("id=").Length.ShouldBe(51);
+    }
+
+    [Fact]
+    public async Task Highlight_durations_become_seconds()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"data":[{"id":"777","title":"Best of November","created_at":"2026-11-27T10:00:00Z","duration":"1h2m3s","view_count":40,"thumbnail_url":"https://vod.test/%{width}x%{height}.jpg","url":"https://www.twitch.tv/videos/777","type":"highlight"}],"pagination":{}}""");
+
+        var highlight = (await Api().GetHighlightsAsync(CancellationToken.None)).ShouldHaveSingleItem();
+
+        highlight.DurationSec.ShouldBe(3723);
+        highlight.ThumbnailUrl.ShouldBe("https://vod.test/480x272.jpg");
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/videos?user_id=1357020422&type=highlight&first=100");
+    }
+
+    [Fact]
+    public async Task Delete_videos_sends_the_ids()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"data":["777"]}""");
+
+        await Api().DeleteVideosAsync(["777", "778"], CancellationToken.None);
+
+        var (request, _) = _http.Sent.ShouldHaveSingleItem();
+        request.Method.ShouldBe(HttpMethod.Delete);
+        request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/videos?id=777&id=778");
+    }
+
+    [Fact]
+    public async Task Clips_without_a_start_date_ask_for_the_whole_channel()
+    {
+        _http.Reply(HttpStatusCode.OK, "{\"data\":[" + ClipJson("old") + "],\"pagination\":{}}");
+
+        var clips = await Api().GetClipsAsync(null, CancellationToken.None);
+
+        clips.ShouldHaveSingleItem().Id.ShouldBe("old");
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://api.twitch.tv/helix/clips?broadcaster_id=1357020422&first=100");
+    }
 }

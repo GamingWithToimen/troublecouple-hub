@@ -70,6 +70,78 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
         return [.. (page?.Data ?? []).Select(v => new TwitchPastBroadcast(v.Id, string.IsNullOrEmpty(v.StreamId) ? null : v.StreamId, v.Title ?? string.Empty, v.CreatedAt, ParseDuration(v.Duration), v.ViewCount))];
     }
 
+    public async Task<IReadOnlyList<TwitchClip>> GetClipsAsync(DateTimeOffset? startedAt, CancellationToken cancellationToken)
+    {
+        var since = startedAt is { } from
+            ? $"&started_at={Uri.EscapeDataString(from.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture))}"
+            : string.Empty;
+        var clips = new List<TwitchClip>();
+        string? cursor = null;
+        do
+        {
+            var after = cursor is null ? string.Empty : $"&after={Uri.EscapeDataString(cursor)}";
+            using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Get, $"clips?broadcaster_id={b}{since}&first=100{after}"), cancellationToken);
+            var page = await response.Content.ReadFromJsonAsync<CursorPage<ClipJson>>(cancellationToken);
+            clips.AddRange((page?.Data ?? []).Select(ToClip));
+            cursor = page?.Pagination?.Cursor is { Length: > 0 } next ? next : null;
+        }
+        while (cursor is not null);
+
+        return clips;
+    }
+
+    public async Task<IReadOnlyList<TwitchClip>> GetClipsByIdAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken)
+    {
+        var clips = new List<TwitchClip>();
+        foreach (var chunk in ids.Chunk(100))
+        {
+            var query = string.Join("&", chunk.Select(id => $"id={Uri.EscapeDataString(id)}"));
+            using var response = await SendAsync(_ => new HttpRequestMessage(HttpMethod.Get, $"clips?{query}"), cancellationToken);
+            var page = await response.Content.ReadFromJsonAsync<CursorPage<ClipJson>>(cancellationToken);
+            clips.AddRange((page?.Data ?? []).Select(ToClip));
+        }
+
+        return clips;
+    }
+
+    public async Task<IReadOnlyList<TwitchHighlight>> GetHighlightsAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Get, $"videos?user_id={b}&type=highlight&first=100"), cancellationToken);
+        var page = await response.Content.ReadFromJsonAsync<Page<VideoJson>>(cancellationToken);
+        return [.. (page?.Data ?? []).Select(v => new TwitchHighlight(
+            v.Id, v.Title ?? string.Empty, v.CreatedAt, (int)ParseDuration(v.Duration).TotalSeconds, v.ViewCount,
+            (v.ThumbnailUrl ?? string.Empty).Replace("%{width}", "480", StringComparison.Ordinal).Replace("%{height}", "272", StringComparison.Ordinal),
+            v.Url ?? string.Empty))];
+    }
+
+    public async Task<TwitchCreatedClip> CreateClipAsync(CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Post, $"clips?broadcaster_id={b}"), cancellationToken);
+        var page = await response.Content.ReadFromJsonAsync<Page<CreatedClipJson>>(cancellationToken);
+        var created = page?.Data?.FirstOrDefault() ?? throw new TwitchApiException(502, "Twitch did not return the clip");
+        return new TwitchCreatedClip(created.Id, created.EditUrl ?? string.Empty);
+    }
+
+    public async Task<TwitchCreatedClip> CreateClipFromVodAsync(string vodId, int vodOffset, double duration, string title, CancellationToken cancellationToken)
+    {
+        var query = string.Create(CultureInfo.InvariantCulture,
+            $"vod_id={Uri.EscapeDataString(vodId)}&vod_offset={vodOffset}&duration={duration:0.#}&title={Uri.EscapeDataString(title)}");
+        using var response = await SendAsync(b => new HttpRequestMessage(HttpMethod.Post, $"videos/clips?broadcaster_id={b}&editor_id={b}&{query}"), cancellationToken);
+        var page = await response.Content.ReadFromJsonAsync<Page<CreatedClipJson>>(cancellationToken);
+        var created = page?.Data?.FirstOrDefault() ?? throw new TwitchApiException(502, "Twitch did not return the clip");
+        return new TwitchCreatedClip(created.Id, created.EditUrl ?? string.Empty);
+    }
+
+    public async Task DeleteVideosAsync(IReadOnlyList<string> videoIds, CancellationToken cancellationToken)
+    {
+        var query = string.Join("&", videoIds.Select(id => $"id={Uri.EscapeDataString(id)}"));
+        using var _ = await SendAsync(_ => new HttpRequestMessage(HttpMethod.Delete, $"videos?{query}"), cancellationToken);
+    }
+
+    private static TwitchClip ToClip(ClipJson c) =>
+        new(c.Id, c.Title ?? string.Empty, c.CreatorName ?? string.Empty, string.IsNullOrEmpty(c.GameId) ? null : c.GameId,
+            string.IsNullOrEmpty(c.VideoId) ? null : c.VideoId, c.CreatedAt, c.Duration, c.ViewCount, c.ThumbnailUrl ?? string.Empty, c.Url ?? string.Empty);
+
     /// <summary>Twitch writes durations like "3h15m2s".</summary>
     private static TimeSpan ParseDuration(string? value)
     {
@@ -239,6 +311,24 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
 
     private sealed record Page<T>([property: JsonPropertyName("data")] List<T>? Data);
 
+    private sealed record CursorPage<T>([property: JsonPropertyName("data")] List<T>? Data, [property: JsonPropertyName("pagination")] PaginationJson? Pagination);
+
+    private sealed record CreatedClipJson([property: JsonPropertyName("id")] string Id, [property: JsonPropertyName("edit_url")] string? EditUrl);
+
+    private sealed record PaginationJson([property: JsonPropertyName("cursor")] string? Cursor);
+
+    private sealed record ClipJson(
+        [property: JsonPropertyName("id")] string Id,
+        [property: JsonPropertyName("url")] string? Url,
+        [property: JsonPropertyName("creator_name")] string? CreatorName,
+        [property: JsonPropertyName("video_id")] string? VideoId,
+        [property: JsonPropertyName("game_id")] string? GameId,
+        [property: JsonPropertyName("title")] string? Title,
+        [property: JsonPropertyName("view_count")] int ViewCount,
+        [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt,
+        [property: JsonPropertyName("thumbnail_url")] string? ThumbnailUrl,
+        [property: JsonPropertyName("duration")] double Duration);
+
     private sealed record CategoryJson(
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("name")] string Name,
@@ -260,7 +350,9 @@ public sealed class TwitchApi(HttpClient http, ITwitchTokens tokens, IOptions<Tw
         [property: JsonPropertyName("title")] string? Title,
         [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt,
         [property: JsonPropertyName("duration")] string? Duration,
-        [property: JsonPropertyName("view_count")] int ViewCount);
+        [property: JsonPropertyName("view_count")] int ViewCount,
+        [property: JsonPropertyName("thumbnail_url")] string? ThumbnailUrl = null,
+        [property: JsonPropertyName("url")] string? Url = null);
 
     private sealed record ScheduleJson([property: JsonPropertyName("data")] ScheduleData? Data);
 

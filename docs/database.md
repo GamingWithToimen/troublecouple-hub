@@ -178,23 +178,25 @@ PK (stream_id, sampled_at). About 200 rows per stream, ~40k per year: no partiti
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| kind | text (`clip`, `highlight`) | Clip = Helix clip; highlight = Helix video of type `highlight` |
+| kind | text (`clip`, `highlight`, `upload`) | Clip = Helix clip; highlight = Helix video of type `highlight`; upload = an mp4 the team uploaded (D31), file at `{Media:Root}/{id}.mp4`, `twitch_id` = `upload:{id}` |
 | twitch_id | text unique | Clip id or video id |
 | title | text | |
 | category_id | uuid FK, nullable | |
-| creator_member_id | uuid FK → community_members, nullable | Clipper |
+| creator_member_id | uuid FK → community_members, nullable | Clipper. **Added with the Community phase** (not in the Phase 6 migration) |
 | creator_name | text | Denormalised for display ("Clipped by pixelpanda_") |
 | stream_id | uuid FK → streams, nullable | Via `video_id`/timestamp match |
 | created_at_twitch | timestamptz | |
 | duration_sec | int | |
 | view_count | int | Refreshed by sync |
-| like_count | int, nullable | **No Twitch source** (decision D5) |
+| views_first_24h | int | Decision D5: the view count while the clip is under 24 h old, frozen after; "Fastest start" sort |
+| game_name | text, nullable | Denormalised for search and display |
+| video_id | text, nullable | The VOD a clip was cut from; for a highlight, its own video id (used to delete it, D6) |
 | thumbnail_url, url | text | From Twitch |
 | hub_status | text (`published`, `processing`, `draft`, `archived`) | Hub review workflow; `processing` set by sync for new clips until reviewed (decision D6) |
-| views_milestone_notified_at | timestamptz, nullable | For "clip gets 1,000 views" alert |
+| views_milestone_notified_at | timestamptz, nullable | For "clip gets 1,000 views" alert. **Added with the Discord phase** |
 | last_synced_at | timestamptz | |
 
-Indexes: (created_at_twitch desc), (hub_status), GIN trigram on title for search (`pg_trgm`).
+Indexes: (created_at_twitch desc), (hub_status), unique (twitch_id), GIN trigram on title for search (`pg_trgm`). No `like_count`: Twitch has no likes (D5).
 
 ### 3.5 Community and moderation
 

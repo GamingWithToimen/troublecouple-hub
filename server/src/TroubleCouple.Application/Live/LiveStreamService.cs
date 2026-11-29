@@ -205,4 +205,6 @@ public sealed class NullLiveNotifier : ILiveNotifier
     public Task LiveStatsAsync(LiveState state, int chatPerMinute, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task StreamSyncChangedAsync(Guid streamId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task ClipsChangedAsync(int added, string? title, string? creatorName, CancellationToken cancellationToken) => Task.CompletedTask;
 }

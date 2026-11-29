@@ -4,7 +4,10 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { Spinner } from "../components/ui/Skeleton";
+import { useToast } from "../components/ui/Toast";
 import { useSession } from "../features/auth/api";
+import { clipToast, type ClipsChanged } from "../features/clips/notify";
+import type { NotificationPreferences } from "../features/settings/api";
 import { usePreferences, type Preferences } from "../hooks/usePreferences";
 import { apiGet, apiSend } from "../lib/api/client";
 import { connectRealtime } from "../lib/realtime";
@@ -76,6 +79,21 @@ function PreferencesSync() {
 /** One SignalR connection while signed in (architecture.md §7). Unit tests run without a server, so it stays off there. */
 function Realtime() {
   const client = useQueryClient();
-  useEffect(() => (import.meta.env.MODE === "test" ? undefined : connectRealtime(client)), [client]);
+  const toast = useToast();
+  useEffect(() => {
+    if (import.meta.env.MODE === "test") return undefined;
+    return connectRealtime(client, (message, payload) => {
+      if (message !== "clipsChanged") return;
+      void client
+        .fetchQuery({ queryKey: ["/api/me/notification-preferences"], queryFn: ({ signal }) => apiGet<NotificationPreferences>("/api/me/notification-preferences", signal), staleTime: 60_000 })
+        .then((prefs) => {
+          const t = clipToast(payload as ClipsChanged, prefs);
+          if (t) toast(t);
+        })
+        .catch(() => {
+          // Without the preferences there is no toast; the clip lists still refresh.
+        });
+    });
+  }, [client, toast]);
   return null;
 }

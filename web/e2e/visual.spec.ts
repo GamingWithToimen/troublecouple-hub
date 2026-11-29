@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { APP, FULL_PAGE, HIDE_SAMPLE_DATA, MAX_DIFF_RATIO, PROTOTYPE, attach, diffRatio, prepare } from "./compare";
+import { PROTOTYPE_CLIP_PAGE } from "./clips-fixture";
 import { PROTOTYPE_NOW, PROTOTYPE_STREAMS } from "./streams-fixture";
 
 // Phase 1 exit: the design system page and the empty shell match the prototype at 1440, 900 and 390 px.
@@ -62,6 +63,31 @@ test.describe("Stream Management", () => {
       const b = await app.screenshot({ fullPage: true, animations: "disabled" });
       const { ratio, diff } = diffRatio(a, b);
       await attach(testInfo, `streams-${width}`, a, b, diff);
+      expect(ratio, `differing pixels: ${(ratio * 100).toFixed(2)} %`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
+    });
+  }
+});
+
+// Phase 6: Content & Clips with the prototype's sample clips. Left out on both sides: game art (drawn from each
+// side's own ids), the card stats (likes and engagement became views in the first 24 h, D5), the header and result
+// counts (the prototype counts its archived clip, which the hub hides), that archived clip itself (D6) and buttons
+// the hub adds (data-added: Import all from Twitch, Upload).
+test.describe("Content & Clips", () => {
+  for (const width of WIDTHS) {
+    test(`matches the prototype at ${width}px`, async ({ browser }, testInfo) => {
+      const css = `${HIDE_SAMPLE_DATA} ${FULL_PAGE} .view .th svg, .view .th img { visibility: hidden !important; } .me .who { display: none !important; }
+        .mstats, .view .ph .tx p, .seg .dim, #cres > .row .mut, .view .row > .mut { visibility: hidden !important; } [data-id="c11"], [data-added] { display: none !important; }`;
+      const options = { viewport: { width, height: 900 }, timezoneId: "Europe/Amsterdam" };
+      const proto = await browser.newPage(options);
+      const app = await browser.newPage(options);
+      await app.clock.setFixedTime(PROTOTYPE_NOW);
+      await prepare(proto, `${PROTOTYPE}#clips`, css);
+      await prepare(app, `${APP}/clips`, css, { "/api/clips": PROTOTYPE_CLIP_PAGE, "/api/clips/to-review": { count: 3 } });
+
+      const a = await proto.screenshot({ fullPage: true, animations: "disabled" });
+      const b = await app.screenshot({ fullPage: true, animations: "disabled" });
+      const { ratio, diff } = diffRatio(a, b);
+      await attach(testInfo, `clips-${width}`, a, b, diff);
       expect(ratio, `differing pixels: ${(ratio * 100).toFixed(2)} %`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
     });
   }

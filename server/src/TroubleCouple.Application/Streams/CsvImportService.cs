@@ -11,8 +11,9 @@ namespace TroubleCouple.Application.Streams;
 /// <param name="Added">Days with no stream in the hub, now ended streams with stats.</param>
 /// <param name="Updated">Streams that got (or refreshed) Twitch's numbers for their day.</param>
 /// <param name="Kept">Streams the hub measured itself; their numbers stay.</param>
-/// <param name="SkippedDays">Days with more than one stream: a day total cannot be split between them.</param>
-public sealed record CsvImportResultDto(int Added, int Updated, int Kept, IReadOnlyList<string> SkippedDays);
+/// <param name="SkippedDays">Days with different streams: a day total cannot be split between them.</param>
+/// <param name="Merged">Restarted streams (same title, same day) joined into one stream that got the day's numbers.</param>
+public sealed record CsvImportResultDto(int Added, int Updated, int Kept, IReadOnlyList<string> SkippedDays, int Merged = 0);
 
 /// <summary>
 /// CSV import of past stream stats (D27, D28). Twitch's Creator Dashboard exports "Analytics and Revenue by day": one row
@@ -65,11 +66,27 @@ public sealed class CsvImportService(IAppDbContext db, TimeProvider clock)
         var stats = await db.StreamStats.Where(st => ids.Contains(st.StreamId)).ToDictionaryAsync(st => st.StreamId, cancellationToken);
         var measured = (await db.ViewerSamples.Where(v => ids.Contains(v.StreamId)).Select(v => v.StreamId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
 
-        int added = 0, updated = 0, kept = 0;
+        int added = 0, updated = 0, kept = 0, merged = 0;
         var skipped = new List<string>();
         foreach (var day in days.OrderBy(d => d.Date))
         {
-            var streams = byDay[day.Date].ToList();
+            var streams = byDay[day.Date].OrderBy(s => s.StartsAt).ToList();
+            if (streams.Count > 1 && IsRestart(streams) && !streams.Any(s => measured.Contains(s.Id)))
+            {
+                // One stream restarted on Twitch (D28): join the parts, then the day's numbers fit the one stream.
+                foreach (var part in streams.Skip(1))
+                {
+                    streams[0].AbsorbContinuation(part, now);
+                    if (stats.Remove(part.Id, out var orphan))
+                    {
+                        db.StreamStats.Remove(orphan);
+                    }
+                }
+
+                streams = [streams[0]];
+                merged++;
+            }
+
             if (streams.Count > 1)
             {
                 skipped.Add(day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
@@ -116,8 +133,13 @@ public sealed class CsvImportService(IAppDbContext db, TimeProvider clock)
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return new CsvImportResultDto(added, updated, kept, skipped);
+        return new CsvImportResultDto(added, updated, kept, skipped, merged);
     }
+
+    /// <summary>Every part ended and carries the same title (ignoring case and spaces): one stream restarted.</summary>
+    private static bool IsRestart(List<Broadcast> streams) =>
+        streams.All(s => s.Status == BroadcastStatuses.Ended)
+        && streams.Select(s => s.Title.Trim().ToUpperInvariant()).Distinct().Count() == 1;
 
     /// <summary>Reads the whole file first, so a bad row means nothing is imported.</summary>
     private static List<Day> Parse(string text)

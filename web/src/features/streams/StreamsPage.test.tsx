@@ -277,7 +277,7 @@ test("an ended stream shows its average, peak and followers", async () => {
 test("Import CSV uploads the Creator Dashboard export and reports what changed", async () => {
   const api = open("/streams?view=list", {
     "GET /api/streams/past": () => jsonResponse({ items: [], page: 1, totalPages: 1 }),
-    "POST /api/streams/import-csv": () => jsonResponse({ added: 35, updated: 1, kept: 0, skippedDays: ["2026-11-15"] }),
+    "POST /api/streams/import-csv": () => jsonResponse({ added: 35, updated: 1, kept: 0, skippedDays: ["2026-11-15"], merged: 1 }),
   });
 
   await screen.findByRole("heading", { name: "No past streams yet" });
@@ -285,7 +285,7 @@ test("Import CSV uploads the Creator Dashboard export and reports what changed",
   await userEvent.upload(screen.getByLabelText("Creator Dashboard CSV"), file);
 
   expect(await screen.findByText("CSV imported")).toBeInTheDocument();
-  expect(screen.getByText("35 past streams added · 1 stream got Twitch's numbers · 1 day with two streams skipped")).toBeInTheDocument();
+  expect(screen.getByText("35 past streams added · 1 stream got Twitch's numbers · 1 restarted stream joined · 1 day with different streams skipped")).toBeInTheDocument();
   const call = api.mock.calls.find(([url]) => url === "/api/streams/import-csv");
   const body = call?.[1]?.body;
   expect(body).toBeInstanceOf(FormData);
@@ -305,4 +305,40 @@ test("a CSV in the wrong layout shows which columns are missing", async () => {
 
   expect(await screen.findByText("Could not import the CSV")).toBeInTheDocument();
   expect(screen.getByText("The CSV is missing these columns: Max Viewers, Minutes Streamed.")).toBeInTheDocument();
+});
+
+test("Clip from VOD clips a moment of an ended stream and links to Twitch's editor", async () => {
+  const past = stream({ id: "p3", title: "BIRTHDAY STREAM", status: "ended", twitchStreamId: "316285967443", startsAt: "2026-11-24T11:55:00Z", durationMin: 535 });
+  let sent: unknown;
+  open("/streams?stream=p3", {
+    "POST /api/streams/p3/clip": (init) => {
+      sent = JSON.parse(String(init?.body));
+      return jsonResponse({ id: "VodClip", editUrl: "https://clips.twitch.tv/VodClip/edit" });
+    },
+  }, [past]);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Clip from VOD" }));
+  const dialog = await screen.findByRole("dialog", { name: "Clip from the recording" });
+  expect(within(dialog).getByLabelText("Title")).toHaveValue("BIRTHDAY STREAM");
+  await userEvent.type(within(dialog).getByLabelText("Clip ends at"), "4:00:00");
+  await userEvent.clear(within(dialog).getByLabelText("Length (seconds)"));
+  await userEvent.type(within(dialog).getByLabelText("Length (seconds)"), "20");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Make clip" }));
+
+  expect(await within(dialog).findByRole("link", { name: "Edit the clip on Twitch" })).toHaveAttribute("href", "https://clips.twitch.tv/VodClip/edit");
+  expect(sent).toEqual({ end: "4:00:00", duration: 20, title: "BIRTHDAY STREAM" });
+});
+
+test("Clip from VOD shows the server's message under the field", async () => {
+  const past = stream({ id: "p3", title: "BIRTHDAY STREAM", status: "ended", twitchStreamId: "1", startsAt: "2026-11-24T11:55:00Z" });
+  open("/streams?stream=p3", {
+    "POST /api/streams/p3/clip": () => jsonResponse({ status: 400, title: "Check the highlighted fields", errors: { end: ["The stream lasted 3h, so the clip has to end before that"] } }, 400),
+  }, [past]);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Clip from VOD" }));
+  const dialog = await screen.findByRole("dialog", { name: "Clip from the recording" });
+  await userEvent.type(within(dialog).getByLabelText("Clip ends at"), "9:00:00");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Make clip" }));
+
+  expect(await within(dialog).findByText("The stream lasted 3h, so the clip has to end before that")).toBeInTheDocument();
 });

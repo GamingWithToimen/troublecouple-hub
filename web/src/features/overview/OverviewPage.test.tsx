@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -186,4 +187,73 @@ test("while live the console shows viewers, chat per minute and new follows, and
   act(() => applyRealtime(queryClient, "liveStats", OFFLINE));
   await waitFor(() => expect(within(screen.getByRole("region", { name: "Stream status" })).getByText("Offline")).toBeInTheDocument());
   vi.useRealTimers();
+});
+
+const CLIP = {
+  kind: "clip",
+  game: "Lethal Company",
+  creatorName: "pixelpanda_",
+  createdAt: "2026-11-27T20:30:00Z",
+  durationSec: 28,
+  views: 120,
+  viewsFirst24h: 90,
+  status: "published",
+  thumbnailUrl: "",
+  url: "https://clips.twitch.tv/x",
+  streamId: null,
+};
+
+test("recent clips shows the four newest published clips", async () => {
+  const items = ["Quota or divorce", "Ghost RIGHT there", "Jump scare", "Raid hype"].map((title, i) => ({ ...CLIP, id: `c${i}`, title }));
+  const api = stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/clips": () => jsonResponse({ items, page: 1, totalPages: 1, total: 9, matching: 4, facets: { all: 9, clips: 9, highlights: 0, games: [], totalViews: 480 } }),
+  });
+  renderWithProviders(<OverviewPage />);
+
+  const card = (await screen.findByRole("heading", { name: /Recent clips/ })).closest(".card") as HTMLElement;
+  expect(await within(card).findByText("Quota or divorce")).toBeInTheDocument();
+  expect(within(card).getAllByRole("link").filter((a) => a.classList.contains("media"))).toHaveLength(4);
+  expect(within(card).getByText("Raid hype").closest("a")).toHaveAttribute("href", "/clips?clip=c3");
+  expect(api).toHaveBeenCalledWith("/api/clips?status=published", expect.anything());
+});
+
+test("Review clips quick action shows the count", async () => {
+  stubApi({ "GET /api/workspace": () => jsonResponse(WORKSPACE), "GET /api/clips/to-review": () => jsonResponse({ count: 3 }) });
+  renderWithProviders(<OverviewPage />);
+
+  const week = screen.getByRole("region", { name: /Last 7 days/ });
+  expect(await within(week).findByLabelText("3 clips to review")).toHaveTextContent("3");
+});
+
+const LIVE = { live: true, streamId: "s9", title: "Quota or divorce", categoryName: "Lethal Company", startedAt: "2026-11-28T12:38:00Z", viewers: 236, chatPerMinute: 48, followsThisStream: 12 };
+
+test("Clip it clips the last 30 seconds and links to Twitch's editor", async () => {
+  const api = stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/live": () => jsonResponse(LIVE),
+    "POST /api/live/clip": () => jsonResponse({ id: "FiveWords", editUrl: "https://clips.twitch.tv/FiveWords/edit" }),
+  });
+  renderWithProviders(<OverviewPage />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Clip it" }));
+
+  expect(await screen.findByText("Clip made")).toBeInTheDocument();
+  expect(screen.getByText("Twitch is processing it. It shows up in Content & Clips within a few minutes.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Edit the last clip on Twitch" })).toHaveAttribute("href", "https://clips.twitch.tv/FiveWords/edit");
+  expect(api.mock.calls.some(([url, init]) => url === "/api/live/clip" && init?.method === "POST")).toBe(true);
+});
+
+test("a clip Twitch refuses explains why", async () => {
+  stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/live": () => jsonResponse(LIVE),
+    "POST /api/live/clip": () => jsonResponse({ status: 409, title: "Twitch needs one more permission to make clips. Sign out and sign in again with Twitch." }, 409),
+  });
+  renderWithProviders(<OverviewPage />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Clip it" }));
+
+  expect(await screen.findByText("Could not make the clip")).toBeInTheDocument();
+  expect(screen.getByText("Twitch needs one more permission to make clips. Sign out and sign in again with Twitch.")).toBeInTheDocument();
 });

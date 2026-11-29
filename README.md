@@ -57,6 +57,23 @@ While the API runs, it keeps an EventSub WebSocket open with the broadcaster tok
 - **Older streams:** Stream Management → List → **Import from Twitch** (the last 7 days) and **Import CSV**. For the CSV, use Creator Dashboard → Analytics → Export data, which exports by day (D28).
 - **Background jobs** (EventSub, minute samples, the 00:05 daily snapshot) are off with `Jobs__Enabled=false`.
 
+## Clips
+
+Clips and highlights come from Twitch on their own (integrations.md §1):
+
+- **New clips:** every 5 minutes, from the last 48 hours.
+- **Highlights:** every 30 minutes.
+- **View counts:** every hour for clips under 30 days old, and once a day (03:00) for all clips.
+- **Sync from Twitch** on Content & Clips does the first two at once.
+
+New items arrive as **Processing**, raise the "clips to review" badge, and show a toast when Settings → Notifications → New clip → In-app is on. The team sets Published, Draft or Archived (D6):
+
+- Statuses are hub-only for clips.
+- Archiving a **highlight** deletes it on Twitch after a confirmation and a 7-second Undo window.
+- "New highlight" opens Twitch's video producer, because Twitch has no API for it (D4).
+- **Import all from Twitch** brings in the clips made before the hub. Older clips come in as Published.
+- **Upload mp4** (D31) adds your own clip files, at most 500 MB each. They stay in the hub (Twitch has no upload API). Files live in the `media` Docker volume (`Media__Root`, default `/data/media`). Back it up with the database.
+
 ## Database
 
 PostgreSQL 17 runs in the `db` service; data lives in the `pgdata` volume.

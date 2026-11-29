@@ -205,4 +205,53 @@ public sealed class CsvImportTests(PostgresFixture db) : IAsyncLifetime
         var tuesday = cells.EnumerateArray().Single(c => c.GetProperty("day").GetString() == "Tue" && c.GetProperty("hour").GetInt32() == 20);
         tuesday.GetProperty("value").GetDecimal().ShouldBe(1m);
     }
+
+    [Fact]
+    public async Task A_restarted_stream_is_joined_into_one_stream_with_the_day_totals()
+    {
+        await Db(async c =>
+        {
+            c.Streams.Add(Broadcast.FromTwitchBroadcast("316285967443", "BIRTHDAY STREAM", new DateTimeOffset(2026, 11, 24, 11, 55, 0, TimeSpan.Zero), TimeSpan.FromMinutes(186), _userId));
+            c.Streams.Add(Broadcast.FromTwitchBroadcast("316286407123", "Birthday stream ", new DateTimeOffset(2026, 11, 24, 15, 2, 0, TimeSpan.Zero), TimeSpan.FromMinutes(348), _userId));
+            return await c.SaveChangesAsync();
+        });
+
+        var result = await Json(await Upload(Export));
+
+        result.GetProperty("merged").GetInt32().ShouldBe(1);
+        result.GetProperty("skippedDays").GetArrayLength().ShouldBe(0);
+        var day = await Db(c => c.Streams.AsNoTracking().Where(s => s.Title.StartsWith("BIRTHDAY") || s.Title.StartsWith("Birthday")).OrderBy(s => s.StartsAt).ToListAsync());
+        day[0].DeletedAt.ShouldBeNull();
+        day[0].DurationMin.ShouldBe(535);
+        day[1].DeletedAt.ShouldNotBeNull();
+        var stats = await Db(c => c.StreamStats.AsNoTracking().Where(st => st.StreamId == day[0].Id || st.StreamId == day[1].Id).ToListAsync());
+        stats.ShouldHaveSingleItem().StreamId.ShouldBe(day[0].Id);
+        stats[0].AvgViewers.ShouldBe(7.3m);
+        stats[0].PeakViewers.ShouldBe(13);
+        stats[0].ChatMessages.ShouldBe(272);
+
+        // Importing the same file again leaves the joined stream as it is.
+        var again = await Json(await Upload(Export));
+        again.GetProperty("merged").GetInt32().ShouldBe(0);
+        (await Db(c => c.Streams.CountAsync(s => s.DeletedAt == null && (s.Title.StartsWith("BIRTHDAY") || s.Title.StartsWith("Birthday"))))).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Import_from_twitch_does_not_bring_back_a_joined_part()
+    {
+        await Db(async c =>
+        {
+            c.Streams.Add(Broadcast.FromTwitchBroadcast("316285967443", "BIRTHDAY STREAM", new DateTimeOffset(2026, 11, 24, 11, 55, 0, TimeSpan.Zero), TimeSpan.FromMinutes(186), _userId));
+            c.Streams.Add(Broadcast.FromTwitchBroadcast("316286407123", "BIRTHDAY STREAM", new DateTimeOffset(2026, 11, 24, 15, 2, 0, TimeSpan.Zero), TimeSpan.FromMinutes(348), _userId));
+            return await c.SaveChangesAsync();
+        });
+        (await Upload(Export)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        _factory.Twitch.On("GET api.twitch.tv/helix/videos", HttpStatusCode.OK,
+            """{"data":[{"id":"v2","stream_id":"316286407123","title":"BIRTHDAY STREAM","created_at":"2026-11-24T15:02:00Z","duration":"5h48m0s","view_count":40}]}""");
+
+        var result = await Json(await _client.PostAsync(new Uri("/api/streams/import", UriKind.Relative), null));
+
+        result.GetProperty("added").GetInt32().ShouldBe(0);
+        result.GetProperty("alreadyKnown").GetInt32().ShouldBe(1);
+    }
 }

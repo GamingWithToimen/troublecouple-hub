@@ -73,7 +73,7 @@ Exit: a stream scheduled in the hub appears on the real Twitch schedule; editing
 3. Analytics API (summary, streams, categories, best streams, growth) and page with the ported LineChart, KpiTile, Sparkline, BarList, Heatmap; range switch with shimmer; Copy CSV.
 4. Overview: 7-day KPIs and viewer chart.
 5. Retention, avg watch time and heatmap according to decision D9.
-6. **Added (D27):** CSV import of past stream stats from the Twitch Creator Dashboard export (B11): match rows to existing streams by start time, otherwise create ended streams with their stats.
+6. **Added (D27):** CSV import of past stream stats from the Twitch Creator Dashboard export (B11): the export is per day (D28): a day's numbers go to its one stream (a restarted stream with the same title is joined first), otherwise the day becomes an ended stream with its stats.
 
 Exit: after one real stream, Overview and Analytics show its numbers; going live updates the console within a minute without reload.
 

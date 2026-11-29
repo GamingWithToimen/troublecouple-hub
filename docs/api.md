@@ -55,6 +55,7 @@ This builds on the endpoint list in the developer handoff and adjusts it where t
 | GET | `/api/overview` | **new:** one call for the Overview page: live status or next stream, 7-day KPIs, to-do counts, upcoming events. Avoids six requests on the landing page |
 | GET | `/api/shell` | **new:** sidebar data: nav badge counts, integration status pills, next stream card, unread notifications flag |
 | GET | `/api/live` | Current live status: `{ isLive, streamId, startedAt, viewers, chatPerMinute, newFollows }` |
+| POST | `/api/live/clip` | **D29:** "Clip it": Twitch clips the last 30 s of the live stream → `{ id, editUrl }`. 409 when offline, when the `clips:edit` permission is missing (sign in again), or when Twitch refuses (with its reason). Needs `clips.write` |
 | GET | `/api/search?q=` | Pages, streams, clips, members, sessions; max 8 results |
 | GET | `/api/notifications?page=` | Notification list |
 | POST | `/api/notifications/read-all` | Mark all read |
@@ -75,6 +76,7 @@ This builds on the endpoint list in the developer handoff and adjusts it where t
 | POST | `/api/streams/{id}/restore` | **new:** Undo for delete (within 24 h) | `streams.write` |
 | POST | `/api/streams/import` | **new (D27):** import past broadcasts Twitch still keeps (7 days) as ended streams → `{added, completed, alreadyKnown}` | `streams.write` |
 | POST | `/api/streams/import-csv` | **new (D27, D28):** multipart `file` (≤ 1 MB), the Creator Dashboard "Analytics and Revenue by day" CSV. Each streamed day gives its numbers to the one stream of that day or becomes an ended stream → `{added, updated, kept, skippedDays}`. 400 with `errors.file` naming missing columns or the bad row; nothing is imported then | `streams.write` |
+| POST | `/api/streams/{id}/clip` | **D30:** "Clip from VOD" on an ended stream. Body `{ end: "h:mm:ss" (where the clip ends, from the start of the stream), duration: 5–60 (default 30), title: ≤ 140 }`. The hub finds the Twitch recording that covers that moment and calls `POST /helix/videos/clips` (open beta) → `{ id, editUrl }`. 400 names the field; 409 when the stream has not ended, the recording is gone (14 days), the `channel:manage:clips` permission is missing, or Twitch refuses | `clips.write` |
 | POST | `/api/streams/{id}/sync` | **new (Phase 4):** Retry a failed Twitch sync ("Twitch sync failed" → Retry) | `streams.write` |
 | GET | `/api/categories?q=` | **new:** Twitch category search for the Category select (cached) | `streams.read` |
 
@@ -86,14 +88,19 @@ Duplicate / Reschedule are client-side (prefill the form) and use `POST /api/str
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/clips?q=&type=&game=&status=&sort=new\|views\|eng&page=` | Filtered list + facet counts for the type segment | `clips.read` |
+| GET | `/api/clips?q=&type=all\|clip\|highlight&game=&status=all\|published\|processing\|draft\|archived&sort=new\|views\|fast&page=` | 24 per page → `{items, page, totalPages, total, matching, facets: {all, clips, highlights, games, totalViews}}`. Search covers title, clipper and game. `status=all` hides archived items. Facets count everything that is not archived. Unknown values → 400 naming the field | `clips.read` |
+| GET | `/api/clips/to-review` | `{count}` of processing + draft (nav badge, Overview quick action) | `clips.read` |
 | GET | `/api/clips/{id}` | Preview modal | `clips.read` |
-| PATCH | `/api/clips/{id}` | `{ status }` (not `processing`) | `clips.write` |
-| POST | `/api/clips/{id}/share` | Bot posts the clip in #clips | `clips.write` |
-| POST | `/api/clips/sync` | "Sync from Twitch" now | `clips.write` |
-| ~~POST~~ | ~~new highlight~~ | Not possible through the Twitch API (decision D4) | |
+| PATCH | `/api/clips/{id}` | `{ status }`: published, draft or archived (never `processing`, D6). Archiving a **highlight** queues `twitch.video.delete` 7 s later; changing it back inside that window cancels it | `clips.write` |
+| POST | `/api/clips/upload` | **D31:** multipart `file` (mp4 only, ≤ 500 MB, `Media:MaxUploadBytes`) and optional `title` (the file name otherwise) → 201 `ClipDto` of kind `upload`, status `draft`, length read from the file. 400 `errors.file` for another format or a file that is too large | `clips.write` |
+| GET | `/api/clips/{id}/media` | **D31:** the uploaded file (`video/mp4`, range requests so the player can seek); 404 for Twitch clips | `clips.read` |
+| DELETE | `/api/clips/{id}` | **D31:** removes an uploaded clip and its file → 204. 409 "Only uploaded clips can be removed. Archive a Twitch clip to hide it." for Twitch clips and highlights; 404 when it is gone | `clips.write` |
+| POST | `/api/clips/import` | "Import all from Twitch": every existing clip of the channel (most viewed first, up to ~1,000) plus highlights. Clips older than 48 h come in as Published; known clips keep their status → `{added, updated}` | `clips.write` |
+| POST | `/api/clips/sync` | "Sync from Twitch" now (recent clips + highlights) → `{added, updated}`; 409 when Twitch is not connected or does not answer | `clips.write` |
+| POST | `/api/clips/{id}/share` | Bot posts the clip in #clips. **Discord phase**; the modal shows the button disabled until then | `clips.write` |
+| ~~POST~~ | ~~new highlight~~ | Not possible through the Twitch API (decision D4); "New highlight" opens Twitch's video producer | |
 
-`sort=eng` depends on decision D5 (likes).
+`sort=fast` ("Fastest start") orders by views in the first 24 hours (decision D5: clips have no likes). Realtime: the sync pushes `clipsChanged {added, title, creatorName}`.
 
 ## 8. Community and moderation
 

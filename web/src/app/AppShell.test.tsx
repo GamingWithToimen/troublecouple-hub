@@ -153,3 +153,13 @@ test("while live the sidebar marks Overview LIVE and the card shows the live str
   expect(card).toHaveTextContent("236 watching · 1h 12m");
   vi.useRealTimers();
 });
+
+test("the sidebar counts clips to review", async () => {
+  signedIn({ "GET /api/clips/to-review": () => jsonResponse({ count: 4 }) });
+  renderAt("/");
+
+  const nav = screen.getByRole("navigation", { name: "Main navigation" });
+  const badge = await within(nav).findByLabelText("4 clips to review");
+  expect(badge).toHaveTextContent("4");
+  expect(badge.closest("a")).toHaveAttribute("href", "/clips");
+});
