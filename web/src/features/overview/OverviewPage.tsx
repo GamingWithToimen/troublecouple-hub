@@ -22,6 +22,7 @@ import { useClipIt, useLive } from "../live/api";
 import { categoryName, useUpcoming, type Stream } from "../streams/api";
 import { durf, fd, ft, minutesSince, rel, until } from "../streams/format";
 import { TwitchBanner } from "../streams/TwitchBanner";
+import { useQueueCount } from "../community/api";
 import { useWorkspace } from "../workspace/api";
 
 const KPIS: [string, IconName, keyof Period, (v: number) => string][] = [
@@ -60,6 +61,7 @@ export function OverviewPage() {
   const live = useLive().data;
   const isLive = live?.live === true;
   const toReview = useToReview().data?.count ?? 0;
+  const held = useQueueCount().data?.count ?? 0;
 
   return (
     <>
@@ -120,6 +122,11 @@ export function OverviewPage() {
                   <Icon name={icon} size="sm" />
                 </span>
                 <span style={{ flex: 1 }}>{label}</span>
+                {to === "/community" && held > 0 && (
+                  <b className="ct" aria-label={`${held} held messages to review`}>
+                    {held}
+                  </b>
+                )}
                 {to === "/clips" && toReview > 0 && (
                   <b className="ct" aria-label={`${toReview} clips to review`}>
                     {toReview}
