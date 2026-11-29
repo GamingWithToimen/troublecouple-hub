@@ -123,6 +123,11 @@ public sealed class DiscordIntegrationController(
             var installed = token.GuildId ?? guildId;
             if (installed is null || installed != flow.GuildId)
             {
+                if (installed is not null)
+                {
+                    await connect.LeaveWrongServerAsync(installed, ct);
+                }
+
                 return Failed("TC Bot was added to a different server than the one you chose. Try again.");
             }
 

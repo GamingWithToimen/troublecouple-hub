@@ -4,7 +4,11 @@ namespace TroubleCouple.Application.Abstractions;
 public sealed record DiscordBotStatus(string State, string? Username, string Version, DateTimeOffset? ConnectedSince, int? LatencyMs);
 
 /// <summary>What the gateway tells the hub. Message text is only ever held in memory (D17).</summary>
-public abstract record DiscordGatewayEvent(DateTimeOffset At);
+public abstract record DiscordGatewayEvent(DateTimeOffset At)
+{
+    /// <summary>The server the event came from; events from any other server are ignored.</summary>
+    public string? GuildId { get; init; }
+}
 
 public sealed record MessageSeen(
     string ChannelId, string MessageId, string AuthorId, string AuthorName, bool IsBot, IReadOnlyList<string> AuthorRoleIds, string? Content, DateTimeOffset At)
@@ -28,7 +32,8 @@ public interface IDiscordGateway
 
     event Func<DiscordGatewayEvent, Task>? Received;
 
-    Task StartAsync(string botToken, CancellationToken cancellationToken);
+    /// <summary>Connects for the one server the hub is connected to; events from other servers carry their own guild id.</summary>
+    Task StartAsync(string botToken, string guildId, CancellationToken cancellationToken);
 
     Task StopAsync(CancellationToken cancellationToken);
 }

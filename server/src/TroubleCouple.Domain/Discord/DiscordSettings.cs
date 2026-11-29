@@ -3,7 +3,8 @@ using TroubleCouple.Domain.Common;
 namespace TroubleCouple.Domain.Discord;
 
 public sealed record DiscordNotificationUpdate(
-    bool OnGoLive, bool OnScheduleChange, bool OnClipViews, bool OnRaid, string? GoLiveChannelId, string Mention, string Template, string WelcomeTemplate);
+    bool OnGoLive, bool OnScheduleChange, bool OnClipViews, bool OnRaid, string? GoLiveChannelId, string Mention, string Template, string WelcomeTemplate,
+    string? ScheduleChannelId = null, string? ClipChannelId = null, string? WelcomeChannelId = null, string? LogChannelId = null);
 
 /// <summary>What TC Bot posts and where (database.md §3.7, one row). Channel ids are Discord snowflakes.</summary>
 public sealed class DiscordNotificationSettings : IAuditable
@@ -50,7 +51,8 @@ public sealed class DiscordNotificationSettings : IAuditable
 
     public static DiscordNotificationSettings Default() => new();
 
-    public DiscordNotificationUpdate ToUpdate() => new(OnGoLive, OnScheduleChange, OnClipViews, OnRaid, GoLiveChannelId, Mention, Template, WelcomeTemplate);
+    public DiscordNotificationUpdate ToUpdate() =>
+        new(OnGoLive, OnScheduleChange, OnClipViews, OnRaid, GoLiveChannelId, Mention, Template, WelcomeTemplate, ScheduleChannelId, ClipChannelId, WelcomeChannelId, LogChannelId);
 
     public void Update(DiscordNotificationUpdate u)
     {
@@ -58,7 +60,17 @@ public sealed class DiscordNotificationSettings : IAuditable
         var welcome = DiscordTemplate.Require(u.WelcomeTemplate, DiscordTemplate.WelcomeVariables, "welcomeTemplate");
         var mention = DiscordMention.Parse(u.Mention).Value;
         (OnGoLive, OnScheduleChange, OnClipViews, OnRaid) = (u.OnGoLive, u.OnScheduleChange, u.OnClipViews, u.OnRaid);
-        GoLiveChannelId = string.IsNullOrWhiteSpace(u.GoLiveChannelId) ? null : u.GoLiveChannelId;
+        static string? Id(string? id) => string.IsNullOrWhiteSpace(id) ? null : id;
+        GoLiveChannelId = Id(u.GoLiveChannelId);
+        if (Id(u.ScheduleChannelId) != ScheduleChannelId)
+        {
+            ScheduleMessageId = null; // a new channel gets its own schedule post
+        }
+
+        ScheduleChannelId = Id(u.ScheduleChannelId);
+        ClipChannelId = Id(u.ClipChannelId);
+        WelcomeChannelId = Id(u.WelcomeChannelId);
+        LogChannelId = Id(u.LogChannelId);
         Mention = mention;
         Template = template;
         WelcomeTemplate = welcome;

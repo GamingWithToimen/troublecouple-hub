@@ -66,8 +66,9 @@ public sealed partial class DiscordJobs(
             var token = configuration["Discord:BotToken"];
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var connected = await db.Integrations.AsNoTracking().AnyAsync(i => i.Provider == Providers.Discord && i.State == IntegrationStates.Connected, cancellationToken);
-            var wanted = connected && !string.IsNullOrWhiteSpace(token);
+            var guildId = await db.Integrations.AsNoTracking()
+                .Where(i => i.Provider == Providers.Discord && i.State == IntegrationStates.Connected).Select(i => i.ExternalAccountId).FirstOrDefaultAsync(cancellationToken);
+            var wanted = guildId is not null && !string.IsNullOrWhiteSpace(token);
             if (string.IsNullOrWhiteSpace(token) && !_toldNotConfigured)
             {
                 _toldNotConfigured = true;
@@ -82,7 +83,7 @@ public sealed partial class DiscordJobs(
                     _subscribed = true;
                 }
 
-                await gateway.StartAsync(token!, cancellationToken);
+                await gateway.StartAsync(token!, guildId!, cancellationToken);
                 _running = true;
             }
             else if (!wanted && _running)
@@ -117,6 +118,9 @@ public sealed partial class DiscordJobs(
         await EnsureBotAsync(cancellationToken);
     }
 
+    /// <summary>The 5-minute refresh, run now.</summary>
+    public Task RefreshNowAsync(CancellationToken cancellationToken) => SafelyAsync("refresh", RefreshAsync, cancellationToken);
+
     private async Task OnReceivedAsync(DiscordGatewayEvent e)
     {
         try
@@ -136,8 +140,9 @@ public sealed partial class DiscordJobs(
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var guildId = await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
         var refresh = scope.ServiceProvider.GetRequiredService<DiscordRefreshService>();
-        await refresh.RefreshAsync(guildId, cancellationToken);
-        await refresh.ApplyDefaultsAsync(cancellationToken, fillOnly: true);
+        // Guarded: a kicked bot or a revoked token turns the integration amber here, not only on the next post (review I3).
+        await DiscordConnection.GuardAsync(db, scope.ServiceProvider.GetRequiredService<IDiscordApi>(), () => refresh.RefreshAsync(guildId, cancellationToken), cancellationToken);
+        await refresh.ApplyDefaultsAsync(cancellationToken);
     }
 
     private async Task WithScope<T>(Func<T, Task> work)

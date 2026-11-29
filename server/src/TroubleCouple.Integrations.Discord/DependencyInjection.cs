@@ -17,6 +17,10 @@ public static class DependencyInjection
         services.AddHttpClient<IDiscordApi, DiscordApi>(c => c.BaseAddress = new Uri(BaseAddress))
             .AddStandardResilienceHandler(o =>
             {
+                // Clip uploads (D31, up to 100 MB) take longer than the 10-second default on a home uplink (review I6).
+                o.AttemptTimeout.Timeout = TimeSpan.FromMinutes(3);
+                o.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
+                o.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(6);
                 o.Retry.DisableForUnsafeHttpMethods();
                 o.Retry.ShouldHandle = args => ValueTask.FromResult(args.Outcome.Result is { StatusCode: >= System.Net.HttpStatusCode.InternalServerError } || args.Outcome.Exception is HttpRequestException);
             });

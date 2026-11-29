@@ -16,6 +16,7 @@ public sealed partial class DiscordGateway(TimeProvider clock, ILogger<DiscordGa
         GatewayIntents.GuildVoiceStates | GatewayIntents.GuildScheduledEvents | GatewayIntents.AutoModerationActionExecution;
 
     private DiscordSocketClient? _client;
+    private ulong _guildId;
     private DateTimeOffset? _connectedSince;
 
     public event Func<DiscordGatewayEvent, Task>? Received;
@@ -41,16 +42,17 @@ public sealed partial class DiscordGateway(TimeProvider clock, ILogger<DiscordGa
     {
         get
         {
-            var guild = _client?.Guilds.FirstOrDefault();
+            var guild = _client?.GetGuild(_guildId);
             return guild is null || !guild.HasAllMembers
                 ? null
                 : guild.Roles.ToDictionary(r => r.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), r => r.Members.Count());
         }
     }
 
-    public async Task StartAsync(string botToken, CancellationToken cancellationToken)
+    public async Task StartAsync(string botToken, string guildId, CancellationToken cancellationToken)
     {
         await StopAsync(cancellationToken);
+        _guildId = ulong.Parse(guildId, System.Globalization.CultureInfo.InvariantCulture);
         var client = new DiscordSocketClient(new DiscordSocketConfig { GatewayIntents = Intents, AlwaysDownloadUsers = true, LogLevel = LogSeverity.Info });
         client.Log += OnLogAsync;
         client.Connected += () =>
@@ -58,20 +60,21 @@ public sealed partial class DiscordGateway(TimeProvider clock, ILogger<DiscordGa
             _connectedSince = clock.GetUtcNow();
             return Task.CompletedTask;
         };
-        client.MessageReceived += m => m.Channel is SocketGuildChannel ? RaiseAsync(new MessageSeen(
+        client.MessageReceived += m => m.Channel is SocketGuildChannel gc ? RaiseAsync(new MessageSeen(
             Id(m.Channel.Id), Id(m.Id), Id(m.Author.Id), (m.Author as SocketGuildUser)?.DisplayName ?? m.Author.Username, m.Author.IsBot,
-            m.Author is SocketGuildUser g ? [.. g.Roles.Select(r => Id(r.Id))] : [], m.Content, m.Timestamp)) : Task.CompletedTask;
-        client.UserJoined += u => RaiseAsync(new MemberJoined(Id(u.Id), u.DisplayName, clock.GetUtcNow()));
-        client.UserLeft += (_, u) => RaiseAsync(new MemberLeft(Id(u.Id), clock.GetUtcNow()));
+            m.Author is SocketGuildUser g ? [.. g.Roles.Select(r => Id(r.Id))] : [], m.Content, m.Timestamp)
+        { GuildId = Id(gc.Guild.Id) }) : Task.CompletedTask;
+        client.UserJoined += u => RaiseAsync(new MemberJoined(Id(u.Id), u.DisplayName, clock.GetUtcNow()) { GuildId = Id(u.Guild.Id) });
+        client.UserLeft += (guild, u) => RaiseAsync(new MemberLeft(Id(u.Id), clock.GetUtcNow()) { GuildId = Id(guild.Id) });
         client.UserVoiceStateUpdated += async (_, before, after) =>
         {
             foreach (var channel in new[] { before.VoiceChannel, after.VoiceChannel }.OfType<SocketVoiceChannel>().DistinctBy(c => c.Id))
             {
-                await RaiseAsync(new VoiceCountChanged(Id(channel.Id), channel.ConnectedUsers.Count, clock.GetUtcNow()));
+                await RaiseAsync(new VoiceCountChanged(Id(channel.Id), channel.ConnectedUsers.Count, clock.GetUtcNow()) { GuildId = Id(channel.Guild.Id) });
             }
         };
-        client.AutoModActionExecuted += (_, action, _) => action.Type == AutoModActionType.BlockMessage
-            ? RaiseAsync(new AutoModBlocked(clock.GetUtcNow()))
+        client.AutoModActionExecuted += (guild, action, _) => action.Type == AutoModActionType.BlockMessage
+            ? RaiseAsync(new AutoModBlocked(clock.GetUtcNow()) { GuildId = Id(guild.Id) })
             : Task.CompletedTask;
         _client = client;
         await client.LoginAsync(TokenType.Bot, botToken);

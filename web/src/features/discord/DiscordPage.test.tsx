@@ -127,3 +127,15 @@ test("recent messages, channels and roles come from the server", async () => {
   expect(screen.getByText("Synced with Twitch")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "New role" })).toHaveAttribute("href", "https://discord.com/channels/42");
 });
+
+test("every channel TC Bot posts in can be chosen", async () => {
+  const api = open({ "PUT /api/discord/notifications": (init) => jsonResponse({ ...NOTIFICATIONS, ...JSON.parse(String(init?.body)) }) });
+
+  await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Clip feed" }), "c9");
+
+  await waitFor(() => expect(calls(api, "PUT", "/api/discord/notifications")).toHaveLength(1));
+  expect(JSON.parse(String(calls(api, "PUT", "/api/discord/notifications")[0]?.[1]?.body))).toMatchObject({ clipChannelId: "c9", goLiveChannelId: "c2" });
+  expect(screen.getByRole("combobox", { name: "Schedule post" })).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Welcome messages" })).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Bot log and tests" })).toBeInTheDocument();
+});

@@ -135,7 +135,7 @@ Every endpoint answers 409 "Discord is not connected. Connect it in Settings." w
 | GET | `/api/discord/channels` | `[{ category, voice, channels: [{ id, name, type, messagesToday, share, inVoice }] }]`; `share` 0–100 relative to the busiest channel today. Channels without a category are grouped as "Text" / "Voice" | `discord.read` |
 | GET | `/api/discord/messages/recent` | Last 5 messages `[{ author, bot, channel, text, at }]`, held in memory only (D17); empty after a restart | `discord.read` |
 | GET | `/api/discord/roles` | `[{ id, name, color "#rrggbb", members, managed, syncedWithTwitch }]`, highest first; `syncedWithTwitch` only while the Subscriber role sync module is on (D7c) | `discord.read` |
-| GET | `/api/discord/notifications` | Switches, `goLiveChannelId`, `mention`, `template`, `welcomeTemplate`, `logChannelId`, and the `channels` / `roles` to choose from | `discord.read` |
+| GET | `/api/discord/notifications` | Switches, `goLiveChannelId`, `scheduleChannelId`, `clipChannelId`, `welcomeChannelId`, `logChannelId`, `mention`, `template`, `welcomeTemplate`, and the `channels` / `roles` to choose from. Empty channels are filled by name on connect and on every refresh; a choice the team made is never overwritten | `discord.read` |
 | PUT | `/api/discord/notifications` | Saves; 400 `errors.template` "Unknown variable {x}. Use {streamer}, {title}, {game}, {role} or {link}.", `errors.goLiveChannelId` "Pick a channel" | `discord.write` |
 | POST | `/api/discord/notifications/test` | `{ template? }` (the unsaved text) → 202 `{ channel: "#mod-log" }`; posts with sample values in the bot log channel and never pings | `discord.write` |
 | POST | `/api/discord/announcements` | `{ channelId, mention, message, confirmEveryone? }` → 202 `{ id, status, channel }`, posted as an embed by the outbox. `Idempotency-Key` header: a repeat returns the first result. 10 per minute per user (429 + `Retry-After`) | `discord.write` |
@@ -143,7 +143,7 @@ Every endpoint answers 409 "Discord is not connected. Connect it in Settings." w
 | PATCH | `/api/discord/bot/modules` | Partial `{ goLiveAlerts?, clipFeed?, welcomeMessages?, subscriberRoleSync?, birthdayShoutouts? }`; birthday → 400 "Birthday shout-outs are coming later" (D13) | `discord.write` |
 | POST | `/api/discord/bot/restart` | 202; disposes and reconnects the gateway client | `discord.write` |
 | GET | `/api/discord/bot/logs?limit=20` | `audit_log` rows whose action starts with `discord.` (max 100) | `discord.read` |
-| GET / PUT | `/api/discord/moderation` | `{ automodFilter, blockUnknownLinks, capsFilter, raidProtection, slowModeGeneral, verificationLevel: low|medium|high }`; a save queues `discord.moderation.apply` | `discord.write` |
+| GET / PUT | `/api/discord/moderation` | `{ automodFilter, blockUnknownLinks, capsFilter, raidProtection, slowModeGeneral, verificationLevel: low|medium|high }`; a save queues `discord.moderation.apply` with only what changed (the caps filter and raid protection are bot-side; the server's slow mode and verification level are only touched when changed here) | `discord.write` |
 | ~~POST~~ | ~~New role~~ | "New role" opens the server in Discord (decision D13) | |
 
 ## 10. Gaming sessions

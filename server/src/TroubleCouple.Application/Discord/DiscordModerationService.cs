@@ -24,17 +24,26 @@ public sealed class DiscordModerationService(IAppDbContext db, TimeProvider cloc
     {
         await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
         var settings = await db.DiscordModerationSettings.SingleAsync(cancellationToken);
+        var before = (settings.AutomodFilter, settings.BlockUnknownLinks, settings.SlowModeGeneral, settings.VerificationLevel, Rules: settings.AutomodRuleIds.Count);
         settings.Update(r.AutomodFilter, r.BlockUnknownLinks, r.CapsFilter, r.RaidProtection, r.SlowModeGeneral, r.VerificationLevel ?? string.Empty);
         var now = clock.GetUtcNow();
-        if (!await db.OutboxMessages.AnyAsync(m => m.Type == Type && m.Status == OutboxStatuses.Pending, cancellationToken))
+        // Only what changed goes to Discord: the caps filter and raid protection are bot-side, and the server's own slow
+        // mode and verification level are left alone until the team changes them here (review I5).
+        var apply = new ApplyPayload(
+            Rules: before.AutomodFilter != settings.AutomodFilter || before.BlockUnknownLinks != settings.BlockUnknownLinks || settings.AutomodFilter || settings.BlockUnknownLinks || before.Rules > 0,
+            SlowMode: before.SlowModeGeneral != settings.SlowModeGeneral,
+            Verification: before.VerificationLevel != settings.VerificationLevel);
+        if (apply.Rules || apply.SlowMode || apply.Verification)
         {
-            db.OutboxMessages.Add(OutboxMessage.Create(Type, null, null, "{}", now));
+            db.OutboxMessages.Add(OutboxMessage.Create(Type, null, null, DiscordPosts.Write(apply), now));
         }
 
         db.AuditLog.Add(AuditLogEntry.Record(userId, "discord.moderation_changed", now, "discord_guild", null, JsonSerializer.Serialize(r)));
         await db.SaveChangesAsync(cancellationToken);
         return ToDto(settings);
     }
+
+    public sealed record ApplyPayload(bool Rules, bool SlowMode, bool Verification);
 
     public static DiscordModerationDto ToDto(DiscordModerationSettings s) => new(
         s.AutomodFilter, s.BlockUnknownLinks, s.CapsFilter, s.RaidProtection, s.SlowModeGeneral,
@@ -56,22 +65,31 @@ public sealed class DiscordModerationHandler(IAppDbContext db, IDiscordApi disco
         var guildId = await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
         var s = await db.DiscordModerationSettings.SingleAsync(cancellationToken);
         var log = await db.DiscordNotificationSettings.AsNoTracking().Select(x => x.LogChannelId).SingleAsync(cancellationToken);
-        await DiscordConnection.GuardAsync(db, async () =>
+        var apply = message.Payload is "{}" or "" ? new DiscordModerationService.ApplyPayload(true, true, true) : DiscordPosts.ReadAs<DiscordModerationService.ApplyPayload>(message);
+        await DiscordConnection.GuardAsync(db, discord, async () =>
         {
-            // Keyword presets 1-3: profanity, sexual content, slurs.
-            await RuleAsync(guildId, s, FilterRule, s.AutomodFilter, new DiscordAutoModRule("TC Bot: harassment and slurs", 4, [1, 2, 3], [], [], log), cancellationToken);
-            var roles = await db.DiscordRoles.AsNoTracking().ToListAsync(cancellationToken);
-            var exempt = roles.Where(r => LinkExemptRoles.Any(n => DiscordRefreshService.Plain(n) == DiscordRefreshService.Plain(r.Name)) || r.SyncedWithTwitch).Select(r => r.RoleId).ToList();
-            await RuleAsync(guildId, s, LinksRule, s.BlockUnknownLinks, new DiscordAutoModRule("TC Bot: unknown links", 1, [], ["https?://"], exempt, log), cancellationToken);
-            var texts = await db.DiscordChannels.AsNoTracking().Where(c => c.Type == DiscordChannelTypes.Text).ToListAsync(cancellationToken);
-            var general = texts.FirstOrDefault(c => DiscordRefreshService.Plain(c.Name) == GeneralChannel)?.ChannelId;
-            if (general is not null)
+            if (apply.Rules)
             {
-                await discord.SetSlowModeAsync(general, s.SlowModeGeneral ? 10 : 0, cancellationToken);
+                // Keyword presets 1-3: profanity, sexual content, slurs.
+                await RuleAsync(guildId, s, FilterRule, s.AutomodFilter, new DiscordAutoModRule("TC Bot: harassment and slurs", 4, [1, 2, 3], [], [], log), cancellationToken);
+                var roles = await db.DiscordRoles.AsNoTracking().ToListAsync(cancellationToken);
+                var exempt = roles.Where(r => LinkExemptRoles.Any(n => DiscordRefreshService.Plain(n) == DiscordRefreshService.Plain(r.Name)) || r.SyncedWithTwitch).Select(r => r.RoleId).ToList();
+                await RuleAsync(guildId, s, LinksRule, s.BlockUnknownLinks, new DiscordAutoModRule("TC Bot: unknown links", 1, [], ["https?://"], exempt, log), cancellationToken);
             }
 
-            await discord.SetVerificationLevelAsync(guildId, s.VerificationLevel, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
+            if (apply.SlowMode)
+            {
+                var texts = await db.DiscordChannels.AsNoTracking().Where(c => c.Type == DiscordChannelTypes.Text).ToListAsync(cancellationToken);
+                if (texts.FirstOrDefault(c => DiscordRefreshService.Plain(c.Name) == GeneralChannel)?.ChannelId is { } general)
+                {
+                    await discord.SetSlowModeAsync(general, s.SlowModeGeneral ? 10 : 0, cancellationToken);
+                }
+            }
+
+            if (apply.Verification)
+            {
+                await discord.SetVerificationLevelAsync(guildId, s.VerificationLevel, cancellationToken);
+            }
         }, cancellationToken);
     }
 
@@ -87,5 +105,12 @@ public sealed class DiscordModerationHandler(IAppDbContext db, IDiscordApi disco
             await discord.DeleteAutoModRuleAsync(guildId, existing, cancellationToken);
             s.SetRuleId(purpose, null);
         }
+        else
+        {
+            return;
+        }
+
+        // Saved at once: a later step failing must not lose the id, or the retry would create the rule twice.
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

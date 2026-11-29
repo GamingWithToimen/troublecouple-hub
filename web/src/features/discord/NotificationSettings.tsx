@@ -20,6 +20,14 @@ const SWITCHES: [keyof Pick<DiscordNotifications, "onGoLive" | "onScheduleChange
 
 const SAVE_DELAY = 600;
 
+/** The other channels TC Bot posts in (review I7); defaults come from the channel names when connecting. */
+const MORE_CHANNELS: [keyof Pick<DiscordNotifications, "scheduleChannelId" | "clipChannelId" | "welcomeChannelId" | "logChannelId">, string][] = [
+  ["scheduleChannelId", "Schedule post"],
+  ["clipChannelId", "Clip feed"],
+  ["welcomeChannelId", "Welcome messages"],
+  ["logChannelId", "Bot log and tests"],
+];
+
 /** Prototype "Stream notifications": switches, channel, mention, the message with variables and a live preview. */
 export function NotificationSettings() {
   const { data } = useDiscordNotifications(true);
@@ -38,7 +46,20 @@ function NotificationForm({ saved }: { saved: DiscordNotifications }) {
   const save = useSaveNotifications();
   const test = useSendTest();
   const next = useUpcoming().data?.find((s) => s.status === "scheduled");
-  const [form, setForm] = useState<DiscordNotificationsInput>(saved);
+  const [form, setForm] = useState<DiscordNotificationsInput>(() => ({
+    onGoLive: saved.onGoLive,
+    onScheduleChange: saved.onScheduleChange,
+    onClipViews: saved.onClipViews,
+    onRaid: saved.onRaid,
+    goLiveChannelId: saved.goLiveChannelId,
+    mention: saved.mention,
+    template: saved.template,
+    welcomeTemplate: saved.welcomeTemplate,
+    scheduleChannelId: saved.scheduleChannelId,
+    clipChannelId: saved.clipChannelId,
+    welcomeChannelId: saved.welcomeChannelId,
+    logChannelId: saved.logChannelId,
+  }));
   const [typed, setTyped] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const error = templateError(form.template);
@@ -134,6 +155,21 @@ function NotificationForm({ saved }: { saved: DiscordNotifications }) {
                 <option value="none">No mention</option>
               </select>
             </div>
+          </div>
+          <div className="two" data-added="more-channels">
+            {MORE_CHANNELS.map(([key, label]) => (
+              <div key={key} className="fld">
+                <label htmlFor={`nch-${key}`}>{label}</label>
+                <select id={`nch-${key}`} className="sel" value={form[key] ?? ""} onChange={(e) => change({ [key]: e.target.value || null })}>
+                  <option value="">Not posted</option>
+                  {saved.channels.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      #{c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
           </div>
           <div className={cx("fld", error && "bad")}>
             <label htmlFor="ntm">Message</label>

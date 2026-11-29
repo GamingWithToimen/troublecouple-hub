@@ -21,6 +21,13 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
 
     public async Task HandleAsync(DiscordGatewayEvent e, CancellationToken cancellationToken)
     {
+        // TC Bot may sit in other servers too (an earlier connect, a wrong pick): only the connected one counts (review I4).
+        var connected = await db.Integrations.AsNoTracking().Where(i => i.Provider == Domain.Integrations.Providers.Discord).Select(i => i.ExternalAccountId).FirstOrDefaultAsync(cancellationToken);
+        if (e.GuildId is not null && e.GuildId != connected)
+        {
+            return;
+        }
+
         var zone = await db.Workspaces.AsNoTracking().Select(w => w.TimeZone).FirstAsync(cancellationToken);
         tracker.Record(e, WorkspaceTime.ToLocal(e.At, zone).Date);
         switch (e)
@@ -62,7 +69,7 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
             return;
         }
 
-        await DiscordConnection.GuardAsync(db, () => discord.DeleteMessageAsync(m.ChannelId, m.MessageId, cancellationToken), cancellationToken);
+        await DiscordConnection.GuardAsync(db, discord, () => discord.DeleteMessageAsync(m.ChannelId, m.MessageId, cancellationToken), cancellationToken);
         tracker.Forget(m.At, m.ChannelId);
         // No message text in the log (D17), only where and whose.
         db.AuditLog.Add(AuditLogEntry.Record(null, "discord.caps_deleted", clock.GetUtcNow(), "discord_channel", m.ChannelId, JsonSerializer.Serialize(new { author = m.AuthorName })));
@@ -84,7 +91,7 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
         }
 
         var guildId = await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
-        await DiscordConnection.GuardAsync(db, () => discord.PauseInvitesAsync(guildId, now + RaidLock, cancellationToken), cancellationToken);
+        await DiscordConnection.GuardAsync(db, discord, () => discord.PauseInvitesAsync(guildId, now + RaidLock, cancellationToken), cancellationToken);
         db.AuditLog.Add(AuditLogEntry.Record(null, "discord.raid_locked", now, "discord_guild", guildId));
         var log = await db.DiscordNotificationSettings.AsNoTracking().Select(s => s.LogChannelId).SingleAsync(cancellationToken);
         if (log is not null)

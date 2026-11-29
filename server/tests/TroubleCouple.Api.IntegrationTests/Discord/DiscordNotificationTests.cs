@@ -307,6 +307,8 @@ public sealed class DiscordNotificationTests(PostgresFixture db) : IAsyncLifetim
     public async Task A_clip_passing_1000_views_is_announced_once()
     {
         var id = await AddClip(views: 900);
+        // Only clips the team published are announced (review C1).
+        await Sql($"UPDATE clips SET hub_status = 'published' WHERE id = '{id}'");
         var slug = await Db(c => c.Clips.Where(x => x.Id == id).Select(x => x.TwitchId).SingleAsync());
         string Clips(int views) => "{\"data\":[{\"id\":\"" + slug + "\",\"url\":\"https://clips.twitch.tv/QuotaOrDivorce\",\"creator_name\":\"pixelpanda_\",\"title\":\"Quota or divorce\",\"view_count\":" + views + ",\"created_at\":\"2026-11-28T11:50:00Z\",\"thumbnail_url\":\"https://clips.test/thumb.jpg\",\"duration\":28}]}";
         _factory.Twitch.On("GET api.twitch.tv/helix/clips", HttpStatusCode.OK, Clips(1040)).On("GET api.twitch.tv/helix/clips", HttpStatusCode.OK, Clips(1100));

@@ -19,7 +19,7 @@ public sealed class FakeDiscordGateway : IDiscordGateway
 
     public event Func<DiscordGatewayEvent, Task>? Received;
 
-    public Task StartAsync(string botToken, CancellationToken cancellationToken)
+    public Task StartAsync(string botToken, string guildId, CancellationToken cancellationToken)
     {
         StartedWith = botToken;
         Starts++;

@@ -64,8 +64,8 @@ public sealed class DiscordAnnouncementHandler(IAppDbContext db, IDiscordApi dis
         }
 
         var mention = DiscordMention.Parse(a.Mention);
-        var outgoing = new DiscordOutgoingMessage(mention.Text, new DiscordEmbed(null, a.Message, null, null), mention);
-        var id = await DiscordConnection.GuardAsync(db, () => discord.PostMessageAsync(a.ChannelId, outgoing, cancellationToken), cancellationToken);
+        var outgoing = new DiscordOutgoingMessage(mention.Text, new DiscordEmbed(null, a.Message, null, null), mention, Nonce: DiscordConnection.Nonce(a.Id));
+        var id = await DiscordConnection.GuardAsync(db, discord, () => discord.PostMessageAsync(a.ChannelId, outgoing, cancellationToken), cancellationToken);
         a.MarkPosted(id, clock.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
     }

@@ -114,6 +114,18 @@ public sealed class Integration : IAuditable
 
     public void MarkSynced(DateTimeOffset now) => LastSyncAt = now;
 
+    /// <summary>The provider answered again (Discord refresh): an error state ends, a disconnect stays.</summary>
+    public void MarkReachable(DateTimeOffset now)
+    {
+        LastSyncAt = now;
+        if (State == IntegrationStates.Error)
+        {
+            State = IntegrationStates.Connected;
+            LastErrorCode = null;
+            LastErrorMessage = null;
+        }
+    }
+
     /// <summary>
     /// Decision D16: the hub shows "Not connected" at once, but the token is revoked only after the Undo window,
     /// so it stays stored until <see cref="ClearTokens"/>.

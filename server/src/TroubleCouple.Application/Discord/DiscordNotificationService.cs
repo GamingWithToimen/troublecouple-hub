@@ -17,10 +17,13 @@ public sealed record DiscordOptionDto(string Id, string Name);
 
 public sealed record DiscordNotificationsDto(
     bool OnGoLive, bool OnScheduleChange, bool OnClipViews, bool OnRaid, string? GoLiveChannelId, string Mention, string Template, string WelcomeTemplate,
-    string? LogChannelId, IReadOnlyList<DiscordOptionDto> Channels, IReadOnlyList<DiscordOptionDto> Roles);
+    string? LogChannelId, IReadOnlyList<DiscordOptionDto> Channels, IReadOnlyList<DiscordOptionDto> Roles,
+    string? ScheduleChannelId = null, string? ClipChannelId = null, string? WelcomeChannelId = null);
 
+/// <summary>Every channel can be chosen (review I7); the defaults come from the B6 names.</summary>
 public sealed record DiscordNotificationsRequest(
-    bool OnGoLive, bool OnScheduleChange, bool OnClipViews, bool OnRaid, string? GoLiveChannelId, string? Mention, string? Template, string? WelcomeTemplate);
+    bool OnGoLive, bool OnScheduleChange, bool OnClipViews, bool OnRaid, string? GoLiveChannelId, string? Mention, string? Template, string? WelcomeTemplate,
+    string? ScheduleChannelId = null, string? ClipChannelId = null, string? WelcomeChannelId = null, string? LogChannelId = null);
 
 public sealed record DiscordTestRequest(string? Template);
 
@@ -44,15 +47,20 @@ public sealed class DiscordNotificationService(IAppDbContext db, IMediaStore med
             .OrderBy(c => c.Position).Select(c => new DiscordOptionDto(c.ChannelId, c.Name)).ToListAsync(cancellationToken);
         var roles = await db.DiscordRoles.AsNoTracking().Where(r => !r.Managed || r.SyncedWithTwitch)
             .OrderByDescending(r => r.Position).Select(r => new DiscordOptionDto(r.RoleId, r.Name)).ToListAsync(cancellationToken);
-        return new DiscordNotificationsDto(s.OnGoLive, s.OnScheduleChange, s.OnClipViews, s.OnRaid, s.GoLiveChannelId, s.Mention, s.Template, s.WelcomeTemplate, s.LogChannelId, channels, roles);
+        return new DiscordNotificationsDto(
+            s.OnGoLive, s.OnScheduleChange, s.OnClipViews, s.OnRaid, s.GoLiveChannelId, s.Mention, s.Template, s.WelcomeTemplate, s.LogChannelId, channels, roles,
+            s.ScheduleChannelId, s.ClipChannelId, s.WelcomeChannelId);
     }
 
     public async Task<DiscordNotificationsDto> SaveAsync(DiscordNotificationsRequest r, Guid userId, CancellationToken cancellationToken)
     {
         await DiscordConnectService.ConnectedGuildAsync(db, cancellationToken);
-        if (r.GoLiveChannelId is { Length: > 0 } channelId && !await db.DiscordChannels.AnyAsync(c => c.ChannelId == channelId, cancellationToken))
+        foreach (var (field, id) in new[] { ("goLiveChannelId", r.GoLiveChannelId), ("scheduleChannelId", r.ScheduleChannelId), ("clipChannelId", r.ClipChannelId), ("welcomeChannelId", r.WelcomeChannelId), ("logChannelId", r.LogChannelId) })
         {
-            throw new DomainValidationException("goLiveChannelId", "Pick a channel");
+            if (id is { Length: > 0 } channelId && !await db.DiscordChannels.AnyAsync(c => c.ChannelId == channelId, cancellationToken))
+            {
+                throw new DomainValidationException(field, "Pick a channel");
+            }
         }
 
         var mention = r.Mention ?? DiscordMention.None;
@@ -62,7 +70,9 @@ public sealed class DiscordNotificationService(IAppDbContext db, IMediaStore med
         }
 
         var settings = await db.DiscordNotificationSettings.SingleAsync(cancellationToken);
-        settings.Update(new DiscordNotificationUpdate(r.OnGoLive, r.OnScheduleChange, r.OnClipViews, r.OnRaid, r.GoLiveChannelId, mention, r.Template ?? string.Empty, r.WelcomeTemplate ?? string.Empty));
+        settings.Update(new DiscordNotificationUpdate(
+            r.OnGoLive, r.OnScheduleChange, r.OnClipViews, r.OnRaid, r.GoLiveChannelId, mention, r.Template ?? string.Empty, r.WelcomeTemplate ?? string.Empty,
+            r.ScheduleChannelId, r.ClipChannelId, r.WelcomeChannelId, r.LogChannelId));
         db.AuditLog.Add(AuditLogEntry.Record(userId, "discord.notifications_changed", clock.GetUtcNow(), "discord_bot"));
         await db.SaveChangesAsync(cancellationToken);
         return await GetAsync(cancellationToken);
@@ -161,16 +171,25 @@ public sealed class DiscordNotificationService(IAppDbContext db, IMediaStore med
         db.OutboxMessages.Add(ClipPost(channel, clip, string.Empty));
     }
 
-    /// <summary>"When a clip gets 1,000 views": once per clip. Not saved here.</summary>
+    /// <summary>
+    /// "When a clip gets 1,000 views": once per clip, and only for clips the team published while Discord is connected.
+    /// The milestone is marked either way, so connecting later or publishing later never floods the channel (review C1).
+    /// Not saved here.
+    /// </summary>
     public async Task QueueMilestoneAsync(Clip clip, CancellationToken cancellationToken)
     {
-        if (clip.ViewCount < ViewsMilestone || clip.ViewsMilestoneNotifiedAt is not null || !await ConnectedAsync(cancellationToken))
+        if (clip.ViewCount < ViewsMilestone || clip.ViewsMilestoneNotifiedAt is not null)
+        {
+            return;
+        }
+
+        clip.MarkMilestoneNotified(clock.GetUtcNow());
+        if (clip.HubStatus != ClipStatuses.Published || !await ConnectedAsync(cancellationToken))
         {
             return;
         }
 
         var s = await db.DiscordNotificationSettings.AsNoTracking().SingleAsync(cancellationToken);
-        clip.MarkMilestoneNotified(clock.GetUtcNow());
         if (!s.OnClipViews || s.ClipChannelId is null)
         {
             return;

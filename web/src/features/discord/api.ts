@@ -77,11 +77,14 @@ export interface DiscordNotifications {
   template: string;
   welcomeTemplate: string;
   logChannelId: string | null;
+  scheduleChannelId: string | null;
+  clipChannelId: string | null;
+  welcomeChannelId: string | null;
   channels: DiscordOption[];
   roles: DiscordOption[];
 }
 
-export type DiscordNotificationsInput = Omit<DiscordNotifications, "channels" | "roles" | "logChannelId">;
+export type DiscordNotificationsInput = Omit<DiscordNotifications, "channels" | "roles">;
 
 export interface DiscordModeration {
   automodFilter: boolean;

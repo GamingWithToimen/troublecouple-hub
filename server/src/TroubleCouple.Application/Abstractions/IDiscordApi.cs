@@ -20,7 +20,8 @@ public sealed record DiscordEmbed(string? Title, string? Description, string? Ur
 
 public sealed record DiscordAttachment(string FileName, Func<Stream> Open);
 
-public sealed record DiscordOutgoingMessage(string Content, DiscordEmbed? Embed, DiscordMention Mention, DiscordAttachment? File = null);
+/// <param name="Nonce">At most 25 characters; with it Discord refuses a second post of the same message (a retry after a lost answer).</param>
+public sealed record DiscordOutgoingMessage(string Content, DiscordEmbed? Embed, DiscordMention Mention, DiscordAttachment? File = null, string? Nonce = null);
 
 /// <summary>An AutoMod rule as the hub creates it (integrations.md §2.4).</summary>
 public sealed record DiscordAutoModRule(

@@ -30,10 +30,16 @@ public static class DiscordPosts
     public static string Write<T>(T payload) => JsonSerializer.Serialize(payload, Json);
 }
 
-/// <summary>Shared by every Discord outbox handler: a 401/403 "Missing Access" turns the integration amber.</summary>
+/// <summary>
+/// Shared by every Discord call that writes: a 401 / 403 "Missing Access" turns the integration amber only when the
+/// server itself is out of reach. Discord answers 50001 for one channel the bot cannot see too; that is a channel
+/// problem with its own sentence, and the bot keeps running (review I1).
+/// </summary>
 public static class DiscordConnection
 {
-    public static async Task<T> GuardAsync<T>(IAppDbContext db, Func<Task<T>> work, CancellationToken cancellationToken)
+    public const string ChannelHidden = "TC Bot cannot see this channel. Give TC Bot access to it in Discord, or pick another channel.";
+
+    public static async Task<T> GuardAsync<T>(IAppDbContext db, IDiscordApi discord, Func<Task<T>> work, CancellationToken cancellationToken)
     {
         try
         {
@@ -41,10 +47,15 @@ public static class DiscordConnection
         }
         catch (DiscordNotConnectedException e)
         {
-            var discord = await db.Integrations.SingleOrDefaultAsync(i => i.Provider == Providers.Discord, cancellationToken);
-            if (discord is { State: IntegrationStates.Connected })
+            var integration = await db.Integrations.SingleOrDefaultAsync(i => i.Provider == Providers.Discord, cancellationToken);
+            if (integration?.ExternalAccountId is { } guildId && await ReachableAsync(discord, guildId, cancellationToken))
             {
-                discord.MarkError("bot_access_lost", e.Message);
+                throw new DiscordApiException(403, ChannelHidden);
+            }
+
+            if (integration is { State: IntegrationStates.Connected })
+            {
+                integration.MarkError("bot_access_lost", e.Message);
                 await db.SaveChangesAsync(cancellationToken);
             }
 
@@ -52,12 +63,29 @@ public static class DiscordConnection
         }
     }
 
-    public static Task GuardAsync(IAppDbContext db, Func<Task> work, CancellationToken cancellationToken) =>
-        GuardAsync(db, async () =>
+    public static Task GuardAsync(IAppDbContext db, IDiscordApi discord, Func<Task> work, CancellationToken cancellationToken) =>
+        GuardAsync(db, discord, async () =>
         {
             await work();
             return true;
         }, cancellationToken);
+
+    private static async Task<bool> ReachableAsync(IDiscordApi discord, string guildId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await discord.GetGuildAsync(guildId, cancellationToken);
+            return true;
+        }
+        catch (Exception e) when (e is DiscordNotConnectedException or DiscordApiException)
+        {
+            // Only a server that answers counts as reachable.
+            return false;
+        }
+    }
+
+    /// <summary>A Discord nonce (at most 25 characters) from an outbox message id: a retry after a lost answer is not posted twice.</summary>
+    public static string Nonce(Guid id) => Convert.ToBase64String(id.ToByteArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }
 
 /// <summary>Posts one bot message (go-live, raid, clip feed, share, test, welcome) in the outbox (ADR-003).</summary>
@@ -75,8 +103,8 @@ public sealed class DiscordPostHandler(IAppDbContext db, IDiscordApi discord, IM
             file = new DiscordAttachment(SafeFileName(title) + ".mp4", () => File.OpenRead(path));
         }
 
-        var outgoing = new DiscordOutgoingMessage(post.Content, post.Embed, DiscordMention.Parse(post.Mention), file);
-        await DiscordConnection.GuardAsync(db, () => discord.PostMessageAsync(post.ChannelId, outgoing, cancellationToken), cancellationToken);
+        var outgoing = new DiscordOutgoingMessage(post.Content, post.Embed, DiscordMention.Parse(post.Mention), file, DiscordConnection.Nonce(message.Id));
+        await DiscordConnection.GuardAsync(db, discord, () => discord.PostMessageAsync(post.ChannelId, outgoing, cancellationToken), cancellationToken);
     }
 
     private static string SafeFileName(string title)

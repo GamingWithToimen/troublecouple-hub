@@ -46,8 +46,21 @@ public sealed class DiscordConnectService(IAppDbContext db, IDiscordApi discord,
         integration.ConnectServer(guildId, name, userId, now);
         db.AuditLog.Add(AuditLogEntry.Record(userId, "integration.connected", now, "integration", Providers.Discord, JsonSerializer.Serialize(new { guildId, name })));
         await db.SaveChangesAsync(cancellationToken);
-        await refresh.ApplyDefaultsAsync(cancellationToken);
+        await refresh.ApplyDefaultsAsync(cancellationToken, includeMention: true);
         return name;
+    }
+
+    /// <summary>The bot ended up in a server the team did not choose: remove it again (best effort).</summary>
+    public async Task LeaveWrongServerAsync(string guildId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await discord.LeaveGuildAsync(guildId, cancellationToken);
+        }
+        catch (Exception e) when (e is DiscordApiException or DiscordNotConnectedException)
+        {
+            // Nothing more to do; the team can remove it in Discord.
+        }
     }
 
     public async Task DisconnectAsync(Guid userId, bool leaveServer, CancellationToken cancellationToken)
@@ -74,8 +87,8 @@ public sealed class DiscordConnectService(IAppDbContext db, IDiscordApi discord,
         var guildId = await ConnectedGuildAsync(db, cancellationToken);
         try
         {
-            await DiscordConnection.GuardAsync(db, () => refresh.RefreshAsync(guildId, cancellationToken), cancellationToken);
-            await refresh.ApplyDefaultsAsync(cancellationToken, fillOnly: true);
+            await DiscordConnection.GuardAsync(db, discord, () => refresh.RefreshAsync(guildId, cancellationToken), cancellationToken);
+            await refresh.ApplyDefaultsAsync(cancellationToken);
         }
         catch (DiscordNotConnectedException e)
         {

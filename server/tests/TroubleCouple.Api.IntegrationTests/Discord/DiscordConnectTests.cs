@@ -168,7 +168,7 @@ public sealed class DiscordConnectTests(PostgresFixture db) : IAsyncLifetime
 
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<TroubleCouple.Application.Discord.DiscordRefreshService>().ApplyDefaultsAsync(CancellationToken.None, fillOnly: true);
+            await scope.ServiceProvider.GetRequiredService<TroubleCouple.Application.Discord.DiscordRefreshService>().ApplyDefaultsAsync(CancellationToken.None);
         }
 
         var settings = await Db(c => c.DiscordNotificationSettings.AsNoTracking().SingleAsync());

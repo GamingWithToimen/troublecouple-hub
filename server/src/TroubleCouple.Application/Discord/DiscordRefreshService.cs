@@ -85,7 +85,7 @@ public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord,
         settings.Forget([.. channels.Select(c => c.Id)], [.. roles.Select(r => r.Id)]);
 
         var integration = await db.Integrations.SingleOrDefaultAsync(i => i.Provider == Providers.Discord, cancellationToken);
-        integration?.MarkSynced(now);
+        integration?.MarkReachable(now);
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -97,23 +97,25 @@ public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord,
         new string([.. name.ToLowerInvariant().Replace(' ', '-').Where(c => char.IsAsciiLetterOrDigit(c) || c == '-')]).Trim('-');
 
     /// <summary>B6 defaults: channels found by name, the "Stream Pings" role as the go-live mention.</summary>
-    /// <param name="fillOnly">On a refresh: fill only empty channels and keep the mention the team chose.</param>
-    public async Task ApplyDefaultsAsync(CancellationToken cancellationToken, bool fillOnly = false)
+    /// <summary>
+    /// B6 defaults: channels found by name fill only the settings that are still empty, so a reconnect or a refresh never
+    /// overwrites what the team chose (review I2). On connect the "Stream Pings" role becomes the mention while it is "none".
+    /// </summary>
+    public async Task ApplyDefaultsAsync(CancellationToken cancellationToken, bool includeMention = false)
     {
         var channels = await db.DiscordChannels.AsNoTracking().Where(c => c.Type != DiscordChannelTypes.Category && c.Type != DiscordChannelTypes.Voice).ToListAsync(cancellationToken);
         string? Find(string name) => channels.FirstOrDefault(c => Plain(c.Name) == name)?.ChannelId;
         var settings = await db.DiscordNotificationSettings.SingleAsync(cancellationToken);
-        if (fillOnly)
+        settings.FillChannels(Find(GoLiveChannel), Find(ScheduleChannel), Find(ClipChannel), Find(WelcomeChannel), Find(LogChannel));
+        if (includeMention && settings.Mention == DiscordMention.None)
         {
-            settings.FillChannels(Find(GoLiveChannel), Find(ScheduleChannel), Find(ClipChannel), Find(WelcomeChannel), Find(LogChannel));
-            await db.SaveChangesAsync(cancellationToken);
-            return;
+            var roles = await db.DiscordRoles.AsNoTracking().Select(r => new { r.RoleId, r.Name }).ToListAsync(cancellationToken);
+            if (roles.FirstOrDefault(r => Plain(r.Name) == Plain(PingRole)) is { } pings)
+            {
+                settings.SetMention(DiscordMention.RolePrefix + pings.RoleId);
+            }
         }
 
-        settings.SetChannels(Find(GoLiveChannel), Find(ScheduleChannel), Find(ClipChannel), Find(WelcomeChannel), Find(LogChannel));
-        var roles = await db.DiscordRoles.AsNoTracking().Select(r => new { r.RoleId, r.Name }).ToListAsync(cancellationToken);
-        var pings = roles.FirstOrDefault(r => Plain(r.Name) == Plain(PingRole))?.RoleId;
-        settings.SetMention(pings is null ? DiscordMention.None : DiscordMention.RolePrefix + pings);
         await db.SaveChangesAsync(cancellationToken);
     }
 }

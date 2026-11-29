@@ -210,6 +210,12 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
                 ["roles"] = new JsonArray([.. message.Mention.AllowedRoles.Select(r => (JsonNode)r)]),
             },
         };
+        if (message.Nonce is { } nonce)
+        {
+            payload["nonce"] = nonce;
+            payload["enforce_nonce"] = true;
+        }
+
         if (message.Embed is { } e)
         {
             var embed = new JsonObject();
@@ -290,6 +296,11 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
+            throw new DiscordApiException(0, "Discord did not answer in time");
+        }
+        catch (Polly.Timeout.TimeoutRejectedException)
+        {
+            // A transient failure: the outbox tries again, and the nonce keeps a post from appearing twice.
             throw new DiscordApiException(0, "Discord did not answer in time");
         }
     }
