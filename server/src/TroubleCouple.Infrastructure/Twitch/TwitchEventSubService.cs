@@ -97,6 +97,12 @@ public sealed partial class TwitchEventSubService(
             case "channel.update":
                 await live.ChannelUpdatedAsync(Text(e, "title"), Text(e, "category_id"), Text(e, "category_name"), cancellationToken);
                 break;
+            case "channel.raid":
+                // Outgoing raids only (the subscription's condition is from_broadcaster_user_id).
+                await scope.ServiceProvider.GetRequiredService<Application.Discord.DiscordNotificationService>().QueueRaidAsync(
+                    Text(e, "to_broadcaster_user_name") ?? "a friend", Text(e, "to_broadcaster_user_login") ?? string.Empty,
+                    e.TryGetProperty("viewers", out var viewers) ? viewers.GetInt32() : 0, cancellationToken);
+                break;
         }
     }
 
@@ -114,6 +120,7 @@ public sealed partial class TwitchEventSubService(
             ("channel.update", "2", self),
             ("channel.follow", "2", new() { ["broadcaster_user_id"] = broadcaster, ["moderator_user_id"] = broadcaster }),
             ("channel.chat.message", "1", new() { ["broadcaster_user_id"] = broadcaster, ["user_id"] = broadcaster }),
+            ("channel.raid", "1", new() { ["from_broadcaster_user_id"] = broadcaster }),
         ];
         foreach (var (type, version, condition) in subscriptions)
         {

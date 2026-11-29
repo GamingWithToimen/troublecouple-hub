@@ -232,6 +232,8 @@ public sealed class Broadcast : Entity, IAuditable
             TwitchStreamId = twitchStreamId,
             ActualStartedAt = startedAt,
             CreatedByUserId = byUserId,
+            // An unplanned stream still gets the go-live alert (the plan's switch only exists for planned ones).
+            PostDiscordAlert = true,
         };
     }
 

@@ -60,7 +60,7 @@ public sealed class ClipSyncTests(PostgresFixture db) : IAsyncLifetime
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var sp = scope.ServiceProvider;
-        return await work(new ClipSyncService(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<ITwitchApi>(), _factory.Clock, _notifier));
+        return await work(new ClipSyncService(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<ITwitchApi>(), _factory.Clock, _notifier, sp.GetRequiredService<TroubleCouple.Application.Discord.DiscordNotificationService>()));
     }
 
     private static string Clip(string id, string createdAt, int views, string gameId = "1234", string title = "Quota or divorce") =>

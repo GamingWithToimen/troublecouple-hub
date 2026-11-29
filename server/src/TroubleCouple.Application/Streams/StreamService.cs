@@ -72,7 +72,7 @@ public sealed class StreamService(IAppDbContext db, TimeProvider clock)
         db.Streams.Add(stream);
         await MarkCategoryUsedAsync(details.CategoryId, now, cancellationToken);
         await QueueUpsertAsync(stream, now, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveAsync(cancellationToken);
         return await ToDtoAsync(stream, cancellationToken);
     }
 
@@ -243,6 +243,12 @@ public sealed class StreamService(IAppDbContext db, TimeProvider clock)
 
     private async Task SaveAsync(CancellationToken cancellationToken)
     {
+        // Whatever changes the Twitch schedule also refreshes the #stream-schedule post on Discord.
+        if (db.OutboxMessages.Local.Any(m => m.Type.StartsWith("twitch.schedule.", StringComparison.Ordinal)))
+        {
+            await Discord.DiscordSchedule.QueueAsync(db, clock.GetUtcNow(), cancellationToken);
+        }
+
         try
         {
             await db.SaveChangesAsync(cancellationToken);

@@ -10,7 +10,7 @@ namespace TroubleCouple.Api.Controllers;
 [ApiController]
 [Route("api/discord")]
 [Authorize(Policy = Permissions.DiscordRead)]
-public sealed class DiscordController(DiscordService discord) : ControllerBase
+public sealed class DiscordController(DiscordService discord, DiscordNotificationService notifications) : ControllerBase
 {
     [HttpGet("server")]
     public Task<DiscordServerDto> Server(CancellationToken ct) => discord.ServerAsync(ct);
@@ -26,6 +26,18 @@ public sealed class DiscordController(DiscordService discord) : ControllerBase
 
     [HttpGet("roles")]
     public Task<IReadOnlyList<DiscordRoleDto>> Roles(CancellationToken ct) => discord.RolesAsync(ct);
+
+    [HttpGet("notifications")]
+    public Task<DiscordNotificationsDto> Notifications(CancellationToken ct) => notifications.GetAsync(ct);
+
+    [HttpPut("notifications")]
+    [Authorize(Policy = Permissions.DiscordWrite)]
+    public Task<DiscordNotificationsDto> SaveNotifications(DiscordNotificationsRequest request, CancellationToken ct) => notifications.SaveAsync(request, User.UserId(), ct);
+
+    /// <summary>Send test: posts the (unsaved) template in the bot log channel.</summary>
+    [HttpPost("notifications/test")]
+    [Authorize(Policy = Permissions.DiscordWrite)]
+    public async Task<IActionResult> Test(DiscordTestRequest request, CancellationToken ct) => Accepted(await notifications.TestAsync(request, ct));
 
     [HttpGet("bot")]
     public Task<DiscordBotDto> Bot(CancellationToken ct) => discord.BotAsync(ct);

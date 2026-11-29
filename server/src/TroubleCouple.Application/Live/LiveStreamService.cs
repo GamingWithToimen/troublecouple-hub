@@ -6,7 +6,7 @@ using TroubleCouple.Domain.Streams;
 namespace TroubleCouple.Application.Live;
 
 /// <summary>Turns Twitch's live events into streams, samples and stats (integrations.md §1.3–1.4, decision D10).</summary>
-public sealed class LiveStreamService(IAppDbContext db, ITwitchApi twitch, IHubUsers users, LiveTracker tracker, ILiveNotifier notifier, TimeProvider clock)
+public sealed class LiveStreamService(IAppDbContext db, ITwitchApi twitch, IHubUsers users, LiveTracker tracker, ILiveNotifier notifier, Discord.DiscordNotificationService discord, TimeProvider clock)
 {
     /// <summary>stream.online, or reconciliation finding the channel live.</summary>
     public async Task OnlineAsync(string twitchStreamId, DateTimeOffset startedAt, CancellationToken cancellationToken)
@@ -42,6 +42,7 @@ public sealed class LiveStreamService(IAppDbContext db, ITwitchApi twitch, IHubU
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await discord.QueueGoLiveAsync(stream, live?.CategoryName, cancellationToken);
         tracker.SetLive(await StateAsync(stream, live?.ViewerCount ?? 0, cancellationToken));
         await notifier.LiveStatusChangedAsync(cancellationToken);
     }

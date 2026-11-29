@@ -69,7 +69,7 @@ public sealed class EventSubTests(PostgresFixture db) : IAsyncLifetime
         await EventSub.HandleMessageAsync("""{"metadata":{"message_id":"w1","message_type":"session_welcome"},"payload":{"session":{"id":"session-1","keepalive_timeout_seconds":10}}}""", CancellationToken.None);
 
         var types = _factory.Twitch.Calls.Where(c => c.Route == Subscriptions).Select(c => System.Text.Json.JsonDocument.Parse(c.Body!).RootElement.GetProperty("type").GetString()).ToList();
-        types.ShouldBe(["stream.online", "stream.offline", "channel.update", "channel.follow", "channel.chat.message"], ignoreOrder: true);
+        types.ShouldBe(["stream.online", "stream.offline", "channel.update", "channel.follow", "channel.chat.message", "channel.raid"], ignoreOrder: true);
         _factory.Twitch.Calls.ShouldContain(c => c.Route == Streams);
         EventSub.KeepaliveTimeout.ShouldBe(TimeSpan.FromSeconds(10));
     }
