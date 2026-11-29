@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddSingleton<Discord.DiscordActivityTracker>();
         services.AddScoped<Discord.DiscordEventHandler>();
         services.AddScoped<Discord.DiscordStatsService>();
+        services.AddScoped<Discord.DiscordHistoryService>();
         services.AddScoped<Discord.DiscordService>();
         services.AddScoped<Discord.DiscordNotificationService>();
         services.AddScoped<IOutboxHandler, Discord.DiscordScheduleHandler>();

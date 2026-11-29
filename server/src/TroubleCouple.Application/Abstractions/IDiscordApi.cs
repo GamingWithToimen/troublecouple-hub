@@ -41,6 +41,9 @@ public interface IDiscordApi
     /// <summary>Members per role id; null when Discord does not offer the count (the gateway cache is used then).</summary>
     Task<IReadOnlyDictionary<string, int>?> GetRoleMemberCountsAsync(string guildId, CancellationToken cancellationToken);
 
+    /// <summary>When each message in a channel after <paramref name="after"/> was sent (history; needs Read Message History).</summary>
+    Task<IReadOnlyList<DateTimeOffset>> GetMessageTimesAsync(string channelId, DateTimeOffset after, CancellationToken cancellationToken);
+
     Task<string> PostMessageAsync(string channelId, DiscordOutgoingMessage message, CancellationToken cancellationToken);
 
     Task EditMessageAsync(string channelId, string messageId, DiscordOutgoingMessage message, CancellationToken cancellationToken);

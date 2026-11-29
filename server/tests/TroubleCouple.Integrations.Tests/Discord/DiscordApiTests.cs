@@ -108,4 +108,23 @@ public sealed class DiscordApiTests
         body.ShouldContain("redirect_uri=http%3A%2F%2Flocalhost%2Fcb");
         _http.Sent[0].Request.Headers.Authorization!.Scheme.ShouldBe("Basic");
     }
+
+    [Fact]
+    public async Task Channel_history_pages_after_a_time_until_a_short_page()
+    {
+        var after = new DateTimeOffset(2026, 11, 27, 23, 0, 0, TimeSpan.Zero);
+        var first = (ulong)(after.ToUnixTimeMilliseconds() - 1420070400000) << 22;
+        // Discord answers newest first; the next page starts after the highest id.
+        var page1 = string.Join(",", Enumerable.Range(1, 100).Reverse().Select(i => $$"""{"id":"{{first + (ulong)i}}","timestamp":"2026-11-28T10:{{i % 60:00}}:00+00:00"}"""));
+        _http.Reply(HttpStatusCode.OK, $"[{page1}]");
+        _http.Reply(HttpStatusCode.OK, $$"""[{"id":"{{first + 102}}","timestamp":"2026-11-28T12:00:00.123000+00:00"},{"id":"{{first + 101}}","timestamp":"2026-11-28T11:00:00+00:00"}]""");
+
+        var stamps = await Api().GetMessageTimesAsync("9", after, CancellationToken.None);
+
+        stamps.Count.ShouldBe(102);
+        stamps.Max().ShouldBe(new DateTimeOffset(2026, 11, 28, 12, 0, 0, 123, TimeSpan.Zero));
+        _http.Sent.Count.ShouldBe(2);
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe($"https://discord.com/api/v10/channels/9/messages?after={first}&limit=100");
+        _http.Sent[1].Request.RequestUri!.Query.ShouldBe($"?after={first + 100}&limit=100");
+    }
 }

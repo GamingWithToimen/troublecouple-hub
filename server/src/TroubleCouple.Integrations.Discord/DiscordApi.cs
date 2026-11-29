@@ -58,6 +58,26 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
         }
     }
 
+    public async Task<IReadOnlyList<DateTimeOffset>> GetMessageTimesAsync(string channelId, DateTimeOffset after, CancellationToken cancellationToken)
+    {
+        const int PageSize = 100;
+        var cursor = (ulong)Math.Max(0, (after - DiscordEpoch).Ticks / TimeSpan.TicksPerMillisecond) << 22;
+        var times = new List<DateTimeOffset>();
+        while (true)
+        {
+            var page = await GetAsync<List<MessageJson>>(
+                $"channels/{channelId}/messages?after={cursor.ToString(CultureInfo.InvariantCulture)}&limit={PageSize}", cancellationToken);
+            times.AddRange(page.Select(m => m.Timestamp));
+            if (page.Count < PageSize)
+            {
+                return times;
+            }
+
+            // Discord answers newest first; the next page starts after the highest id of this one.
+            cursor = page.Max(m => ulong.Parse(m.Id, CultureInfo.InvariantCulture));
+        }
+    }
+
     public async Task<string> PostMessageAsync(string channelId, DiscordOutgoingMessage message, CancellationToken cancellationToken)
     {
         using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, $"channels/{channelId}/messages") { Content = MessageContent(message) }, cancellationToken);
@@ -370,6 +390,8 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
     }
 
     private sealed record IdJson(string Id);
+
+    private sealed record MessageJson(string Id, DateTimeOffset Timestamp);
 
     private sealed record ErrorJson(string? Message, int? Code, double? RetryAfter);
 

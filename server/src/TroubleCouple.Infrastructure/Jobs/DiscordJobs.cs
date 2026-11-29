@@ -50,6 +50,7 @@ public sealed partial class DiscordJobs(
             if (tick % 5 == 0)
             {
                 await SafelyAsync("refresh", RefreshAsync, stoppingToken);
+                await SafelyAsync("history", RecountTodayAsync, stoppingToken);
             }
         }
     }
@@ -91,6 +92,9 @@ public sealed partial class DiscordJobs(
 
                 await gateway.StartAsync(token!, guildId!, cancellationToken);
                 _running = true;
+
+                // Messages sent while the bot was off still count: recount the 14 days the Overview chart shows.
+                await SafelyAsync("history", ct => WithScope<DiscordHistoryService>(h => h.RecountAsync(14, ct)), cancellationToken);
             }
             else if (!wanted && _running)
             {
@@ -142,7 +146,13 @@ public sealed partial class DiscordJobs(
     private DateOnly? _lastDay;
 
     /// <summary>The 5-minute refresh, run now.</summary>
-    public Task RefreshNowAsync(CancellationToken cancellationToken) => SafelyAsync("refresh", RefreshAsync, cancellationToken);
+    public async Task RefreshNowAsync(CancellationToken cancellationToken)
+    {
+        await SafelyAsync("refresh", RefreshAsync, cancellationToken);
+        await SafelyAsync("history", RecountTodayAsync, cancellationToken);
+    }
+
+    private Task RecountTodayAsync(CancellationToken cancellationToken) => WithScope<DiscordHistoryService>(h => h.RecountAsync(1, cancellationToken));
 
     private async Task OnReceivedAsync(DiscordGatewayEvent e)
     {
