@@ -74,6 +74,20 @@ public sealed class ClipUploadService(IAppDbContext db, IMediaStore media, IOpti
         return ClipService.ToDto(clip);
     }
 
+    /// <summary>Removes an uploaded clip and its file. Twitch clips stay; the team archives those instead.</summary>
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var clip = await db.Clips.SingleOrDefaultAsync(c => c.Id == id, cancellationToken) ?? throw new NotFoundException("Clip not found");
+        if (clip.Kind != ClipKinds.Upload)
+        {
+            throw new ConflictException("Only uploaded clips can be removed. Archive a Twitch clip to hide it.");
+        }
+
+        db.Clips.Remove(clip);
+        await db.SaveChangesAsync(cancellationToken);
+        media.Delete(clip.Id);
+    }
+
     private static string Size(long bytes) => bytes >= 1024 * 1024 ? $"{bytes / (1024 * 1024)} MB" : $"{Math.Max(1, bytes / 1024)} KB";
 
     private static ValidationException Invalid(string message) => new(new Dictionary<string, string[]> { ["file"] = [message] });

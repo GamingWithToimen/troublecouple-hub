@@ -6,7 +6,7 @@ import { Icon } from "../../components/ui/Icon";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
 import { fd, ft } from "../streams/format";
-import { useClip, useSetClipStatus, type Clip, type ClipStatus } from "./api";
+import { useClip, useDeleteClip, useSetClipStatus, type Clip, type ClipStatus } from "./api";
 import { ClipThumb, byline, clipLength } from "./ClipCard";
 
 const SETTABLE: [ClipStatus, string][] = [
@@ -28,6 +28,8 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
   const toast = useToast();
   const setStatus = useSetClipStatus();
   const [confirming, setConfirming] = useState(false);
+  const remove = useDeleteClip();
+  const [removing, setRemoving] = useState(false);
   const created = new Date(c.createdAt);
   const noun = c.kind === "clip" ? "Clip" : "Highlight";
 
@@ -61,6 +63,18 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
     else apply(status);
   };
 
+  const removeUpload = () =>
+    remove.mutate(c.id, {
+      onSuccess: () => {
+        toast({ kind: "ok", title: "Upload removed", body: "The clip and its file are gone from the hub." });
+        onClose();
+      },
+      onError: (e) => {
+        setRemoving(false);
+        toast({ kind: "err", title: "Could not remove the upload", body: e.message });
+      },
+    });
+
   const copy = async () => {
     try {
       // An upload lives in the hub, so its link is the hub's own (it opens for signed-in team members).
@@ -81,6 +95,11 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
           <Button variant="ghost" className="left" icon="link" iconSize="sm" onClick={() => void copy()}>
             Copy link
           </Button>
+          {c.kind === "upload" && (
+            <Button variant="ghost" icon="trash" iconSize="sm" onClick={() => setRemoving(true)} disabled={remove.isPending}>
+              Remove
+            </Button>
+          )}
           <Button icon="discord" iconSize="sm" disabled title="Connect Discord to share clips">
             Share to Discord
           </Button>
@@ -137,6 +156,24 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
           ))}
         </select>
       </div>
+      {removing && (
+        <Alert
+          tone="warning"
+          title="Remove this upload from the hub?"
+          action={
+            <div className="row" style={{ gap: 8 }}>
+              <Button size="sm" variant="ghost" onClick={() => setRemoving(false)}>
+                Keep it
+              </Button>
+              <Button size="sm" variant="danger" loading={remove.isPending} onClick={removeUpload}>
+                Remove for good
+              </Button>
+            </div>
+          }
+        >
+          The mp4 file is deleted too, so this cannot be undone. Keep a copy if you still need it.
+        </Alert>
+      )}
       {confirming && (
         <Alert
           tone="warning"

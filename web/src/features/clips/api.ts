@@ -73,6 +73,16 @@ export const useSetClipStatus = () => {
   });
 };
 
+/** D31: removes an uploaded clip and its file (Twitch clips are archived instead). */
+export const useDeleteClip = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiSend("DELETE", `/api/clips/${id}`),
+    onSuccess: (_r, id) => client.removeQueries({ queryKey: [...CLIPS, "one", id] }),
+    onSettled: () => client.invalidateQueries({ queryKey: CLIPS }),
+  });
+};
+
 /** Every existing clip of the channel (the sync itself only looks back 48 hours). */
 export const useImportClips = () => {
   const client = useQueryClient();

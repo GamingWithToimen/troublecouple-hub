@@ -295,3 +295,24 @@ test("an uploaded clip plays in the preview", async () => {
   expect(within(dialog).getByText("Uploaded by Tijme", { exact: false })).toBeInTheDocument();
   expect(dialog.querySelector("video")).toHaveAttribute("src", "/api/clips/u1/media");
 });
+
+test("an uploaded clip can be removed after confirming", async () => {
+  const upload = clip({ id: "u1", kind: "upload", title: "Cake fail", creatorName: "Tijme", status: "draft", url: "/api/clips/u1/media", thumbnailUrl: "" });
+  const api = open("/clips?clip=u1", { "GET /api/clips/u1": () => jsonResponse(upload), "DELETE /api/clips/u1": () => new Response(null, { status: 204 }) }, [upload]);
+
+  const dialog = await screen.findByRole("dialog", { name: "Cake fail" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+  expect(api.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Remove for good" }));
+
+  expect(await screen.findByText("Upload removed")).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cake fail" })).not.toBeInTheDocument());
+  expect(api.mock.calls.some(([url, init]) => String(url) === "/api/clips/u1" && init?.method === "DELETE")).toBe(true);
+});
+
+test("twitch clips cannot be removed, only archived", async () => {
+  open("/clips?clip=c1", { "GET /api/clips/c1": () => jsonResponse(clip({})) });
+
+  const dialog = await screen.findByRole("dialog", { name: "Quota or divorce" });
+  expect(within(dialog).queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
+});

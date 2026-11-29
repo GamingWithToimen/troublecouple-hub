@@ -41,6 +41,15 @@ public sealed class ClipsController(ClipService clips, ClipUploadService uploads
         return Created(clip.Url, clip);
     }
 
+    /// <summary>Removes an uploaded clip and its file (D31); Twitch clips answer 409.</summary>
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Permissions.ClipsWrite)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await uploads.DeleteAsync(id, ct);
+        return NoContent();
+    }
+
     /// <summary>Plays an uploaded clip; range requests let the browser seek.</summary>
     [HttpGet("{id:guid}/media")]
     public async Task<IActionResult> Media(Guid id, CancellationToken ct)

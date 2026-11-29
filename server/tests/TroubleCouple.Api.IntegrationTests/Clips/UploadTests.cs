@@ -161,4 +161,42 @@ public sealed class UploadTests(PostgresFixture db) : IAsyncLifetime
 
         (await _client.GetAsync(new Uri($"/api/clips/{id}/media", UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
+    [Fact]
+    public async Task Removing_an_upload_deletes_the_clip_and_its_file()
+    {
+        var url = (await Json(await Upload(Mp4(), "Cake fail.mp4"))).GetProperty("url").GetString()!;
+        var id = Guid.Parse(url.Split('/')[3]);
+        File.Exists(Path.Combine(_factory.MediaRoot, $"{id:N}.mp4")).ShouldBeTrue();
+
+        var response = await _client.DeleteAsync(new Uri($"/api/clips/{id}", UriKind.Relative));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await Db(c => c.Clips.CountAsync())).ShouldBe(0);
+        File.Exists(Path.Combine(_factory.MediaRoot, $"{id:N}.mp4")).ShouldBeFalse();
+        (await _client.GetAsync(new Uri(url, UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_twitch_clip_cannot_be_removed_only_archived()
+    {
+        var id = await Db(async c =>
+        {
+            var clip = Clip.FromTwitch(ClipKinds.Clip, "abc", "Twitch clip", null, null, "x", _factory.Clock.GetUtcNow(), 10, 1, "", "https://clips.twitch.tv/abc", null, null, _factory.Clock.GetUtcNow());
+            c.Clips.Add(clip);
+            await c.SaveChangesAsync();
+            return clip.Id;
+        });
+
+        var response = await _client.DeleteAsync(new Uri($"/api/clips/{id}", UriKind.Relative));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await Json(response)).GetProperty("title").GetString().ShouldBe("Only uploaded clips can be removed. Archive a Twitch clip to hide it.");
+        (await Db(c => c.Clips.CountAsync())).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Removing_a_clip_that_is_gone_is_not_found()
+    {
+        (await _client.DeleteAsync(new Uri($"/api/clips/{Guid.NewGuid()}", UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 }
