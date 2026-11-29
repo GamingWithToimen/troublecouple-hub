@@ -70,12 +70,13 @@ test.describe("Stream Management", () => {
 
 // Phase 6: Content & Clips with the prototype's sample clips. Left out on both sides: game art (drawn from each
 // side's own ids), the card stats (likes and engagement became views in the first 24 h, D5), the header and result
-// counts (the prototype counts its archived clip, which the hub hides) and that archived clip itself (D6).
+// counts (the prototype counts its archived clip, which the hub hides), that archived clip itself (D6) and buttons
+// the hub adds (data-added: Import all from Twitch, Upload).
 test.describe("Content & Clips", () => {
   for (const width of WIDTHS) {
     test(`matches the prototype at ${width}px`, async ({ browser }, testInfo) => {
       const css = `${HIDE_SAMPLE_DATA} ${FULL_PAGE} .view .th svg, .view .th img { visibility: hidden !important; } .me .who { display: none !important; }
-        .mstats, .view .ph .tx p, .seg .dim, #cres > .row .mut, .view .row > .mut { visibility: hidden !important; } [data-id="c11"] { display: none !important; }`;
+        .mstats, .view .ph .tx p, .seg .dim, #cres > .row .mut, .view .row > .mut { visibility: hidden !important; } [data-id="c11"], [data-added] { display: none !important; }`;
       const options = { viewport: { width, height: 900 }, timezoneId: "Europe/Amsterdam" };
       const proto = await browser.newPage(options);
       const app = await browser.newPage(options);
