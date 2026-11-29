@@ -137,6 +137,8 @@ internal sealed class DiscordAnnouncementConfiguration : IEntityTypeConfiguratio
         builder.Property(a => a.DiscordMessageId).HasMaxLength(32);
         builder.Property(a => a.Error).HasMaxLength(500);
         builder.HasIndex(a => a.CreatedAt).IsDescending();
+        builder.Property(a => a.IdempotencyKey).HasMaxLength(100);
+        builder.HasIndex(a => new { a.PostedByUserId, a.IdempotencyKey }).IsUnique().HasFilter("idempotency_key IS NOT NULL");
     }
 }
 

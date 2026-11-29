@@ -417,6 +417,11 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("error");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
                     b.Property<string>("Mention")
                         .IsRequired()
                         .HasMaxLength(48)
@@ -449,6 +454,11 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedAt")
                         .IsDescending()
                         .HasDatabaseName("ix_discord_announcements_created_at");
+
+                    b.HasIndex("PostedByUserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_discord_announcements_posted_by_user_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
 
                     b.ToTable("discord_announcements", null, t =>
                         {

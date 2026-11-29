@@ -274,13 +274,7 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
         using var request = build();
         request.Headers.Authorization = new AuthenticationHeaderValue("Bot", options.Value.BotToken);
         var response = await SendRawAsync(request, cancellationToken);
-        if (response.StatusCode is HttpStatusCode.Unauthorized || (response.StatusCode is HttpStatusCode.Forbidden && await IsMissingAccessAsync(response, cancellationToken)))
-        {
-            response.Dispose();
-            throw new DiscordNotConnectedException("TC Bot lost access to the server. Reconnect Discord in Settings.");
-        }
-
-        await EnsureSuccessAsync(response, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken, botCall: true);
         return response;
     }
 
@@ -300,14 +294,11 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
         }
     }
 
-    /// <summary>403 "Missing Access" (50001) means the bot is not in the server; other 403s are a missing permission.</summary>
-    private static async Task<bool> IsMissingAccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        var error = await ReadErrorAsync(response, cancellationToken);
-        return error?.Code == 50001;
-    }
-
-    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    /// <summary>
+    /// Turns a failed answer into the hub's errors. For bot calls, 401 and 403 "Missing Access" (50001: the bot is not in
+    /// the server) mean TC Bot lost access; other 403s are a missing permission. The body is read once.
+    /// </summary>
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken, bool botCall = false)
     {
         if (response.IsSuccessStatusCode)
         {
@@ -316,7 +307,13 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
 
         var error = await ReadErrorAsync(response, cancellationToken);
         var status = (int)response.StatusCode;
+        var reason = response.ReasonPhrase;
         response.Dispose();
+        if (botCall && (status == 401 || (status == 403 && error?.Code == 50001)))
+        {
+            throw new DiscordNotConnectedException("TC Bot lost access to the server. Reconnect Discord in Settings.");
+        }
+
         if (status == 429)
         {
             throw new DiscordRateLimitedException(TimeSpan.FromSeconds(Math.Max(0.1, error?.RetryAfter ?? 1)));
@@ -327,15 +324,15 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
             throw new DiscordApiException(403, $"TC Bot is missing a permission for this: {error?.Message ?? "Forbidden"}");
         }
 
-        throw new DiscordApiException(status, status >= 500 ? "Discord had a problem. Trying again later." : $"Discord refused the request: {error?.Message ?? response.ReasonPhrase}");
+        throw new DiscordApiException(status, status >= 500 ? "Discord had a problem. Trying again later." : $"Discord refused the request: {error?.Message ?? reason}");
     }
 
     private static async Task<ErrorJson?> ReadErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         try
         {
-            await response.Content.LoadIntoBufferAsync(cancellationToken);
-            return await response.Content.ReadFromJsonAsync<ErrorJson>(Json, cancellationToken);
+            var text = await response.Content.ReadAsStringAsync(cancellationToken);
+            return string.IsNullOrWhiteSpace(text) ? null : JsonSerializer.Deserialize<ErrorJson>(text, Json);
         }
         catch (JsonException)
         {

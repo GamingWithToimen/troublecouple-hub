@@ -32,11 +32,14 @@ public sealed class DiscordAnnouncement : Entity
 
     public string? Error { get; private set; }
 
+    /// <summary>The modal's Idempotency-Key: a double submit returns this row instead of posting twice.</summary>
+    public string? IdempotencyKey { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset? PostedAt { get; private set; }
 
-    public static DiscordAnnouncement Create(string channelId, string mention, string message, Guid? userId, DateTimeOffset now)
+    public static DiscordAnnouncement Create(string channelId, string mention, string message, Guid? userId, DateTimeOffset now, string? idempotencyKey = null)
     {
         var text = message?.Trim() ?? string.Empty;
         if (text.Length == 0)
@@ -56,6 +59,7 @@ public sealed class DiscordAnnouncement : Entity
             Message = text,
             PostedByUserId = userId,
             CreatedAt = now,
+            IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim()[..Math.Min(idempotencyKey.Trim().Length, 100)],
         };
     }
 
