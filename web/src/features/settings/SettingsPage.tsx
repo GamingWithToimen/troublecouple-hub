@@ -1,5 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { NavLink, Navigate, useParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { NavLink, Navigate, useParams, useSearchParams } from "react-router";
 import { Alert } from "../../components/ui/Alert";
 import { Avatar } from "../../components/ui/Avatar";
 import { Badge } from "../../components/ui/Badge";
@@ -14,6 +15,9 @@ import { useToast } from "../../components/ui/Toast";
 import { usePreferences, type Accent, type Density } from "../../hooks/usePreferences";
 import { ApiError } from "../../lib/api/client";
 import { TEAM_ROLE_LABEL, useSession } from "../auth/api";
+import { useDisconnectDiscord, useSyncDiscord } from "../discord/api";
+import { ConnectDiscordFlow, type ConnectStep } from "../discord/ConnectDiscordFlow";
+import { DisconnectDiscord } from "../discord/DisconnectDiscord";
 import { IntegrationCard, PROVIDERS } from "./IntegrationCard";
 import {
   connectTwitch,
@@ -203,12 +207,81 @@ function useTwitchCardActions() {
   };
 }
 
+/** Discord actions on its card: the connect flow (?discord=start|choose|connected|failed), Sync now, Disconnect. */
+function useDiscordCardActions() {
+  const toast = useToast();
+  const client = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const sync = useSyncDiscord();
+  const disconnect = useDisconnectDiscord();
+  const [disconnecting, setDisconnecting] = useState(false);
+  const fromUrl = params.get("discord") as ConnectStep | null;
+  const [step, setStep] = useState<ConnectStep | null>(fromUrl);
+  const close = () => {
+    setStep(null);
+    if (params.has("discord")) {
+      const next = new URLSearchParams(params);
+      next.delete("discord");
+      next.delete("reason");
+      setParams(next, { replace: true });
+    }
+  };
+
+  // Back from Discord with the bot installed: the session and every Discord query are stale now.
+  useEffect(() => {
+    if (fromUrl === "connected") {
+      void client.invalidateQueries({ queryKey: ["session"] });
+      void client.invalidateQueries({ queryKey: ["/api/integrations"] });
+    }
+  }, [fromUrl, client]);
+
+  const modals = (
+    <>
+      {step && <ConnectDiscordFlow step={step} reason={params.get("reason")} onStep={setStep} onClose={close} />}
+      {disconnecting && (
+        <DisconnectDiscord
+          busy={disconnect.isPending}
+          onClose={() => setDisconnecting(false)}
+          onConfirm={(leaveServer) =>
+            disconnect.mutate(leaveServer, {
+              onSuccess: () => {
+                setDisconnecting(false);
+                toast({ kind: "info", title: "Discord disconnected", body: "The Discord page now shows a connect prompt." });
+              },
+              onError: (e) => toast({ kind: "err", title: "Could not disconnect", body: e.message }),
+            })
+          }
+        />
+      )}
+    </>
+  );
+
+  return {
+    busy: sync.isPending || disconnect.isPending,
+    modals,
+    handlers: {
+      onConnect: () => setStep("start"),
+      onSync: () =>
+        sync.mutate(undefined, {
+          onSuccess: (card) =>
+            card.state === "connected"
+              ? toast({ kind: "ok", title: "Discord synced", body: "Channels, roles and member counts are up to date." })
+              : toast({ kind: "err", title: "Discord needs attention", body: card.lastErrorMessage ?? "Reconnect Discord to continue." }),
+          onError: (e) => toast({ kind: "err", title: "Could not reach Discord", body: e.message }),
+        }),
+      onDisconnect: () => setDisconnecting(true),
+    },
+  };
+}
+
 function IntegrationsTab() {
   const integrations = useIntegrations();
   const twitch = useTwitchCardActions();
+  const discord = useDiscordCardActions();
   return (
     <Card>
       <CardHeader title="Integrations" subtitle="Connect the platforms TroubleCouple Hub reads from and posts to" />
+      {discord.modals}
       <div className="legend" style={{ marginBottom: 16 }}>
         {(["connected", "disconnected", "error", "unavailable"] as const).map((s) => (
           <span key={s}>
@@ -229,8 +302,8 @@ function IntegrationsTab() {
                 permissionCount={i.permissionCount}
                 errorMessage={i.lastErrorMessage}
                 lastSyncAt={i.lastSyncAt}
-                busy={twitch.busy}
-                {...(i.provider === "twitch" ? twitch.handlers : {})}
+                busy={i.provider === "discord" ? discord.busy : twitch.busy}
+                {...(i.provider === "twitch" ? twitch.handlers : i.provider === "discord" ? discord.handlers : {})}
               />
             ))}
         </div>

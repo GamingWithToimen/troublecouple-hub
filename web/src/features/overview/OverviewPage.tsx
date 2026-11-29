@@ -12,6 +12,7 @@ import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../lib/api/client";
 import { greeting } from "../../lib/greeting";
+import { DiscordActivityCard } from "../discord/DiscordActivityCard";
 import type { LiveStats } from "../../lib/realtime";
 import { useLastStreams, useSummary, type Period } from "../analytics/api";
 import { useClips, useToReview } from "../clips/api";
@@ -35,7 +36,7 @@ const average = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / x
 
 const QUICK_ACTIONS: [string, IconName, string][] = [
   ["Plan a session", "pad", "/sessions"],
-  ["Announce on Discord", "discord", "/discord"],
+  ["Announce on Discord", "discord", "?announce=1"],
   ["Review clips", "scissors", "/clips"],
   ["Held messages", "shield", "/community"],
 ];
@@ -132,19 +133,7 @@ export function OverviewPage() {
 
       <div className="g c84">
         <ViewersCard />
-        <Card>
-          <CardHeader title="Discord activity" subtitle="TroubleCouple Clubhouse" action={<CardLink to="/discord">Manage</CardLink>} />
-          <div className="empty" style={{ padding: "24px 8px" }}>
-            <span className="eic" style={{ background: "rgba(88,101,242,.16)", color: "#9aa3ff", borderColor: "rgba(88,101,242,.35)" }}>
-              <Icon name="discord" size="lg" />
-            </span>
-            <h4>Discord is not connected</h4>
-            <p style={{ fontSize: 13 }}>Connect your server to see activity here.</p>
-            <Link className="btn discord sm" to="/settings/integrations">
-              Connect Discord
-            </Link>
-          </div>
-        </Card>
+        <DiscordActivityCard />
       </div>
 
       <div className="g c84">

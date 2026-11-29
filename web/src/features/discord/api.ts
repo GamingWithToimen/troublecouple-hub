@@ -145,3 +145,26 @@ export const useRestartBot = () => {
     onSettled: () => client.invalidateQueries({ queryKey: DISCORD }),
   });
 };
+
+/** Settings → Integrations: refresh the server now, or disconnect (optionally removing TC Bot from the server). */
+export const useSyncDiscord = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiSend<{ state: string; lastErrorMessage: string | null }>("POST", "/api/integrations/discord/sync"),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["/api/integrations"] });
+      void client.invalidateQueries({ queryKey: DISCORD });
+    },
+  });
+};
+
+export const useDisconnectDiscord = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (leaveServer: boolean) => apiSend("DELETE", `/api/integrations/discord?leaveServer=${leaveServer}`),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["/api/integrations"] });
+      void client.invalidateQueries({ queryKey: ["session"] });
+    },
+  });
+};

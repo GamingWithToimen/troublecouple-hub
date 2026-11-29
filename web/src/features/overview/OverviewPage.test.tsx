@@ -61,7 +61,8 @@ test("follows the prototype's layout with honest empty states before Twitch and 
 
   expect(screen.getByRole("heading", { name: "No streams yet" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Discord is not connected" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Connect Discord" })).toHaveAttribute("href", "/settings/integrations");
+  // Phase 7: the button opens the connect flow on Settings → Integrations.
+  expect(screen.getByRole("link", { name: "Connect Discord" })).toHaveAttribute("href", "/settings/integrations?discord=start");
   expect(screen.getByRole("heading", { name: "No clips yet" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "No events planned" })).toBeInTheDocument();
 });
@@ -256,4 +257,33 @@ test("a clip Twitch refuses explains why", async () => {
 
   expect(await screen.findByText("Could not make the clip")).toBeInTheDocument();
   expect(screen.getByText("Twitch needs one more permission to make clips. Sign out and sign in again with Twitch.")).toBeInTheDocument();
+});
+
+test("overview shows discord activity when connected", async () => {
+  const connected = { user: { id: "u1", displayName: "TroubleCouple", twitchLogin: "troublecouple", avatarUrl: null, teamRole: "owner" }, permissions: [], integrations: { twitch: "connected", discord: "connected" } };
+  const days = Array.from({ length: 14 }, (_, i) => ({ date: `2026-11-${String(15 + i).padStart(2, "0")}`, messages: 1000 + i * 10 }));
+  stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/auth/session": () => jsonResponse(connected),
+    "GET /api/discord/activity": () => jsonResponse({ days, online: 248, messagesToday: 1932 }),
+    "GET /api/discord/channels": () =>
+      jsonResponse([
+        { category: "Info", voice: false, channels: [{ id: "a", name: "announcements", type: "text", messagesToday: 86, share: 4, inVoice: 0 }] },
+        { category: "Community", voice: false, channels: [
+          { id: "g", name: "general", type: "text", messagesToday: 1932, share: 100, inVoice: 0 },
+          { id: "m", name: "memes", type: "text", messagesToday: 612, share: 32, inVoice: 0 },
+          { id: "c", name: "clips", type: "text", messagesToday: 241, share: 12, inVoice: 0 },
+          { id: "p", name: "pets", type: "text", messagesToday: 97, share: 5, inVoice: 0 },
+        ] },
+      ]),
+  });
+  renderWithProviders(<OverviewPage />, { session: connected as never });
+
+  const card = (await screen.findByRole("heading", { name: /Discord activity/ })).closest("section") as HTMLElement;
+  expect(await within(card).findByText("248")).toBeInTheDocument();
+  expect(within(card).getAllByText("1,932")).toHaveLength(2); // messages today, and #general
+  expect(within(card).getByRole("img", { name: "Bar chart of Discord messages per day, last 14 days" })).toBeInTheDocument();
+  expect(within(card).getByText("general")).toBeInTheDocument();
+  expect(within(card).getByText("memes")).toBeInTheDocument();
+  expect(within(card).queryByText("pets")).not.toBeInTheDocument();
 });

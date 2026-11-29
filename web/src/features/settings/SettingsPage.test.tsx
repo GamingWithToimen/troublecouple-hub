@@ -142,10 +142,12 @@ test("Disconnect offers Undo, which restores Twitch", async () => {
   await waitFor(() => expect(api.mock.calls.some(([url, init]) => url === "/api/integrations/twitch/restore" && init?.method === "POST")).toBe(true));
 });
 
-test("Discord cannot be connected before its phase", async () => {
+test("Connect Discord opens the connect flow (phase 7)", async () => {
   open("/settings/integrations", {
     "GET /api/integrations": () => jsonResponse([TWITCH_CONNECTED, { provider: "discord", state: "disconnected", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null }]),
   });
 
-  expect(await screen.findByRole("button", { name: "Connect Discord" })).toBeDisabled();
+  await userEvent.click(await screen.findByRole("button", { name: "Connect Discord" }));
+
+  expect(await screen.findByRole("dialog", { name: "Connect Discord" })).toBeInTheDocument();
 });
