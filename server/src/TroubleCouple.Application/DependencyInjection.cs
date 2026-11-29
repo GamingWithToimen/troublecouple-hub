@@ -55,6 +55,8 @@ public static class DependencyInjection
         services.AddScoped<Community.ChatterSampler>();
         services.AddScoped<Community.ModerationQueueService>();
         services.AddScoped<Community.MemberService>();
+        services.AddScoped<Community.MemberActionService>();
+        services.AddScoped<IOutboxHandler, Community.DiscordMemberActionHandler>();
         services.AddScoped<Discord.DiscordService>();
         services.AddScoped<Discord.DiscordNotificationService>();
         services.AddScoped<IOutboxHandler, Discord.DiscordScheduleHandler>();
