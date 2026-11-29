@@ -392,7 +392,7 @@ Without them the API starts normally: the bot service logs "Discord is not confi
 **Interfaces:**
 - Produces:
   - `POST /api/discord/announcements` `{ channelId, mention, message, confirmEveryone? }` → 202 `{ id, status: "pending", channel }`. It stores a `discord_announcements` row and queues `discord.announcement.post`. The handler marks the row posted or failed; on failure it raises an in-app notification "Announcement could not be posted".
-  - The idempotency filter keeps `(key, user, path) → response` in an `idempotency_keys` table (database.md §3.8, created by this task's migration `DiscordAnnouncements`) for 24 h.
+  - The idempotency filter keeps `(key, user, path) → response` in a new `idempotency_keys` table (created by this task's migration `DiscordAnnouncements`; added to database.md §3.8 in Task 10) for 24 h.
   - `GET /api/discord/moderation` → `{ automodFilter, blockUnknownLinks, capsFilter, raidProtection, slowModeGeneral, verificationLevel: "low"|"medium"|"high" }`
   - `PUT /api/discord/moderation` saves and queues one `discord.moderation.apply`. The handler:
     - AutoMod filter: a keyword-preset rule (presets 1, 2, 3) with the actions block + alert to the log channel
