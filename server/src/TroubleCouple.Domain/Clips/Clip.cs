@@ -73,6 +73,12 @@ public sealed class Clip : Entity, IAuditable
 
     public DateTimeOffset LastSyncedAt { get; private set; }
 
+    /// <summary>When the "clip gets 1,000 views" Discord alert went out (once).</summary>
+    public DateTimeOffset? ViewsMilestoneNotifiedAt { get; private set; }
+
+    /// <summary>When the clip feed posted it automatically (once); Share to Discord posts regardless.</summary>
+    public DateTimeOffset? DiscordPostedAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
@@ -142,6 +148,10 @@ public sealed class Clip : Entity, IAuditable
 
         HubStatus = status;
     }
+
+    public void MarkMilestoneNotified(DateTimeOffset now) => ViewsMilestoneNotifiedAt ??= now;
+
+    public void MarkPostedToDiscord(DateTimeOffset now) => DiscordPostedAt ??= now;
 
     public void LinkStream(Guid? streamId) => StreamId = streamId;
 }

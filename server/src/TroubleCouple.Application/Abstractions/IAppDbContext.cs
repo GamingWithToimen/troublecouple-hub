@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Domain.Analytics;
 using TroubleCouple.Domain.Auditing;
 using TroubleCouple.Domain.Clips;
+using TroubleCouple.Domain.Discord;
 using TroubleCouple.Domain.Integrations;
 using TroubleCouple.Domain.Outbox;
 using TroubleCouple.Domain.Streams;
@@ -36,6 +37,24 @@ public interface IAppDbContext
     DbSet<ChannelDailyStats> ChannelDailyStats { get; }
 
     DbSet<Clip> Clips { get; }
+
+    DbSet<DiscordGuild> DiscordGuilds { get; }
+
+    DbSet<DiscordChannel> DiscordChannels { get; }
+
+    DbSet<DiscordRole> DiscordRoles { get; }
+
+    DbSet<DiscordNotificationSettings> DiscordNotificationSettings { get; }
+
+    DbSet<DiscordBotModules> DiscordBotModules { get; }
+
+    DbSet<DiscordModerationSettings> DiscordModerationSettings { get; }
+
+    DbSet<DiscordAnnouncement> DiscordAnnouncements { get; }
+
+    DbSet<DiscordDailyStats> DiscordDailyStats { get; }
+
+    DbSet<DiscordChannelDailyStats> DiscordChannelDailyStats { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
