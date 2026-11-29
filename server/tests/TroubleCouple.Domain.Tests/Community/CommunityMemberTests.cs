@@ -56,6 +56,7 @@ public sealed class CommunityMemberTests
         m.RecordChat(2, Now.AddHours(1));
 
         m.FirstChatAt.ShouldBe(Now);
+        m.LastChatAt.ShouldBe(Now.AddHours(1));
         m.ChatMessageCount.ShouldBe(5);
         m.LastSeenAt.ShouldBe(Now.AddHours(1));
     }
@@ -88,6 +89,14 @@ public sealed class CommunityMemberTests
     {
         var m = Twitch();
         Should.Throw<InvalidOperationException>(() => m.LinkDiscord(Twitch(), LinkSources.Manual));
+    }
+
+    [Fact]
+    public void Being_in_the_chatter_list_is_not_chatting()
+    {
+        var m = Twitch();
+        m.Seen(Now.AddHours(2));
+        m.LastChatAt.ShouldBeNull();
     }
 
     [Fact]

@@ -47,6 +47,9 @@ public sealed class CommunityMember : Entity, IAuditable
     /// <summary>When the member first chatted (the "new this month" chatters KPI).</summary>
     public DateTimeOffset? FirstChatAt { get; private set; }
 
+    /// <summary>The last chat message (the "Active chatters (30d)" KPI); presence alone does not count.</summary>
+    public DateTimeOffset? LastChatAt { get; private set; }
+
     /// <summary>Decision D7b: +5 minutes per chatter-list sample while live.</summary>
     public int WatchMinutesEstimate { get; private set; }
 
@@ -120,6 +123,11 @@ public sealed class CommunityMember : Entity, IAuditable
 
         ChatMessageCount += messages;
         FirstChatAt ??= at;
+        if (LastChatAt is null || at > LastChatAt)
+        {
+            LastChatAt = at;
+        }
+
         Seen(at);
     }
 

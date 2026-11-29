@@ -571,6 +571,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("joined_discord_at");
 
+                    b.Property<DateTimeOffset?>("LastChatAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_chat_at");
+
                     b.Property<DateTimeOffset>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
