@@ -18,6 +18,12 @@ public static class DiscordSchedule
 
     public static async Task QueueAsync(IAppDbContext db, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        // Nothing to keep up to date while Discord is not connected; connecting does not post a schedule by itself.
+        if (!await db.Integrations.AnyAsync(i => i.Provider == Domain.Integrations.Providers.Discord && i.State == Domain.Integrations.IntegrationStates.Connected, cancellationToken))
+        {
+            return;
+        }
+
         var pending = db.OutboxMessages.Local.Any(m => m.Type == Type && m.Status == OutboxStatuses.Pending)
             || await db.OutboxMessages.AnyAsync(m => m.Type == Type && m.Status == OutboxStatuses.Pending, cancellationToken);
         if (!pending)
