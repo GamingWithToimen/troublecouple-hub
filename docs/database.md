@@ -193,7 +193,8 @@ PK (stream_id, sampled_at). About 200 rows per stream, ~40k per year: no partiti
 | video_id | text, nullable | The VOD a clip was cut from; for a highlight, its own video id (used to delete it, D6) |
 | thumbnail_url, url | text | From Twitch |
 | hub_status | text (`published`, `processing`, `draft`, `archived`) | Hub review workflow; `processing` set by sync for new clips until reviewed (decision D6) |
-| views_milestone_notified_at | timestamptz, nullable | For "clip gets 1,000 views" alert. **Added with the Discord phase** |
+| views_milestone_notified_at | timestamptz, nullable | For "clip gets 1,000 views" alert (once per clip). **Added with the Discord phase** |
+| discord_posted_at | timestamptz, nullable | When the clip feed posted it (once, on Published). Share to Discord posts regardless |
 | last_synced_at | timestamptz | |
 
 Indexes: (created_at_twitch desc), (hub_status), unique (twitch_id), GIN trigram on title for search (`pg_trgm`). No `like_count`: Twitch has no likes (D5).
@@ -278,15 +279,15 @@ Display role (Moderator > VIP > Subscriber > Follower, Banned overrides) is deri
 
 **discord_roles**: `role_id` PK text, `name`, `color`, `member_count`, `position`, `managed` bool, `synced_with_twitch` bool.
 
-**discord_notification_settings** (1 row): `on_go_live`, `on_schedule_change`, `on_clip_views`, `on_raid` bools, `channel_id`, `mention` (`role:<id>`, `everyone`, `none`), `template` ≤ 2,000.
+**discord_notification_settings** (1 row): `on_go_live`, `on_schedule_change`, `on_clip_views`, `on_raid` bools; one channel per feature: `go_live_channel_id`, `schedule_channel_id`, `clip_channel_id`, `welcome_channel_id`, `log_channel_id` (bot tests, bot log, AutoMod alerts); `mention` (`role:<id>`, `everyone`, `none`), `template` ≤ 2,000, `welcome_template` ≤ 2,000 (D13, variable `{member}`), `schedule_message_id` (the one #stream-schedule post the bot edits). Ids of channels or roles that disappear from the server are cleared by the next refresh.
 
-**discord_bot_modules** (1 row or key/value): `go_live_alerts`, `clip_feed`, `welcome_messages`, `subscriber_role_sync`, `birthday_shoutouts` bools.
+**discord_bot_modules** (1 row): `go_live_alerts`, `clip_feed`, `welcome_messages`, `subscriber_role_sync`, `birthday_shoutouts` bools.
 
-**discord_moderation_settings** (1 row): `automod_filter`, `block_unknown_links`, `caps_filter`, `raid_protection`, `slow_mode_general` bools, `verification_level`, plus the Discord AutoMod rule ids we created (`automod_rule_ids` jsonb) so we update rather than duplicate.
+**discord_moderation_settings** (1 row, all off until the team turns a tool on): `automod_filter`, `block_unknown_links`, `caps_filter`, `raid_protection`, `slow_mode_general` bools, `verification_level` 1–3, plus the Discord AutoMod rule ids we created (`automod_rule_ids` jsonb) so we update rather than duplicate.
 
-**discord_announcements**: `id`, `channel_id`, `mention`, `message` ≤ 2,000, `posted_by_user_id`, `status` (`pending`, `posted`, `failed`), `discord_message_id`, `created_at`, `posted_at`.
+**discord_announcements**: `id`, `channel_id`, `mention`, `message` ≤ 2,000, `posted_by_user_id`, `status` (`pending`, `posted`, `failed`), `discord_message_id`, `error`, `idempotency_key` (unique per user: a double submit returns the first row), `created_at`, `posted_at`.
 
-**discord_daily_stats**: `date` PK, `member_count`, `joins`, `leaves`, `messages`. **discord_channel_daily_stats**: (`date`, `channel_id`) PK, `messages`. Message content is not stored, except the last few for "Recent messages" which are held in memory by the bot (decision D17).
+**discord_daily_stats**: `date` PK (workspace time), `member_count`, `joins`, `leaves`, `messages`, `automod_blocks`; written by TC Bot every minute. **discord_channel_daily_stats**: (`date`, `channel_id`) PK, `messages`. Message content is not stored, except the last few for "Recent messages" which are held in memory by the bot (decision D17).
 
 ### 3.8 Infrastructure tables
 

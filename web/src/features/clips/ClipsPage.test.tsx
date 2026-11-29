@@ -316,3 +316,22 @@ test("twitch clips cannot be removed, only archived", async () => {
   const dialog = await screen.findByRole("dialog", { name: "Quota or divorce" });
   expect(within(dialog).queryByRole("button", { name: "Remove" })).not.toBeInTheDocument();
 });
+
+test("share to discord posts the clip", async () => {
+  const connected = { ...SESSION, integrations: { twitch: "connected", discord: "connected" } };
+  const api = signedIn({
+    "GET /api/auth/session": () => jsonResponse(connected),
+    "GET /api/clips": () => jsonResponse(page(CLIPS)),
+    "GET /api/clips/to-review": () => jsonResponse({ count: 1 }),
+    "GET /api/clips/c1": () => jsonResponse(clip({})),
+    "POST /api/clips/c1/share": () => jsonResponse({ channel: "#stream-clips" }, 202),
+  });
+  renderWithProviders(<AppRoutes />, { path: "/clips?clip=c1", session: connected });
+
+  const dialog = await screen.findByRole("dialog", { name: "Quota or divorce" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Share to Discord" }));
+
+  expect(await screen.findByText("Shared to Discord")).toBeInTheDocument();
+  expect(screen.getByText("TC Bot posted it in #stream-clips.")).toBeInTheDocument();
+  expect(api.mock.calls.some(([url, init]) => String(url) === "/api/clips/c1/share" && init?.method === "POST")).toBe(true);
+});

@@ -6,6 +6,7 @@ using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Domain.Analytics;
 using TroubleCouple.Domain.Auditing;
 using TroubleCouple.Domain.Clips;
+using TroubleCouple.Domain.Discord;
 using TroubleCouple.Domain.Integrations;
 using TroubleCouple.Domain.Outbox;
 using TroubleCouple.Domain.Streams;
@@ -42,6 +43,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ChannelDailyStats> ChannelDailyStats => Set<ChannelDailyStats>();
 
     public DbSet<Clip> Clips => Set<Clip>();
+
+    public DbSet<DiscordGuild> DiscordGuilds => Set<DiscordGuild>();
+
+    public DbSet<DiscordChannel> DiscordChannels => Set<DiscordChannel>();
+
+    public DbSet<DiscordRole> DiscordRoles => Set<DiscordRole>();
+
+    public DbSet<DiscordNotificationSettings> DiscordNotificationSettings => Set<DiscordNotificationSettings>();
+
+    public DbSet<DiscordBotModules> DiscordBotModules => Set<DiscordBotModules>();
+
+    public DbSet<DiscordModerationSettings> DiscordModerationSettings => Set<DiscordModerationSettings>();
+
+    public DbSet<DiscordAnnouncement> DiscordAnnouncements => Set<DiscordAnnouncement>();
+
+    public DbSet<DiscordDailyStats> DiscordDailyStats => Set<DiscordDailyStats>();
+
+    public DbSet<DiscordChannelDailyStats> DiscordChannelDailyStats => Set<DiscordChannelDailyStats>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

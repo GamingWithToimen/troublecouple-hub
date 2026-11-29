@@ -97,7 +97,7 @@ Duplicate / Reschedule are client-side (prefill the form) and use `POST /api/str
 | DELETE | `/api/clips/{id}` | **D31:** removes an uploaded clip and its file → 204. 409 "Only uploaded clips can be removed. Archive a Twitch clip to hide it." for Twitch clips and highlights; 404 when it is gone | `clips.write` |
 | POST | `/api/clips/import` | "Import all from Twitch": every existing clip of the channel (most viewed first, up to ~1,000) plus highlights. Clips older than 48 h come in as Published; known clips keep their status → `{added, updated}` | `clips.write` |
 | POST | `/api/clips/sync` | "Sync from Twitch" now (recent clips + highlights) → `{added, updated}`; 409 when Twitch is not connected or does not answer | `clips.write` |
-| POST | `/api/clips/{id}/share` | Bot posts the clip in #clips. **Discord phase**; the modal shows the button disabled until then | `clips.write` |
+| POST | `/api/clips/{id}/share` | TC Bot posts the clip in the clip channel → 202 `{ channel }`. Uploads attach the mp4 when it fits the server's limit (10 MB; 50 MB at boost level 2; 100 MB at level 3), else 409 "This file is larger than Discord allows for the server (50 MB). Share a shorter clip." (D32) | `clips.write` |
 | ~~POST~~ | ~~new highlight~~ | Not possible through the Twitch API (decision D4); "New highlight" opens Twitch's video producer | |
 
 `sort=fast` ("Fastest start") orders by views in the first 24 hours (decision D5: clips have no likes). Realtime: the sync pushes `clipsChanged {added, title, creatorName}`.
@@ -126,22 +126,25 @@ Duplicate / Reschedule are client-side (prefill the form) and use `POST /api/str
 
 ## 9. Discord
 
+Every endpoint answers 409 "Discord is not connected. Connect it in Settings." while Discord is not connected.
+
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/discord/server` | Server header + stats | `discord.read` |
-| GET | `/api/discord/activity?days=14` | Messages per day, online now, messages today | `discord.read` |
-| GET | `/api/discord/channels` | Channels grouped by category, messages today, activity share, voice counts | `discord.read` |
-| GET | `/api/discord/messages/recent` | Last 5 messages across channels (decision D17) | `discord.read` |
-| GET | `/api/discord/roles` | Roles with counts and sync flag | `discord.read` |
-| GET / PUT | `/api/discord/notifications` | Go-live alert settings + template (template validated: only known variables) | `discord.write` |
-| POST | `/api/discord/notifications/test` | Post the template to a test channel | `discord.write` |
-| POST | `/api/discord/announcements` | `{ channelId, mention, message, confirmEveryone? }` | `discord.write` |
-| GET | `/api/discord/bot` | Status, version, uptime, latency, modules | `discord.read` |
-| PATCH | `/api/discord/bot/modules` | Toggle modules | `discord.write` |
-| POST | `/api/discord/bot/restart` | Reconnect the gateway client | `discord.write` |
-| GET | `/api/discord/bot/logs?limit=` | Recent bot activity from audit/log store | `discord.read` |
-| GET / PUT | `/api/discord/moderation` | AutoMod and safety settings; applied to Discord via outbox | `discord.write` |
-| ~~POST~~ | ~~New role~~ | "New role" opens role permissions in the prototype; proposal: link to Discord instead of a role editor (decision D13) | |
+| GET | `/api/discord/server` | `{ name, iconUrl, guildId, boostTier, boostCount, createdAt, members, online, joinedThisWeek, leftThisWeek }` (week = the last 7 days in workspace time) | `discord.read` |
+| GET | `/api/discord/activity?days=14` | `{ days: [{ date, messages }], online, messagesToday }`; `days` 7–30, missing days are 0 | `discord.read` |
+| GET | `/api/discord/channels` | `[{ category, voice, channels: [{ id, name, type, messagesToday, share, inVoice }] }]`; `share` 0–100 relative to the busiest channel today. Channels without a category are grouped as "Text" / "Voice" | `discord.read` |
+| GET | `/api/discord/messages/recent` | Last 5 messages `[{ author, bot, channel, text, at }]`, held in memory only (D17); empty after a restart | `discord.read` |
+| GET | `/api/discord/roles` | `[{ id, name, color "#rrggbb", members, managed, syncedWithTwitch }]`, highest first; `syncedWithTwitch` only while the Subscriber role sync module is on (D7c) | `discord.read` |
+| GET | `/api/discord/notifications` | Switches, `goLiveChannelId`, `scheduleChannelId`, `clipChannelId`, `welcomeChannelId`, `logChannelId`, `mention`, `template`, `welcomeTemplate`, and the `channels` / `roles` to choose from. Empty channels are filled by name on connect and on every refresh; a choice the team made is never overwritten | `discord.read` |
+| PUT | `/api/discord/notifications` | Saves; 400 `errors.template` "Unknown variable {x}. Use {streamer}, {title}, {game}, {role} or {link}.", `errors.goLiveChannelId` "Pick a channel" | `discord.write` |
+| POST | `/api/discord/notifications/test` | `{ template? }` (the unsaved text) → 202 `{ channel: "#mod-log" }`; posts with sample values in the bot log channel and never pings | `discord.write` |
+| POST | `/api/discord/announcements` | `{ channelId, mention, message, confirmEveryone? }` → 202 `{ id, status, channel }`, posted as an embed by the outbox. `Idempotency-Key` header: a repeat returns the first result. 10 per minute per user (429 + `Retry-After`) | `discord.write` |
+| GET | `/api/discord/bot` | `{ state, username, version, upSince, latencyMs, modules }` | `discord.read` |
+| PATCH | `/api/discord/bot/modules` | Partial `{ goLiveAlerts?, clipFeed?, welcomeMessages?, subscriberRoleSync?, birthdayShoutouts? }`; birthday → 400 "Birthday shout-outs are coming later" (D13) | `discord.write` |
+| POST | `/api/discord/bot/restart` | 202; disposes and reconnects the gateway client | `discord.write` |
+| GET | `/api/discord/bot/logs?limit=20` | `audit_log` rows whose action starts with `discord.` (max 100) | `discord.read` |
+| GET / PUT | `/api/discord/moderation` | `{ automodFilter, blockUnknownLinks, capsFilter, raidProtection, slowModeGeneral, verificationLevel: low|medium|high }`; a save queues `discord.moderation.apply` with only what changed (the caps filter and raid protection are bot-side; the server's slow mode and verification level are only touched when changed here) | `discord.write` |
+| ~~POST~~ | ~~New role~~ | "New role" opens the server in Discord (decision D13) | |
 
 ## 10. Gaming sessions
 
@@ -181,7 +184,10 @@ All accept `range=7d|30d|90d|12m`; each is compared with the equal period before
 | GET | `/api/integrations/twitch/connect` | Redirect to Twitch OAuth with broadcaster scopes | `integrations.manage` |
 | GET | `/api/integrations/discord/connect` | Step 1: Discord OAuth `identify guilds` | `integrations.manage` |
 | GET | `/api/integrations/discord/guilds` | Step 2: servers where the user has Manage Server | `integrations.manage` |
-| GET | `/api/integrations/discord/install?guildId=` | Step 3: redirect to bot install for that guild | `integrations.manage` |
+| GET | `/api/integrations/discord/install?guildId=` | Step 3: redirect to bot install for that guild (`permissions=1108370254900`, `disable_guild_select=true`); 403 for a server that was not offered | `integrations.manage` |
+| GET | `/api/integrations/discord/callback` | Discord's return for steps 1 and 3. Redirects to `/settings/integrations?discord=choose`, `?discord=connected` or `?discord=failed&reason=<code>` (`not_configured`, `expired`, `declined`, `not_offered`, `wrong_server`, `discord_error`; the page shows its own sentence per code). The flow state and the user's OAuth token live only in a data-protected cookie (10 minutes, bound to the hub user); the token is revoked when the flow ends, and a bot added to the wrong server leaves it again | `integrations.manage` |
+| POST | `/api/integrations/discord/sync` | Refresh the server, channels and roles now | `integrations.manage` |
+| DELETE | `/api/integrations/discord?leaveServer=` | Disconnect; `leaveServer=true` also removes TC Bot from the server (outbox `discord.leave`) | `integrations.manage` |
 | GET | `/api/integrations/{provider}/callback` | OAuth callback; result page posts a message to the opener window so the "Waiting for …" modal updates by itself | `integrations.manage` |
 | POST | `/api/integrations/{provider}/sync` | Sync now | `integrations.manage` |
 | DELETE | `/api/integrations/{provider}` | Disconnect (revokes token at the provider) | `integrations.manage` |

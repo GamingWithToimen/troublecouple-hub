@@ -1,0 +1,214 @@
+import { Link } from "react-router";
+import { fmt } from "../../components/data/LineChart";
+import { Avatar } from "../../components/ui/Avatar";
+import { Button } from "../../components/ui/Button";
+import { Card, CardHeader } from "../../components/ui/Card";
+import { Icon } from "../../components/ui/Icon";
+import { Skeleton } from "../../components/ui/Skeleton";
+import { MONTH_LONG } from "../streams/format";
+import { useDiscordChannels, useDiscordConnected, useDiscordRecent, useDiscordRoles, useDiscordServer } from "./api";
+import { BotCard } from "./BotCard";
+import { ModerationTools } from "./ModerationTools";
+import { NotificationSettings } from "./NotificationSettings";
+
+/** "9m ago", "2h ago", "3d ago" (prototype ago()). */
+export const ago = (iso: string, now = Date.now()) => {
+  const m = Math.max(0, Math.round((now - Date.parse(iso)) / 6e4));
+  return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+};
+
+/** Starts the Discord connect flow (Task 9 shows the steps first). */
+export const startDiscordConnect = () => window.location.assign("/settings/integrations?discord=start");
+
+/** The Discord page (prototype P.discord). */
+export function DiscordPage() {
+  const connected = useDiscordConnected();
+  if (!connected) return <ConnectPrompt />;
+  return (
+    <>
+      <ServerHeader />
+      <div className="g c84" style={{ alignItems: "start" }}>
+        <NotificationSettings />
+        <BotCard />
+      </div>
+      <div className="g c3" style={{ alignItems: "start" }}>
+        <ChannelsCard />
+        <RecentMessages />
+        <RolesCard />
+      </div>
+      <ModerationTools />
+    </>
+  );
+}
+
+function ConnectPrompt() {
+  return (
+    <section className="card empty" style={{ padding: "64px 24px" }}>
+      <span className="eic" style={{ background: "rgba(88,101,242,.16)", color: "#9aa3ff", borderColor: "rgba(88,101,242,.35)" }}>
+        <Icon name="discord" size="lg" />
+      </span>
+      <h4>Connect your Discord server</h4>
+      <p>Link TroubleCouple Hub to your server to see members and channels, sync subscriber roles and post go-live alerts automatically.</p>
+      <div className="row" style={{ justifyContent: "center" }}>
+        <Button variant="discord" size="lg" icon="discord" onClick={startDiscordConnect}>
+          Connect Discord
+        </Button>
+        <Link className="btn lg" to="/settings/integrations">
+          All integrations
+        </Link>
+      </div>
+      <p className="dim" style={{ fontSize: 13 }}>
+        You need the Manage Server permission. Takes about a minute.
+      </p>
+    </section>
+  );
+}
+
+function ServerHeader() {
+  const { data: s } = useDiscordServer(true);
+  if (!s) return <Skeleton style={{ height: 112 }} />;
+  const created = new Date(s.createdAt);
+  return (
+    <section className="card srv">
+      {s.iconUrl ? (
+        <img className="srvic" src={s.iconUrl} alt="" />
+      ) : (
+        <svg className="srvic" aria-hidden="true">
+          <use href="#logo" />
+        </svg>
+      )}
+      <div className="tx">
+        <h3>{s.name}</h3>
+        <p className="mut" style={{ marginTop: 4 }}>
+          Server boost level {s.boostTier} · {s.boostCount} boosts · created {MONTH_LONG[created.getUTCMonth()]} {created.getUTCFullYear()}
+        </p>
+      </div>
+      <div className="srvstats">
+        {(
+          [
+            [fmt(s.members), "Members"],
+            [fmt(s.online), "Online now"],
+            [`+${fmt(s.joinedThisWeek)}`, "Joined this week"],
+            [fmt(s.leftThisWeek), "Left this week"],
+          ] as const
+        ).map(([v, l]) => (
+          <div key={l}>
+            <b>{v}</b>
+            <span>{l}</span>
+          </div>
+        ))}
+      </div>
+      <a className="btn" href={`https://discord.com/channels/${s.guildId}`} target="_blank" rel="noreferrer">
+        <Icon name="share" />
+        Open in Discord
+      </a>
+    </section>
+  );
+}
+
+function ChannelsCard() {
+  const { data } = useDiscordChannels(true);
+  return (
+    <Card>
+      <CardHeader title="Channels" action={<span className="dim" style={{ fontSize: 13 }}>Messages today</span>} />
+      {!data ? (
+        <Skeleton style={{ height: 200 }} />
+      ) : (
+        data.map((g) => (
+          <div key={g.category}>
+            <div className="ccat">{g.category}</div>
+            {g.channels.map((c) => (
+              <div key={c.id} className="chan">
+                <Icon name={g.voice ? "vol" : "hash"} size="sm" />
+                <b>{c.name}</b>
+                {g.voice ? (
+                  <small>{c.inVoice ? `${c.inVoice} in voice` : "empty"}</small>
+                ) : (
+                  <>
+                    <span className="act">
+                      <i style={{ width: `${c.share}%` }} />
+                    </span>
+                    <small className="num">{fmt(c.messagesToday)}</small>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        ))
+      )}
+    </Card>
+  );
+}
+
+function RecentMessages() {
+  const { data } = useDiscordRecent(true);
+  return (
+    <Card>
+      <CardHeader title="Recent messages" action={<span className="dim" style={{ fontSize: 13 }}>All channels</span>} />
+      {!data ? (
+        <Skeleton style={{ height: 200 }} />
+      ) : data.length === 0 ? (
+        <p className="mut" style={{ fontSize: 14 }}>
+          New messages appear here while TC Bot is online.
+        </p>
+      ) : (
+        data.map((m, i) => (
+          <div key={i} className="msg">
+            {m.bot ? (
+              <span className="av sm" style={{ background: "#5865f2" }}>
+                <Icon name="bot" size="sm" />
+              </span>
+            ) : (
+              <Avatar name={m.author} size="sm" />
+            )}
+            <div className="mb">
+              <b>{m.author}</b>
+              {m.bot && (
+                <span className="bot" style={{ fontSize: 11, background: "#5865f2", color: "#fff", padding: "0 5px", borderRadius: 4, fontWeight: 600, marginRight: 6 }}>
+                  BOT
+                </span>
+              )}
+              <small>
+                #{m.channel} · {ago(m.at)}
+              </small>
+              <p>{m.text}</p>
+            </div>
+          </div>
+        ))
+      )}
+    </Card>
+  );
+}
+
+function RolesCard() {
+  const { data } = useDiscordRoles(true);
+  const guildId = useDiscordServer(true).data?.guildId;
+  return (
+    <Card>
+      <CardHeader
+        title="Roles"
+        action={
+          // Decision D13: no role editor; roles are made in Discord itself.
+          <a className="btn sm ghost" href={`https://discord.com/channels/${guildId ?? ""}`} target="_blank" rel="noreferrer">
+            <Icon name="plus" size="sm" />
+            New role
+          </a>
+        }
+      />
+      {!data ? (
+        <Skeleton style={{ height: 200 }} />
+      ) : (
+        data.map((r) => (
+          <div key={r.id} className="role">
+            <i style={{ background: r.color }} />
+            <b>{r.name}</b>
+            {r.syncedWithTwitch && <span className="bd acc">Synced with Twitch</span>}
+            <span className="dim num" style={{ fontSize: 13, minWidth: 44, textAlign: "right" }}>
+              {fmt(r.members)}
+            </span>
+          </div>
+        ))
+      )}
+    </Card>
+  );
+}

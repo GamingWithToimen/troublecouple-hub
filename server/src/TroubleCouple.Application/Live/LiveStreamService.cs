@@ -6,7 +6,7 @@ using TroubleCouple.Domain.Streams;
 namespace TroubleCouple.Application.Live;
 
 /// <summary>Turns Twitch's live events into streams, samples and stats (integrations.md §1.3–1.4, decision D10).</summary>
-public sealed class LiveStreamService(IAppDbContext db, ITwitchApi twitch, IHubUsers users, LiveTracker tracker, ILiveNotifier notifier, TimeProvider clock)
+public sealed class LiveStreamService(IAppDbContext db, ITwitchApi twitch, IHubUsers users, LiveTracker tracker, ILiveNotifier notifier, Discord.DiscordNotificationService discord, TimeProvider clock)
 {
     /// <summary>stream.online, or reconciliation finding the channel live.</summary>
     public async Task OnlineAsync(string twitchStreamId, DateTimeOffset startedAt, CancellationToken cancellationToken)
@@ -18,6 +18,12 @@ public sealed class LiveStreamService(IAppDbContext db, ITwitchApi twitch, IHubU
             if (known.Status == BroadcastStatuses.Live && tracker.Current?.StreamId != known.Id)
             {
                 tracker.SetLive(await StateAsync(known, viewers: 0, cancellationToken));
+            }
+
+            if (known.Status == BroadcastStatuses.Live)
+            {
+                // A go-live alert lost between the two saves of the first delivery is queued now (once, deduped).
+                await discord.QueueGoLiveAsync(known, null, cancellationToken);
             }
 
             return;
@@ -41,7 +47,9 @@ public sealed class LiveStreamService(IAppDbContext db, ITwitchApi twitch, IHubU
             db.Streams.Add(stream);
         }
 
+        await Discord.DiscordSchedule.QueueAsync(db, clock.GetUtcNow(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        await discord.QueueGoLiveAsync(stream, live?.CategoryName, cancellationToken);
         tracker.SetLive(await StateAsync(stream, live?.ViewerCount ?? 0, cancellationToken));
         await notifier.LiveStatusChangedAsync(cancellationToken);
     }
@@ -81,6 +89,11 @@ public sealed class LiveStreamService(IAppDbContext db, ITwitchApi twitch, IHubU
             {
                 stats.Recompute(samples, Math.Max(gained, stats.FollowersGained), now);
             }
+        }
+
+        if (open.Count > 0)
+        {
+            await Discord.DiscordSchedule.QueueAsync(db, now, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);

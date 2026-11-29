@@ -278,6 +278,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("creator_name");
 
+                    b.Property<DateTimeOffset?>("DiscordPostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("discord_posted_at");
+
                     b.Property<int>("DurationSec")
                         .HasColumnType("integer")
                         .HasColumnName("duration_sec");
@@ -348,6 +352,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("views_first24h");
 
+                    b.Property<DateTimeOffset?>("ViewsMilestoneNotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("views_milestone_notified_at");
+
                     b.HasKey("Id")
                         .HasName("pk_clips");
 
@@ -380,6 +388,489 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_clips_kind", "kind IN ('clip', 'highlight', 'upload')");
                         });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordAnnouncement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChannelId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("channel_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DiscordMessageId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("discord_message_id");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Mention")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("mention");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("message");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid?>("PostedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_discord_announcements");
+
+                    b.HasIndex("CreatedAt")
+                        .IsDescending()
+                        .HasDatabaseName("ix_discord_announcements_created_at");
+
+                    b.HasIndex("PostedByUserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_discord_announcements_posted_by_user_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.ToTable("discord_announcements", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_discord_announcements_status", "status IN ('pending', 'posted', 'failed')");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordBotModules", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("BirthdayShoutouts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("birthday_shoutouts");
+
+                    b.Property<bool>("ClipFeed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("clip_feed");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("GoLiveAlerts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("go_live_alerts");
+
+                    b.Property<bool>("SubscriberRoleSync")
+                        .HasColumnType("boolean")
+                        .HasColumnName("subscriber_role_sync");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<bool>("WelcomeMessages")
+                        .HasColumnType("boolean")
+                        .HasColumnName("welcome_messages");
+
+                    b.HasKey("Id")
+                        .HasName("pk_discord_bot_modules");
+
+                    b.ToTable("discord_bot_modules", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("019ad000-0000-7000-8000-000000000002"),
+                            BirthdayShoutouts = false,
+                            ClipFeed = true,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            GoLiveAlerts = true,
+                            SubscriberRoleSync = true,
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            WelcomeMessages = true
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordChannel", b =>
+                {
+                    b.Property<string>("ChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("channel_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("ParentId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("parent_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("VoiceMemberCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("voice_member_count");
+
+                    b.HasKey("ChannelId")
+                        .HasName("pk_discord_channels");
+
+                    b.ToTable("discord_channels", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_discord_channels_type", "type IN ('text', 'voice', 'announcement', 'stage', 'category')");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordChannelDailyStats", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("ChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("channel_id");
+
+                    b.Property<int>("Messages")
+                        .HasColumnType("integer")
+                        .HasColumnName("messages");
+
+                    b.HasKey("Date", "ChannelId")
+                        .HasName("pk_discord_channel_daily_stats");
+
+                    b.ToTable("discord_channel_daily_stats", (string)null);
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordDailyStats", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<int>("AutomodBlocks")
+                        .HasColumnType("integer")
+                        .HasColumnName("automod_blocks");
+
+                    b.Property<int>("Joins")
+                        .HasColumnType("integer")
+                        .HasColumnName("joins");
+
+                    b.Property<int>("Leaves")
+                        .HasColumnType("integer")
+                        .HasColumnName("leaves");
+
+                    b.Property<int>("MemberCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("member_count");
+
+                    b.Property<int>("Messages")
+                        .HasColumnType("integer")
+                        .HasColumnName("messages");
+
+                    b.HasKey("Date")
+                        .HasName("pk_discord_daily_stats");
+
+                    b.ToTable("discord_daily_stats", (string)null);
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordGuild", b =>
+                {
+                    b.Property<string>("GuildId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("guild_id");
+
+                    b.Property<int>("ApproximatePresenceCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("approximate_presence_count");
+
+                    b.Property<int>("BoostCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("boost_count");
+
+                    b.Property<int>("BoostTier")
+                        .HasColumnType("integer")
+                        .HasColumnName("boost_tier");
+
+                    b.Property<DateTimeOffset>("CreatedAtDiscord")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_discord");
+
+                    b.Property<string>("IconUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("icon_url");
+
+                    b.Property<int>("MemberCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("member_count");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("RefreshedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refreshed_at");
+
+                    b.HasKey("GuildId")
+                        .HasName("pk_discord_guild");
+
+                    b.ToTable("discord_guild", (string)null);
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordModerationSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AutomodFilter")
+                        .HasColumnType("boolean")
+                        .HasColumnName("automod_filter");
+
+                    b.Property<string>("AutomodRuleIds")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("automod_rule_ids");
+
+                    b.Property<bool>("BlockUnknownLinks")
+                        .HasColumnType("boolean")
+                        .HasColumnName("block_unknown_links");
+
+                    b.Property<bool>("CapsFilter")
+                        .HasColumnType("boolean")
+                        .HasColumnName("caps_filter");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("RaidProtection")
+                        .HasColumnType("boolean")
+                        .HasColumnName("raid_protection");
+
+                    b.Property<bool>("SlowModeGeneral")
+                        .HasColumnType("boolean")
+                        .HasColumnName("slow_mode_general");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("VerificationLevel")
+                        .HasColumnType("integer")
+                        .HasColumnName("verification_level");
+
+                    b.HasKey("Id")
+                        .HasName("pk_discord_moderation_settings");
+
+                    b.ToTable("discord_moderation_settings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_discord_moderation_settings_verification_level", "verification_level BETWEEN 1 AND 3");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("019ad000-0000-7000-8000-000000000003"),
+                            AutomodFilter = false,
+                            AutomodRuleIds = "{}",
+                            BlockUnknownLinks = false,
+                            CapsFilter = false,
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            RaidProtection = false,
+                            SlowModeGeneral = false,
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            VerificationLevel = 2
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordNotificationSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClipChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("clip_channel_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("GoLiveChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("go_live_channel_id");
+
+                    b.Property<string>("LogChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("log_channel_id");
+
+                    b.Property<string>("Mention")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("mention");
+
+                    b.Property<bool>("OnClipViews")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_clip_views");
+
+                    b.Property<bool>("OnGoLive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_go_live");
+
+                    b.Property<bool>("OnRaid")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_raid");
+
+                    b.Property<bool>("OnScheduleChange")
+                        .HasColumnType("boolean")
+                        .HasColumnName("on_schedule_change");
+
+                    b.Property<string>("ScheduleChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("schedule_channel_id");
+
+                    b.Property<string>("ScheduleMessageId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("schedule_message_id");
+
+                    b.Property<string>("Template")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("template");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("WelcomeChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("welcome_channel_id");
+
+                    b.Property<string>("WelcomeTemplate")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("welcome_template");
+
+                    b.HasKey("Id")
+                        .HasName("pk_discord_notification_settings");
+
+                    b.ToTable("discord_notification_settings", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("019ad000-0000-7000-8000-000000000001"),
+                            CreatedAt = new DateTimeOffset(new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Mention = "none",
+                            OnClipViews = true,
+                            OnGoLive = true,
+                            OnRaid = false,
+                            OnScheduleChange = true,
+                            Template = "Hey {role}! {streamer} is live: **{title}** ({game}). Come hang out 💜",
+                            UpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            WelcomeTemplate = "Welcome {member} to the Clubhouse! Say hi in #general 💜"
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Discord.DiscordRole", b =>
+                {
+                    b.Property<string>("RoleId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("role_id");
+
+                    b.Property<int>("Color")
+                        .HasColumnType("integer")
+                        .HasColumnName("color");
+
+                    b.Property<bool>("Managed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("managed");
+
+                    b.Property<int>("MemberCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("member_count");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<bool>("SyncedWithTwitch")
+                        .HasColumnType("boolean")
+                        .HasColumnName("synced_with_twitch");
+
+                    b.HasKey("RoleId")
+                        .HasName("pk_discord_roles");
+
+                    b.ToTable("discord_roles", (string)null);
                 });
 
             modelBuilder.Entity("TroubleCouple.Domain.Integrations.Integration", b =>

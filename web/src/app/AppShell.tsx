@@ -4,6 +4,7 @@ import { MobileTabBar } from "../components/layout/MobileTabBar";
 import { Sidebar } from "../components/layout/Sidebar";
 import { TopBar } from "../components/layout/TopBar";
 import { cx } from "../components/ui/cx";
+import { AnnouncementHost } from "../features/discord/AnnouncementModal";
 import { usePreferences } from "../hooks/usePreferences";
 import { titleFor } from "./navigation";
 
@@ -36,6 +37,7 @@ export function AppShell() {
           </div>
         </div>
         <MobileTabBar onOpenNav={() => setNavOpen(true)} />
+        <AnnouncementHost />
       </div>
     </div>
   );

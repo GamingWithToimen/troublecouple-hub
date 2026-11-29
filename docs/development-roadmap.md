@@ -97,6 +97,8 @@ Exit: a clip made on Twitch shows up in the hub within 5 minutes.
 
 Exit: going live posts the alert in #announcements with the configured mention; announcements post from the hub.
 
+Status (29 Nov 2026): built on branch `phase-7/discord` (plan `docs/superpowers/plans/2026-11-29-phase-7-discord.md`, ADR-013, D32). The go-live alert defaults to #live-now (B6).
+
 ### Phase 8: Community and moderation
 
 1. Community members: build from followers, subs, VIPs, mods, bans (Twitch) and guild members (Discord); identity linking per decision D7.

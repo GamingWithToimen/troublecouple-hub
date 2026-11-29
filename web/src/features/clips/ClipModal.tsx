@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { fmt } from "../../components/data/LineChart";
 import { Alert } from "../../components/ui/Alert";
@@ -5,6 +6,8 @@ import { Button } from "../../components/ui/Button";
 import { Icon } from "../../components/ui/Icon";
 import { Modal } from "../../components/ui/Modal";
 import { useToast } from "../../components/ui/Toast";
+import { apiSend } from "../../lib/api/client";
+import { useDiscordConnected } from "../discord/api";
 import { fd, ft } from "../streams/format";
 import { useClip, useDeleteClip, useSetClipStatus, type Clip, type ClipStatus } from "./api";
 import { ClipThumb, byline, clipLength } from "./ClipCard";
@@ -29,6 +32,8 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
   const setStatus = useSetClipStatus();
   const [confirming, setConfirming] = useState(false);
   const remove = useDeleteClip();
+  const discordConnected = useDiscordConnected();
+  const share = useMutation({ mutationFn: (id: string) => apiSend<{ channel: string }>("POST", `/api/clips/${id}/share`) });
   const [removing, setRemoving] = useState(false);
   const created = new Date(c.createdAt);
   const noun = c.kind === "clip" ? "Clip" : "Highlight";
@@ -100,7 +105,19 @@ function ClipModalBody({ clip: c, onClose }: { clip: Clip; onClose: () => void }
               Remove
             </Button>
           )}
-          <Button icon="discord" iconSize="sm" disabled title="Connect Discord to share clips">
+          <Button
+            icon="discord"
+            iconSize="sm"
+            disabled={!discordConnected}
+            title={discordConnected ? undefined : "Connect Discord to share clips"}
+            loading={share.isPending}
+            onClick={() =>
+              share.mutate(c.id, {
+                onSuccess: (r) => toast({ kind: "ok", title: "Shared to Discord", body: `TC Bot posted it in ${r.channel}.` }),
+                onError: (e) => toast({ kind: "err", title: "Could not share to Discord", body: e.message }),
+              })
+            }
+          >
             Share to Discord
           </Button>
           <Button variant="primary" onClick={onClose}>

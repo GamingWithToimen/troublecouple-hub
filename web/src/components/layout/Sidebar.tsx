@@ -62,6 +62,7 @@ export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
   const live = useLive().data?.live === true;
   const integrations = useIntegrations().data;
   const twitchConnected = integrations?.find((i) => i.provider === "twitch")?.state === "connected";
+  const discordConnected = integrations?.find((i) => i.provider === "discord")?.state === "connected";
   return (
     <aside className="side" aria-label="Main navigation sidebar">
       <NavLink className="brand" to="/">
@@ -93,10 +94,9 @@ export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
         ))}
       </nav>
       <div className="sfoot">
-        {/* Discord follows in Phase 7. */}
         <div className="istats" aria-label="Integration status">
           <IntegrationStatusPill name="Twitch" connected={twitchConnected} href="/settings/integrations" />
-          <IntegrationStatusPill name="Discord" connected={false} href="/settings/integrations" />
+          <IntegrationStatusPill name="Discord" connected={discordConnected} href="/settings/integrations" />
         </div>
         <NextCard />
         <button type="button" className="collapse-btn" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={onToggleCollapsed}>

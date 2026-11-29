@@ -24,7 +24,7 @@ public sealed record ClipStatusRequest(string? Status);
 public sealed record ToReviewDto(int Count);
 
 /// <summary>The Content &amp; Clips page (api.md §7) and the hub review workflow (decision D6).</summary>
-public sealed class ClipService(IAppDbContext db, ClipSyncService sync, TimeProvider clock)
+public sealed class ClipService(IAppDbContext db, ClipSyncService sync, Discord.DiscordNotificationService discord, TimeProvider clock)
 {
     public const int PageSize = 24;
     public const string VideoDeleteType = "twitch.video.delete";
@@ -115,6 +115,11 @@ public sealed class ClipService(IAppDbContext db, ClipSyncService sync, TimeProv
                     .ToListAsync(cancellationToken);
                 db.OutboxMessages.RemoveRange(waiting);
             }
+        }
+
+        if (clip.HubStatus == ClipStatuses.Published && before != ClipStatuses.Published)
+        {
+            await discord.QueueClipFeedAsync(clip, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);

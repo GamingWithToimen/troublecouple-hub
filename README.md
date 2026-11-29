@@ -74,6 +74,26 @@ New items arrive as **Processing**, raise the "clips to review" badge, and show 
 - **Import all from Twitch** brings in the clips made before the hub. Older clips come in as Published.
 - **Upload mp4** (D31) adds your own clip files, at most 500 MB each. They stay in the hub (Twitch has no upload API). Files live in the `media` Docker volume (`Media__Root`, default `/data/media`). Back it up with the database.
 
+## Discord
+
+TC Bot is the hub's own Discord bot (Phase 7, ADR-013). Set it up once in the [Discord Developer Portal](https://discord.com/developers/applications):
+
+1. **New Application** "TC Bot". Under **Bot**, turn on **Server Members Intent** and **Message Content Intent** (Presence stays off).
+2. Under **Installation**, set the install link to **None**; then under **Bot**, turn **Public Bot** off so only you can add it.
+3. Under **OAuth2 → Redirects**, add `http://localhost:5173/api/integrations/discord/callback` (and the production URL later).
+4. Put the keys in `.env`: `Discord__ClientId`, `Discord__ClientSecret`, `Discord__BotToken`, `Discord__RedirectUri`, then `docker compose up -d api`.
+5. In the hub: **Settings → Integrations → Connect Discord**, choose the server, add TC Bot.
+
+Without the keys the hub runs normally and TC Bot stays offline. What TC Bot does:
+
+- **Go-live alert** in the go-live channel (default #live-now) with the chosen mention; once per stream.
+- **Schedule post** in #stream-schedule: one message with the next 7 days, edited when the schedule changes.
+- **Clip feed** in #stream-clips when a clip is set to Published (D32), the 1,000-view alert, and **Share to Discord** from the clip preview.
+- **Raid alert** when you raid another channel (off by default), **welcome messages** in #new-peeps.
+- **Announcements** from the Create menu or the Overview (10 a minute at most).
+- **Moderation tools** you turn on: AutoMod rules, link blocking, a caps filter, raid protection, slow mode, verification level (D11).
+- Counts messages per channel and day. Message text is never stored; "Recent messages" holds the last 5 in memory (D17).
+
 ## Database
 
 PostgreSQL 17 runs in the `db` service; data lives in the `pgdata` volume.

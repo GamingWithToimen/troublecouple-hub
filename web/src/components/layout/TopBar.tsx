@@ -48,7 +48,7 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
         <MenuItem icon="pad" shortcut="G" onSelect={() => navigate("/sessions")}>
           Plan a gaming session
         </MenuItem>
-        <MenuItem icon="discord" onSelect={() => navigate("/discord")}>
+        <MenuItem icon="discord" onSelect={() => navigate({ search: "?announce=1" })}>
           Post Discord announcement
         </MenuItem>
         <MenuItem icon="scissors" onSelect={() => navigate("/clips")}>

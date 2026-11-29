@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { APP, FULL_PAGE, HIDE_SAMPLE_DATA, MAX_DIFF_RATIO, PROTOTYPE, attach, diffRatio, prepare } from "./compare";
 import { PROTOTYPE_CLIP_PAGE } from "./clips-fixture";
+import { DISCORD_API } from "./discord-fixture";
 import { PROTOTYPE_NOW, PROTOTYPE_STREAMS } from "./streams-fixture";
 
 // Phase 1 exit: the design system page and the empty shell match the prototype at 1440, 900 and 390 px.
@@ -88,6 +89,31 @@ test.describe("Content & Clips", () => {
       const b = await app.screenshot({ fullPage: true, animations: "disabled" });
       const { ratio, diff } = diffRatio(a, b);
       await attach(testInfo, `clips-${width}`, a, b, diff);
+      expect(ratio, `differing pixels: ${(ratio * 100).toFixed(2)} %`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
+    });
+  }
+});
+
+// Phase 7: the Discord page with the prototype's sample server. Left out on both sides: game art in the preview
+// (drawn from each side's own ids), the review-queue link (its count arrives with the Community phase) and what the
+// hub adds (data-added: "Coming later" under birthday shout-outs).
+test.describe("Discord", () => {
+  for (const width of WIDTHS) {
+    test(`matches the prototype at ${width}px`, async ({ browser }, testInfo) => {
+      const css = `${HIDE_SAMPLE_DATA} ${FULL_PAGE} .view .th svg, .view .th img { visibility: hidden !important; } .me .who { display: none !important; }
+        .view .linkish { visibility: hidden !important; } [data-added] { display: none !important; }`;
+      const options = { viewport: { width, height: 900 }, timezoneId: "Europe/Amsterdam" };
+      const proto = await browser.newPage(options);
+      const app = await browser.newPage(options);
+      await app.clock.setFixedTime(PROTOTYPE_NOW);
+      await prepare(proto, `${PROTOTYPE}#discord`, css);
+      const upcoming = PROTOTYPE_STREAMS.filter((s) => (s.status === "scheduled" || s.status === "draft") && s.startsAt > PROTOTYPE_NOW.toISOString());
+      await prepare(app, `${APP}/discord`, css, { ...DISCORD_API, "/api/streams/upcoming": upcoming });
+
+      const a = await proto.screenshot({ fullPage: true, animations: "disabled" });
+      const b = await app.screenshot({ fullPage: true, animations: "disabled" });
+      const { ratio, diff } = diffRatio(a, b);
+      await attach(testInfo, `discord-${width}`, a, b, diff);
       expect(ratio, `differing pixels: ${(ratio * 100).toFixed(2)} %`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
     });
   }

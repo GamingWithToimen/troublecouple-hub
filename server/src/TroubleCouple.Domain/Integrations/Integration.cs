@@ -77,6 +77,22 @@ public sealed class Integration : IAuditable
         LastErrorMessage = null;
     }
 
+    /// <summary>
+    /// Discord: the server TC Bot joined. The bot token lives in server configuration, so no user token is stored here.
+    /// </summary>
+    public void ConnectServer(string guildId, string guildName, Guid connectedByUserId, DateTimeOffset now)
+    {
+        State = IntegrationStates.Connected;
+        ExternalAccountId = guildId;
+        ExternalAccountName = guildName;
+        Scopes = ["bot", "applications.commands"];
+        ConnectedByUserId = connectedByUserId;
+        ConnectedAt = now;
+        LastSyncAt = now;
+        LastErrorCode = null;
+        LastErrorMessage = null;
+    }
+
     /// <summary>New tokens from a refresh; a working token also ends an error state.</summary>
     public void ReplaceTokens(string accessTokenProtected, string? refreshTokenProtected, DateTimeOffset? tokenExpiresAt)
     {
@@ -97,6 +113,18 @@ public sealed class Integration : IAuditable
     }
 
     public void MarkSynced(DateTimeOffset now) => LastSyncAt = now;
+
+    /// <summary>The provider answered again (Discord refresh): an error state ends, a disconnect stays.</summary>
+    public void MarkReachable(DateTimeOffset now)
+    {
+        LastSyncAt = now;
+        if (State == IntegrationStates.Error)
+        {
+            State = IntegrationStates.Connected;
+            LastErrorCode = null;
+            LastErrorMessage = null;
+        }
+    }
 
     /// <summary>
     /// Decision D16: the hub shows "Not connected" at once, but the token is revoked only after the Undo window,

@@ -90,6 +90,14 @@ public sealed class OutboxMessage : Entity
         return false;
     }
 
+    /// <summary>The provider asked us to wait (rate limit): try again then, without using up an attempt.</summary>
+    public void Postpone(DateTimeOffset until, string reason)
+    {
+        Status = OutboxStatuses.Pending;
+        NextAttemptAt = until;
+        LastError = reason;
+    }
+
     /// <summary>"Sync now" / "Retry": deliver at once, with a fresh set of attempts.</summary>
     public void RetryNow(DateTimeOffset now)
     {

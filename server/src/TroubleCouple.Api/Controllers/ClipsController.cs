@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Api.Auth;
 using TroubleCouple.Application.Authorization;
 using TroubleCouple.Application.Clips;
 using TroubleCouple.Domain.Clips;
@@ -11,7 +12,7 @@ namespace TroubleCouple.Api.Controllers;
 [ApiController]
 [Route("api/clips")]
 [Authorize(Policy = Permissions.ClipsRead)]
-public sealed class ClipsController(ClipService clips, ClipUploadService uploads, IMediaStore media, TroubleCouple.Application.Abstractions.IAppDbContext db) : ControllerBase
+public sealed class ClipsController(ClipService clips, ClipUploadService uploads, IMediaStore media, TroubleCouple.Application.Discord.DiscordNotificationService discord, TroubleCouple.Application.Abstractions.IAppDbContext db) : ControllerBase
 {
     /// <summary>Above the largest upload (500 MB) plus the multipart overhead; the exact limit is checked by the service.</summary>
     private const long MaxRequestBytes = 520L * 1024 * 1024;
@@ -57,6 +58,12 @@ public sealed class ClipsController(ClipService clips, ClipUploadService uploads
         var isUpload = await db.Clips.AnyAsync(c => c.Id == id && c.Kind == ClipKinds.Upload, ct);
         return isUpload && media.PathOf(id) is { } path ? PhysicalFile(path, "video/mp4", enableRangeProcessing: true) : NotFound();
     }
+
+    /// <summary>Share to Discord: TC Bot posts the clip in the clip channel (uploads attach the file, D31).</summary>
+    [HttpPost("{id:guid}/share")]
+    [Authorize(Policy = Permissions.ClipsWrite)]
+    public async Task<IActionResult> Share(Guid id, CancellationToken ct) =>
+        Accepted(new { channel = await discord.ShareAsync(id, User.UserId(), ct) });
 
     [HttpPost("import")]
     [Authorize(Policy = Permissions.ClipsWrite)]

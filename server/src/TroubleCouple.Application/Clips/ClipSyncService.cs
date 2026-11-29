@@ -11,7 +11,7 @@ public sealed record ClipSyncResult(int Added, int Updated);
 /// Brings clips and highlights from Twitch into the hub (integrations.md §1). New items start as Processing (D6);
 /// a re-sync refreshes what Twitch knows and never touches the team's review status.
 /// </summary>
-public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimeProvider clock, ILiveNotifier notifier)
+public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimeProvider clock, ILiveNotifier notifier, Discord.DiscordNotificationService discord)
 {
     private static readonly TimeSpan RecentWindow = TimeSpan.FromHours(48);
     private static readonly TimeSpan YoungClip = TimeSpan.FromDays(30);
@@ -114,6 +114,7 @@ public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimePro
             if (known.TryGetValue(c.Id, out var clip))
             {
                 clip.ApplySync(c.Title, c.ViewCount, c.ThumbnailUrl, categoryId, gameName, now);
+                await discord.QueueMilestoneAsync(clip, cancellationToken);
                 continue;
             }
 

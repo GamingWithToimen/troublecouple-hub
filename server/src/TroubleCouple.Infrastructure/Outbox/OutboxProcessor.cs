@@ -86,10 +86,17 @@ public sealed partial class OutboxProcessor(IServiceScopeFactory scopes, TimePro
         var message = await db.OutboxMessages.SingleAsync(m => m.Id == id, cancellationToken);
         var now = clock.GetUtcNow();
         var text = Truncate(error.Message);
-        var gaveUp = error is TwitchApiException { IsTransient: false }
+        if (error is DiscordRateLimitedException limited)
+        {
+            message.Postpone(now + limited.RetryAfter, text);
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        var gaveUp = error is TwitchApiException { IsTransient: false } or DiscordApiException { IsTransient: false } or DiscordNotConnectedException
             ? Fail(message, text, now)
             : message.RetryLater(text, now);
-        if (error is not (TwitchApiException or TwitchNotConnectedException))
+        if (error is not (TwitchApiException or TwitchNotConnectedException or DiscordApiException or DiscordNotConnectedException))
         {
             LogUnexpected(error, message.Type, message.Id);
         }
