@@ -69,5 +69,7 @@ public interface IAppDbContext
 
     DbSet<CommunityEvent> CommunityEvents { get; }
 
+    Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker ChangeTracker { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

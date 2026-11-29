@@ -13,4 +13,7 @@ public interface ILiveNotifier
 
     /// <summary>New clips or highlights arrived; the creator is null for a highlight.</summary>
     Task ClipsChangedAsync(int added, string? title, string? creatorName, CancellationToken cancellationToken);
+
+    /// <summary>Members, activity or the AutoMod queue changed; the Community page and the nav badge refetch.</summary>
+    Task CommunityChangedAsync(CancellationToken cancellationToken);
 }

@@ -11,7 +11,7 @@ namespace TroubleCouple.Application.Discord;
 /// What TC Bot does with a gateway event: count it, and when the team turned the tool on, delete shouting (D11),
 /// lock joins during a raid, and welcome new members (D13). Handlers stay thin (integrations.md §2.6).
 /// </summary>
-public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, DiscordActivityTracker tracker, TimeProvider clock)
+public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, DiscordActivityTracker tracker, ILiveNotifier notifier, TimeProvider clock)
 {
     /// <summary>Roles whose members may shout (prototype: mods, VIPs, the streamers).</summary>
     public static readonly IReadOnlyList<string> CapsExemptRoles = ["Moderators", "VIP", "Streamers"];
@@ -36,6 +36,7 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
                 await CapsFilterAsync(m, cancellationToken);
                 break;
             case MemberJoined j:
+                await AddMemberAsync(j, cancellationToken);
                 await RaidProtectionAsync(cancellationToken);
                 await WelcomeAsync(j, cancellationToken);
                 break;
@@ -101,6 +102,16 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
         }
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>A new Discord member is a community member (Discord-only until linked, D7) and community activity.</summary>
+    private async Task AddMemberAsync(MemberJoined j, CancellationToken cancellationToken)
+    {
+        var member = await Community.CommunityMembers.DiscordAsync(db, j.UserId, j.Name, j.At, j.At, cancellationToken);
+        await Community.CommunityMembers.AddActivityAsync(
+            db, Domain.Community.ActivityEvent.Create(Domain.Community.ActivityTypes.DiscordJoin, member.Id, j.Name, null, j.At, $"discord_join:{j.UserId}:{j.At.ToUnixTimeSeconds()}"), cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        await notifier.CommunityChangedAsync(cancellationToken);
     }
 
     private async Task WelcomeAsync(MemberJoined j, CancellationToken cancellationToken)
