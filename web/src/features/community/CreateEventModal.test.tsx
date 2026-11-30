@@ -54,5 +54,5 @@ test("create event validates and announces itself", async () => {
   );
   expect(await screen.findByText("Event created")).toBeInTheDocument();
   expect(screen.getByText("Movie night · Wed 16 Dec at 20:30")).toBeInTheDocument();
-  expect(screen.queryByRole("dialog", { name: "Create community event" })).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create community event" })).not.toBeInTheDocument());
 });

@@ -97,7 +97,7 @@ test("ban needs a reason and confirms", async () => {
   await userEvent.click(within(confirm).getByRole("button", { name: "Ban" }));
   await waitFor(() => expect(api).toHaveBeenCalledWith("/api/members/m1/ban", expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "Spam" }) })));
   expect(await screen.findByText("pixelpanda_ is banned")).toBeInTheDocument();
-  expect(screen.queryByRole("dialog", { name: "Ban pixelpanda_?" })).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ban pixelpanda_?" })).not.toBeInTheDocument());
 });
 
 test("timeout says where it was applied", async () => {
