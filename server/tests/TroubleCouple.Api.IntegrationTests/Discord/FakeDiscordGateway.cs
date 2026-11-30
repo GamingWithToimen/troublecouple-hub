@@ -19,6 +19,11 @@ public sealed class FakeDiscordGateway : IDiscordGateway
 
     public event Func<DiscordGatewayEvent, Task>? Received;
 
+    /// <summary>Channels whose history TC Bot may not read; every other channel is "unknown" (null), as before the bot is ready.</summary>
+    public HashSet<string> NoHistory { get; } = [];
+
+    public bool? CanReadHistory(string channelId) => NoHistory.Contains(channelId) ? false : null;
+
     public Task StartAsync(string botToken, string guildId, CancellationToken cancellationToken)
     {
         StartedWith = botToken;

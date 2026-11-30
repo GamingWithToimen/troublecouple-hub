@@ -220,4 +220,6 @@ public sealed class NullLiveNotifier : ILiveNotifier
     public Task StreamSyncChangedAsync(Guid streamId, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task ClipsChangedAsync(int added, string? title, string? creatorName, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task CommunityChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

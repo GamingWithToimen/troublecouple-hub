@@ -72,16 +72,19 @@ interface MenuItemProps {
   icon?: IconName;
   shortcut?: string;
   danger?: boolean;
+  /** Not in the prototype: marked so the visual comparison can hide it. */
+  added?: boolean;
   onSelect?: () => void;
 }
 
-export function MenuItem({ children, icon, shortcut, danger, onSelect }: MenuItemProps) {
+export function MenuItem({ children, icon, shortcut, danger, added, onSelect }: MenuItemProps) {
   const close = useContext(CloseMenu);
   return (
     <button
       type="button"
       role="menuitem"
       className={cx("mi", danger && "dng")}
+      data-added={added ? "" : undefined}
       onClick={() => {
         close();
         onSelect?.();

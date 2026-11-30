@@ -112,6 +112,21 @@ public sealed class DiscordActivityTracker
         }
     }
 
+    /// <summary>Takes the not yet saved message counts of these days (a history recount replaces them).</summary>
+    public IReadOnlyDictionary<(DateOnly Day, string Channel), int> TakeMessages(DateOnly from, DateOnly to)
+    {
+        lock (_gate)
+        {
+            var taken = _messages.Where(kv => kv.Key.Day >= from && kv.Key.Day <= to).ToDictionary(kv => kv.Key, kv => kv.Value);
+            foreach (var key in taken.Keys)
+            {
+                _messages.Remove(key);
+            }
+
+            return taken;
+        }
+    }
+
     /// <summary>Puts counts back when a flush failed, so nothing is lost.</summary>
     public void Restore(DiscordCounters counters)
     {

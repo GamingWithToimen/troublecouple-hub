@@ -28,4 +28,6 @@ public sealed class SignalRLiveNotifier(IHubContext<LiveHub> hub) : ILiveNotifie
 
     public Task ClipsChangedAsync(int added, string? title, string? creatorName, CancellationToken cancellationToken) =>
         hub.Clients.All.SendAsync("clipsChanged", new { added, title, creatorName }, cancellationToken);
+
+    public Task CommunityChangedAsync(CancellationToken cancellationToken) => hub.Clients.All.SendAsync("communityChanged", cancellationToken);
 }

@@ -110,6 +110,8 @@ Status (29 Nov 2026): built on branch `phase-7/discord` (plan `docs/superpowers/
 
 Exit: held messages can be allowed/denied from the hub and the result is visible on Twitch.
 
+Status (30 Nov 2026): built on branch `phase-8/community` (plan `docs/superpowers/plans/2026-11-29-phase-8-community.md`, ADR-014). The owner's exit check (hold, allow, deny in real Twitch chat) is still to do.
+
 ### Phase 9: Gaming sessions
 
 1. Sessions domain (capacity, waitlist promotion, concurrency) with thorough unit tests.

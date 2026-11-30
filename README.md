@@ -87,12 +87,24 @@ TC Bot is the hub's own Discord bot (Phase 7, ADR-013). Set it up once in the [D
 Without the keys the hub runs normally and TC Bot stays offline. What TC Bot does:
 
 - **Go-live alert** in the go-live channel (default #live-now) with the chosen mention; once per stream.
-- **Schedule post** in #stream-schedule: one message with the next 7 days, edited when the schedule changes.
+- **Schedule post** in #stream-schedule: one message with the next 7 days, edited when the schedule changes. Turn it off under Stream notifications if you keep your own schedule message there.
 - **Clip feed** in #stream-clips when a clip is set to Published (D32), the 1,000-view alert, and **Share to Discord** from the clip preview.
 - **Raid alert** when you raid another channel (off by default), **welcome messages** in #new-peeps.
 - **Announcements** from the Create menu or the Overview (10 a minute at most).
 - **Moderation tools** you turn on: AutoMod rules, link blocking, a caps filter, raid protection, slow mode, verification level (D11).
 - Counts messages per channel and day. Message text is never stored; "Recent messages" holds the last 5 in memory (D17).
+
+## Community and moderation
+
+The Community page (Phase 8, ADR-014) puts everyone who follows, subscribes, chats or joins the Discord in one list.
+
+- **Members** come from Twitch (followers, subscribers, VIPs, moderators, bans) and the Discord server, synced every 15 minutes and kept current by EventSub in between. Watch hours are estimated from the chatter list while live (D7b); chat text is never stored (D17).
+- **Member drawer** (click a row): stats, recent activity, private team notes, Give/Remove VIP, Timeout (10 minutes), Ban with a reason, Unban. When the member is linked to Discord, the same action is applied on Discord too.
+- **Link Discord**: linking is manual (D7). Open a Twitch member, choose **Link Discord** and pick their Discord account.
+- **AutoMod queue**: messages Twitch AutoMod holds show up within seconds. Allow releases them in chat; Deny keeps them hidden and times the author out for 10 minutes. Twitch drops a hold after about 5 minutes.
+- **Recent activity**: follows, subs, gifts, raids and Discord joins, live.
+- **Community events**: **Create event** (or Create → Create community event). A Discord event also becomes a scheduled event on the Discord server.
+- **Export list** downloads the filtered member list as CSV.
 
 ## Database
 

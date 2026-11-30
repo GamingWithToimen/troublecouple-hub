@@ -50,7 +50,9 @@ The `TwitchEventSubService` (hosted service) opens `wss://eventsub.wss.twitch.tv
 | `channel.raid` (from broadcaster) | Discord "When we raid another channel" alert |
 | `channel.chat.message` | Chat per minute, member message counts, last seen (content not stored) |
 | `automod.message.hold` / `automod.message.update` | Mod queue items and their expiry/resolution elsewhere |
-| `channel.ban`, `channel.unban`, `channel.vip.add/remove`, `channel.moderator.add/remove` | Keep member roles and the moderation tiles correct when actions happen outside the hub |
+| `channel.vip.add/remove`, `channel.moderator.add/remove` | Keep member roles correct when they change outside the hub |
+
+Subscribed since Phase 8: `channel.follow`, `channel.subscribe`, `channel.subscription.message`, `channel.subscription.gift`, `channel.raid` (to the broadcaster), `channel.chat.message`, `automod.message.hold`, `automod.message.update`, `channel.vip.add/remove`, `channel.moderator.add/remove` (next to `stream.online/offline` and `channel.update`). `channel.ban` / `channel.unban` are **not** subscribed: bans made outside the hub are picked up by the 15-minute member sync (`GET /moderation/banned`), and bans made in the hub update the row at once. Chat messages only bump `chat_message_count`, `first_chat_at`, `last_chat_at` and `last_seen_at`; their text is never stored (D17).
 
 Gaps and reconciliation: WebSocket does not replay missed messages. After any reconnect or app restart the service reconciles: `Get Streams` (are we live?), recent followers page, subscription totals, VIP/moderator lists. `user.authorization.revoke` is webhook-only, so revocation is detected through the hourly token validation instead.
 

@@ -36,6 +36,9 @@ public interface IDiscordGateway
 
     event Func<DiscordGatewayEvent, Task>? Received;
 
+    /// <summary>Whether TC Bot may read a channel's message history; null when the gateway does not know (not connected yet).</summary>
+    bool? CanReadHistory(string channelId);
+
     /// <summary>Connects for the one server the hub is connected to; events from other servers carry their own guild id.</summary>
     Task StartAsync(string botToken, string guildId, CancellationToken cancellationToken);
 

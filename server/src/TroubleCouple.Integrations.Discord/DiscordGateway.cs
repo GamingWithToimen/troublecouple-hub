@@ -49,6 +49,18 @@ public sealed partial class DiscordGateway(TimeProvider clock, ILogger<DiscordGa
         }
     }
 
+    public bool? CanReadHistory(string channelId)
+    {
+        var guild = _client?.GetGuild(_guildId);
+        if (guild?.CurrentUser is not { } me || !ulong.TryParse(channelId, System.Globalization.CultureInfo.InvariantCulture, out var id) || guild.GetChannel(id) is not { } channel)
+        {
+            return null;
+        }
+
+        var permissions = me.GetPermissions(channel);
+        return permissions.ViewChannel && permissions.ReadMessageHistory;
+    }
+
     public async Task StartAsync(string botToken, string guildId, CancellationToken cancellationToken)
     {
         await StopAsync(cancellationToken);

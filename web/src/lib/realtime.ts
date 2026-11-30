@@ -35,6 +35,9 @@ export function applyRealtime(client: QueryClient, message: string, payload?: un
     case "clipsChanged":
       void client.invalidateQueries({ queryKey: ["clips"] });
       break;
+    case "communityChanged":
+      void client.invalidateQueries({ queryKey: ["community"] });
+      break;
   }
 }
 
@@ -47,14 +50,17 @@ export function connectRealtime(client: QueryClient, onMessage?: (message: strin
     .configureLogging(LogLevel.Warning)
     .build();
 
-  for (const message of ["liveStatusChanged", "liveStats", "syncStatusChanged", "clipsChanged"]) {
+  for (const message of ["liveStatusChanged", "liveStats", "syncStatusChanged", "clipsChanged", "communityChanged"]) {
     connection.on(message, (payload?: unknown) => {
       applyRealtime(client, message, payload);
       onMessage?.(message, payload);
     });
   }
   // Messages sent while disconnected are gone: refresh what they would have changed.
-  connection.onreconnected(() => applyRealtime(client, "liveStatusChanged"));
+  connection.onreconnected(() => {
+    applyRealtime(client, "liveStatusChanged");
+    applyRealtime(client, "communityChanged");
+  });
 
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;

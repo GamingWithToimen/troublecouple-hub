@@ -28,3 +28,12 @@ test("new clips make the clip lists refetch", () => {
 
   expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toEqual([["clips"]]);
 });
+
+test("a communityChanged message refreshes the page", () => {
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+
+  applyRealtime(client, "communityChanged");
+
+  expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toEqual([["community"]]);
+});

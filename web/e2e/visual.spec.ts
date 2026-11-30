@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { APP, FULL_PAGE, HIDE_SAMPLE_DATA, MAX_DIFF_RATIO, PROTOTYPE, attach, diffRatio, prepare } from "./compare";
 import { PROTOTYPE_CLIP_PAGE } from "./clips-fixture";
+import { COMMUNITY_API } from "./community-fixture";
 import { DISCORD_API } from "./discord-fixture";
 import { PROTOTYPE_NOW, PROTOTYPE_STREAMS } from "./streams-fixture";
 
@@ -109,11 +110,41 @@ test.describe("Discord", () => {
       await prepare(proto, `${PROTOTYPE}#discord`, css);
       const upcoming = PROTOTYPE_STREAMS.filter((s) => (s.status === "scheduled" || s.status === "draft") && s.startsAt > PROTOTYPE_NOW.toISOString());
       await prepare(app, `${APP}/discord`, css, { ...DISCORD_API, "/api/streams/upcoming": upcoming });
+      // The owner chose (30 Nov 2026) to hide quiet channels and put the busiest first, so the Channels card no longer
+      // follows the prototype's full server list; it is taken out on both sides.
+      for (const page of [proto, app]) {
+        await page.evaluate(() => [...document.querySelectorAll(".card")].find((c) => c.querySelector("h3")?.textContent?.startsWith("Channels"))?.remove());
+      }
 
       const a = await proto.screenshot({ fullPage: true, animations: "disabled" });
       const b = await app.screenshot({ fullPage: true, animations: "disabled" });
       const { ratio, diff } = diffRatio(a, b);
       await attach(testInfo, `discord-${width}`, a, b, diff);
+      expect(ratio, `differing pixels: ${(ratio * 100).toFixed(2)} %`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
+    });
+  }
+});
+
+// Phase 8: the Community page with the prototype's sample members, queue, activity and events. Left out on both sides:
+// game art (drawn from each side's own ids), presence dots on avatars, the Last seen column (the prototype writes
+// "Yesterday" and "Banned 12 Nov" by hand), relative times, the KPI deltas (the prototype compares chatters with
+// October, the hub counts new chatters) and what the hub adds (data-added).
+test.describe("Community", () => {
+  for (const width of WIDTHS) {
+    test(`matches the prototype at ${width}px`, async ({ browser }, testInfo) => {
+      const css = `${HIDE_SAMPLE_DATA} ${FULL_PAGE} .view .th svg, .view .th img { visibility: hidden !important; } .me .who { display: none !important; }
+        .view .who .av i, .view .who .av .st, .view .li .tx > span:last-child, .kpi .dl { visibility: hidden !important; } .view table.stack th:last-child, .view table.stack td:last-child, [data-added] { display: none !important; }`;
+      const options = { viewport: { width, height: 900 }, timezoneId: "Europe/Amsterdam" };
+      const proto = await browser.newPage(options);
+      const app = await browser.newPage(options);
+      await app.clock.setFixedTime(PROTOTYPE_NOW);
+      await prepare(proto, `${PROTOTYPE}#community`, css);
+      await prepare(app, `${APP}/community`, css, COMMUNITY_API);
+
+      const a = await proto.screenshot({ fullPage: true, animations: "disabled" });
+      const b = await app.screenshot({ fullPage: true, animations: "disabled" });
+      const { ratio, diff } = diffRatio(a, b);
+      await attach(testInfo, `community-${width}`, a, b, diff);
       expect(ratio, `differing pixels: ${(ratio * 100).toFixed(2)} %`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
     });
   }

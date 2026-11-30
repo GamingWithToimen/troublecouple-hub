@@ -62,14 +62,18 @@ public sealed class EventSubTests(PostgresFixture db) : IAsyncLifetime
     });
 
     [Fact]
-    public async Task The_welcome_subscribes_to_the_events_the_hub_needs_and_reconciles()
+    public async Task The_welcome_subscribes_to_the_community_events()
     {
         _factory.Twitch.On(Subscriptions, HttpStatusCode.Accepted).On(Streams, HttpStatusCode.OK, """{"data":[]}""");
 
         await EventSub.HandleMessageAsync("""{"metadata":{"message_id":"w1","message_type":"session_welcome"},"payload":{"session":{"id":"session-1","keepalive_timeout_seconds":10}}}""", CancellationToken.None);
 
         var types = _factory.Twitch.Calls.Where(c => c.Route == Subscriptions).Select(c => System.Text.Json.JsonDocument.Parse(c.Body!).RootElement.GetProperty("type").GetString()).ToList();
-        types.ShouldBe(["stream.online", "stream.offline", "channel.update", "channel.follow", "channel.chat.message", "channel.raid"], ignoreOrder: true);
+        types.ShouldBe([
+            "stream.online", "stream.offline", "channel.update", "channel.follow", "channel.chat.message", "channel.raid", "channel.raid", "channel.subscribe",
+            "channel.subscription.message", "channel.subscription.gift", "channel.vip.add", "channel.vip.remove", "channel.moderator.add", "channel.moderator.remove",
+            "automod.message.hold", "automod.message.update"], ignoreOrder: true);
+        _factory.Twitch.Calls.Where(c => c.Route == Subscriptions).ShouldContain(c => c.Body!.Contains("\"to_broadcaster_user_id\":\"" + HubFactory.OwnerTwitchUserId + "\""));
         _factory.Twitch.Calls.ShouldContain(c => c.Route == Streams);
         EventSub.KeepaliveTimeout.ShouldBe(TimeSpan.FromSeconds(10));
     }

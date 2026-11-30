@@ -155,3 +155,42 @@ test("the welcome message can be edited and only knows {member}", async () => {
   await waitFor(() => expect(calls(api, "PUT", "/api/discord/notifications")).toHaveLength(1));
   expect(JSON.parse(String(calls(api, "PUT", "/api/discord/notifications")[0]?.[1]?.body)).welcomeTemplate).toBe("Welcome {member}, grab a role in #roles!");
 });
+
+test("channels hide the quiet ones and put the busiest first, or follow the server order", async () => {
+  localStorage.removeItem("discord.channelOrder");
+  open({
+    "GET /api/discord/channels": () =>
+      jsonResponse([
+        { category: "Community", voice: false, channels: [
+          { id: "c3", name: "general", type: "text", messagesToday: 2, share: 25, inVoice: 0 },
+          { id: "c4", name: "memes", type: "text", messagesToday: 0, share: 0, inVoice: 0 },
+        ] },
+        { category: "Crew", voice: false, channels: [{ id: "c5", name: "media", type: "text", messagesToday: 8, share: 100, inVoice: 0 }] },
+        { category: "Voice", voice: true, channels: [
+          { id: "v1", name: "Lobby", type: "voice", messagesToday: 0, share: 0, inVoice: 3 },
+          { id: "v2", name: "Movie Night", type: "voice", messagesToday: 0, share: 0, inVoice: 0 },
+        ] },
+      ]),
+  });
+
+  const card = (await screen.findByRole("heading", { name: /Channels/ })).closest(".card") as HTMLElement;
+  await within(card).findByText("media");
+  const names = () => [...card.querySelectorAll(".chan b")].map((b) => b.textContent);
+  expect(names()).toEqual(["media", "general", "Lobby"]);
+  expect(within(card).queryByText("memes")).not.toBeInTheDocument();
+  expect(within(card).queryByText("Movie Night")).not.toBeInTheDocument();
+  expect(within(card).getByRole("button", { name: "Most active" })).toHaveAttribute("aria-pressed", "true");
+
+  await userEvent.click(within(card).getByRole("button", { name: "Server order" }));
+
+  expect(names()).toEqual(["general", "media", "Lobby"]);
+  expect(within(card).getByText("Crew")).toBeInTheDocument();
+  expect(localStorage.getItem("discord.channelOrder")).toBe("server");
+  localStorage.removeItem("discord.channelOrder");
+});
+
+test("channels say so when nobody posted today", async () => {
+  open({ "GET /api/discord/channels": () => jsonResponse([{ category: "Community", voice: false, channels: [{ id: "c4", name: "memes", type: "text", messagesToday: 0, share: 0, inVoice: 0 }] }]) });
+
+  expect(await screen.findByText("No messages yet today")).toBeInTheDocument();
+});

@@ -10,6 +10,9 @@ public sealed record DiscordChannelInfo(string Id, string Name, string Type, str
 
 public sealed record DiscordRoleInfo(string Id, string Name, int Color, int Position, bool Managed);
 
+/// <summary>A server member; <paramref name="DisplayName"/> is the nickname, else the global name, else the username.</summary>
+public sealed record DiscordMemberInfo(string UserId, string Username, string DisplayName, DateTimeOffset? JoinedAt, bool IsBot);
+
 /// <summary>A server listed for the user in the connect flow (OAuth <c>guilds</c> scope).</summary>
 public sealed record DiscordUserGuild(string Id, string Name, string? IconUrl, bool Owner, long Permissions);
 
@@ -40,6 +43,26 @@ public interface IDiscordApi
 
     /// <summary>Members per role id; null when Discord does not offer the count (the gateway cache is used then).</summary>
     Task<IReadOnlyDictionary<string, int>?> GetRoleMemberCountsAsync(string guildId, CancellationToken cancellationToken);
+
+    /// <summary>When each message in a channel after <paramref name="after"/> was sent (history; needs Read Message History).</summary>
+    Task<IReadOnlyList<DateTimeOffset>> GetMessageTimesAsync(string channelId, DateTimeOffset after, CancellationToken cancellationToken);
+
+    /// <summary>All members, page by page; bots are left out.</summary>
+    Task<IReadOnlyList<DiscordMemberInfo>> GetMembersAsync(string guildId, CancellationToken cancellationToken);
+
+    /// <summary>Times a member out until <paramref name="until"/>; null lifts the timeout.</summary>
+    Task TimeoutMemberAsync(string guildId, string userId, DateTimeOffset? until, CancellationToken cancellationToken);
+
+    Task BanMemberAsync(string guildId, string userId, string? reason, CancellationToken cancellationToken);
+
+    Task UnbanMemberAsync(string guildId, string userId, CancellationToken cancellationToken);
+
+    Task AddMemberRoleAsync(string guildId, string userId, string roleId, CancellationToken cancellationToken);
+
+    Task RemoveMemberRoleAsync(string guildId, string userId, string roleId, CancellationToken cancellationToken);
+
+    /// <summary>An external scheduled event (entity type 3) with a location; returns its id.</summary>
+    Task<string> CreateScheduledEventAsync(string guildId, string name, DateTimeOffset start, DateTimeOffset end, string location, CancellationToken cancellationToken);
 
     Task<string> PostMessageAsync(string channelId, DiscordOutgoingMessage message, CancellationToken cancellationToken);
 
