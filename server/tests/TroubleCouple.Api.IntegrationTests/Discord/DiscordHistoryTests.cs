@@ -165,4 +165,22 @@ public sealed class DiscordHistoryTests(PostgresFixture db) : IAsyncLifetime
         startQuery.ShouldStartWith($"?after={(ulong)(new DateTimeOffset(2026, 11, 14, 23, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds() - 1420070400000) << 22}");
         refreshQuery.ShouldStartWith($"?after={(ulong)(new DateTimeOffset(2026, 11, 27, 23, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds() - 1420070400000) << 22}");
     }
+
+    [Fact]
+    public async Task A_channel_the_bot_just_got_access_to_gets_its_past_days_at_bot_start()
+    {
+        const string media = "1000000000000000099";
+        _factory.Twitch.On("GET discord.com/api/v10/guilds/" + DiscordSeed.GuildId, HttpStatusCode.OK,
+            """{"id":"4200000000000000001","name":"TroubleCouple Clubhouse","icon":null,"premium_tier":2,"premium_subscription_count":9,"approximate_member_count":3184,"approximate_presence_count":248}""");
+        _factory.Twitch.On("GET discord.com/api/v10/guilds/" + DiscordSeed.GuildId + "/channels", HttpStatusCode.OK,
+            $$"""[{"id":"{{DiscordSeed.General}}","type":0,"name":"general","position":2},{"id":"{{media}}","type":0,"name":"📸・media","position":3}]""");
+        _factory.Twitch.On("GET discord.com/api/v10/guilds/" + DiscordSeed.GuildId + "/roles", HttpStatusCode.OK, "[]");
+        Channel(media, HttpStatusCode.OK, Messages("2026-11-28T08:29:00+00:00", "2026-11-20T18:00:00+00:00"));
+        QuietChannels(media);
+
+        await _factory.Services.GetRequiredService<DiscordJobs>().EnsureBotAsync(CancellationToken.None);
+
+        (await ChannelCount(media, new DateOnly(2026, 11, 20))).ShouldBe(1);
+        (await ChannelCount(media, Today)).ShouldBe(1);
+    }
 }

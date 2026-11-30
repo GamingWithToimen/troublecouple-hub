@@ -93,7 +93,9 @@ public sealed partial class DiscordJobs(
                 await gateway.StartAsync(token!, guildId!, cancellationToken);
                 _running = true;
 
-                // Messages sent while the bot was off still count: recount the 14 days the Overview chart shows.
+                // Messages sent while the bot was off still count: refresh the channel list first (so channels the bot only
+                // just got access to are included), then recount the 14 days the Overview chart shows.
+                await SafelyAsync("refresh", RefreshAsync, cancellationToken);
                 await SafelyAsync("history", ct => WithScope<DiscordHistoryService>(h => h.RecountAsync(14, ct)), cancellationToken);
             }
             else if (!wanted && _running)
