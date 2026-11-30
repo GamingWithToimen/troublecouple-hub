@@ -94,7 +94,11 @@ public sealed class SessionService(IAppDbContext db, IHubUsers users, ILiveNotif
 
         var (categoryId, startsAt) = await ValidateAsync(request, cancellationToken);
         var now = clock.GetUtcNow();
-        s.Edit(categoryId, request.Title, startsAt, request.Platform, request.MaxPlayers, request.VoiceChannelId, request.Audience, request.Notes, now);
+        foreach (var promoted in s.Edit(categoryId, request.Title, startsAt, request.Platform, request.MaxPlayers, request.VoiceChannelId, request.Audience, request.Notes, now))
+        {
+            await SessionNotifications.QueuePromotionAsync(db, s, promoted, now, cancellationToken);
+        }
+
         if (await db.CommunityEvents.FirstOrDefaultAsync(e => e.GamingSessionId == id, cancellationToken) is { } ev)
         {
             ev.FollowSession(s);
@@ -175,6 +179,7 @@ public sealed class SessionService(IAppDbContext db, IHubUsers users, ILiveNotif
             result = s.Leave(memberId, userId, now);
             if (result.Changed)
             {
+                await SessionNotifications.QueuePromotionAsync(db, s, result.Promoted, now, cancellationToken);
                 await DiscordSessionPost.QueueAsync(db, s.Id, now, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
             }
