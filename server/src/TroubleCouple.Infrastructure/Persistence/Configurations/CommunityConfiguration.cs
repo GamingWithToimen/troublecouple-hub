@@ -120,6 +120,7 @@ internal sealed class CommunityEventConfiguration : IEntityTypeConfiguration<Com
         builder.Property(e => e.DiscordScheduledEventId).HasMaxLength(32);
         builder.HasOne<Broadcast>().WithMany().HasForeignKey(e => e.StreamId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<User>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasOne<Domain.Sessions.GamingSession>().WithMany().HasForeignKey(e => e.GamingSessionId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(e => e.StartsAt);
     }
 }

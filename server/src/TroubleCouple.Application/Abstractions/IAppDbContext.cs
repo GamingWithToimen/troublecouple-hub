@@ -69,6 +69,13 @@ public interface IAppDbContext
 
     DbSet<CommunityEvent> CommunityEvents { get; }
 
+    DbSet<Domain.Sessions.GamingSession> GamingSessions { get; }
+
+    DbSet<Domain.Sessions.SessionParticipant> SessionParticipants { get; }
+
+    /// <summary><c>SELECT … FOR UPDATE</c> on the session row; only meaningful inside <see cref="BeginTransactionAsync"/>.</summary>
+    Task LockSessionAsync(Guid sessionId, CancellationToken cancellationToken);
+
     Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker ChangeTracker { get; }
 
     /// <summary>A database transaction for work that must land together or not at all.</summary>
