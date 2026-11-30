@@ -52,6 +52,9 @@ public sealed class GamingSession : Entity, IAuditable
 
     public uint Version { get; private set; }
 
+    /// <summary>The ETag: bumped by the team's own changes (edit, cancel, result), not by the Discord post id or joins.</summary>
+    public int Revision { get; private set; } = 1;
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
@@ -83,6 +86,7 @@ public sealed class GamingSession : Entity, IAuditable
         }
 
         Apply(categoryId, title, startsAt, platform, maxPlayers, voiceChannelId, audience, notes, now);
+        Revision++;
         var promoted = new List<SessionParticipant>();
         while (JoinedCount < MaxPlayers && Waiting().FirstOrDefault() is { } next)
         {
@@ -94,7 +98,11 @@ public sealed class GamingSession : Entity, IAuditable
         return promoted;
     }
 
-    public void Cancel() => Status = SessionStatuses.Cancelled;
+    public void Cancel()
+    {
+        Status = SessionStatuses.Cancelled;
+        Revision++;
+    }
 
     public bool IsPast(DateTimeOffset now) => Status != SessionStatuses.Cancelled && StartsAt <= now;
 
@@ -162,6 +170,7 @@ public sealed class GamingSession : Entity, IAuditable
         ResultText = trimmed;
         MvpParticipantId = mvpParticipantId;
         Status = SessionStatuses.Completed;
+        Revision++;
     }
 
     public void SetDiscordMessage(string? messageId) => DiscordMessageId = messageId;

@@ -22,8 +22,8 @@ public sealed record StreamRequest(
 
 public sealed record CancelRequest(string? Reason);
 
-/// <summary>Calendar range. Gaming sessions arrive in Phase 9; the array is already part of the contract (api.md §6).</summary>
-public sealed record CalendarDto(IReadOnlyList<StreamDto> Streams, IReadOnlyList<object> Sessions);
+/// <summary>Calendar range: streams and the gaming sessions in it (api.md §6).</summary>
+public sealed record CalendarDto(IReadOnlyList<StreamDto> Streams, IReadOnlyList<Sessions.SessionCalendarDto> Sessions);
 
 public sealed record PastPageDto(IReadOnlyList<StreamDto> Items, int Page, int TotalPages);
 
@@ -39,7 +39,12 @@ public sealed class StreamService(IAppDbContext db, TimeProvider clock)
         var start = WorkspaceTime.ToUtc(ParseDate(from, "from"), TimeOnly.MinValue, zone);
         var end = WorkspaceTime.ToUtc(ParseDate(to, "to"), TimeOnly.MinValue, zone);
         var streams = await Query().Where(s => s.StartsAt >= start && s.StartsAt < end).OrderBy(s => s.StartsAt).ToListAsync(cancellationToken);
-        return new CalendarDto(await ToDtosAsync(streams, zone, cancellationToken), []);
+        var sessions = await db.GamingSessions.AsNoTracking()
+            .Where(s => s.Status != TroubleCouple.Domain.Sessions.SessionStatuses.Cancelled && s.StartsAt >= start && s.StartsAt < end)
+            .OrderBy(s => s.StartsAt)
+            .Join(db.Categories, s => s.CategoryId, c => c.Id, (s, c) => new Sessions.SessionCalendarDto(s.Id, s.Title, c.Name, s.StartsAt))
+            .ToListAsync(cancellationToken);
+        return new CalendarDto(await ToDtosAsync(streams, zone, cancellationToken), sessions);
     }
 
     public async Task<IReadOnlyList<StreamDto>> GetUpcomingAsync(CancellationToken cancellationToken)

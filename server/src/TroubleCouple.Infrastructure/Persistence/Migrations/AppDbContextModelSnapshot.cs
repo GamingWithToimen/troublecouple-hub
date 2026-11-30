@@ -1540,6 +1540,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("result_text");
 
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
@@ -1600,7 +1604,6 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("TroubleCouple.Domain.Sessions.SessionParticipant", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 

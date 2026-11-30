@@ -51,6 +51,8 @@ internal sealed class SessionParticipantConfiguration : IEntityTypeConfiguration
             t.HasCheckConstraint("ck_session_participants_waitlist", "(status = 'waitlisted') = (waitlist_position IS NOT NULL)");
         });
         builder.HasKey(p => p.Id);
+        // The id is made in the domain, so a participant found through the session's collection is new (Added), not an update.
+        builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Status).HasMaxLength(16);
         builder.Property(p => p.Source).HasMaxLength(16);
         builder.HasOne<CommunityMember>().WithMany().HasForeignKey(p => p.MemberId).OnDelete(DeleteBehavior.Cascade);

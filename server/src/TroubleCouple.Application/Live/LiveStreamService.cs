@@ -222,4 +222,6 @@ public sealed class NullLiveNotifier : ILiveNotifier
     public Task ClipsChangedAsync(int added, string? title, string? creatorName, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task CommunityChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task SessionsChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
