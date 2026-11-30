@@ -210,13 +210,15 @@ Indexes: (created_at_twitch desc), (hub_status), unique (twitch_id), GIN trigram
 | twitch_login, twitch_display_name | text, nullable | |
 | discord_user_id | text unique, nullable | |
 | discord_username | text, nullable | |
-| link_source | text, nullable (`manual`, `discord_connection`, `name_match`) | How Twitch and Discord identities were linked (decision D7) |
+| link_source | text, nullable (`manual`) | How Twitch and Discord identities were linked. Only `manual` is written (decision D7); a Discord member is one row until linked, then merged into the Twitch row |
 | followed_at | timestamptz, nullable | "Since" |
 | is_subscriber | bool, sub_tier text, sub_months int | |
 | is_vip, is_moderator, is_banned | bool | Cached from Twitch |
 | banned_at | timestamptz, nullable | |
 | joined_discord_at | timestamptz, nullable | |
 | chat_message_count | int | Counted from chat ingestion |
+| first_chat_at | timestamptz, nullable | First chat message the hub saw; "new chatters this month" on the Active chatters KPI |
+| last_chat_at | timestamptz, nullable | Last chat message; "Active chatters (30d)" counts members with `last_chat_at` in the last 30 days |
 | watch_minutes_estimate | int | From chatter-list sampling (decision D7b) |
 | last_seen_at | timestamptz | Last chat/presence |
 | created_at, updated_at | | |

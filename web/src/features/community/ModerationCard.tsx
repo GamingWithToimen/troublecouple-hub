@@ -53,7 +53,8 @@ export function ModerationCard() {
           Nice. AutoMod will hold new messages here.
         </EmptyState>
       ) : (
-        queue.map((q) => (
+        <div>
+          {queue.map((q) => (
           <div key={q.id} className="li">
             <div className="tx">
               <b>{q.author}</b>
@@ -68,7 +69,8 @@ export function ModerationCard() {
               <Button size="sm" className="icon dng" icon="x" label="Deny message" data-tip="Deny and time out" onClick={() => decide(q, "deny")} />
             </div>
           </div>
-        ))
+          ))}
+        </div>
       )}
     </Card>
   );

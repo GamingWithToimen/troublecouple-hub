@@ -108,6 +108,7 @@ Duplicate / Reschedule are client-side (prefill the form) and use `POST /api/str
 |---|---|---|---|
 | GET | `/api/community/summary` | 4 KPI tiles | `community.read` |
 | GET | `/api/members?q=&role=&page=` | Members table | `community.read` |
+| GET | `/api/members/discord?q=` | Link picker: Discord-only members not linked yet (max 20) | `community.read` |
 | GET | `/api/members/{id}` | Drawer: stats, recent activity, notes | `community.read` |
 | GET | `/api/members/export` | CSV (`text/csv`) | `community.read` |
 | POST | `/api/members/{id}/notes` | Add private note | `community.write` |
@@ -115,14 +116,25 @@ Duplicate / Reschedule are client-side (prefill the form) and use `POST /api/str
 | POST | `/api/members/{id}/timeout` | `{ durationSec: 600, reason? }` on Twitch and, if linked, Discord | `community.write` |
 | POST | `/api/members/{id}/ban` | `{ reason }` required | `community.ban` |
 | DELETE | `/api/members/{id}/ban` | **new:** unban (Banned filter exists; needs a way back) | `community.ban` |
-| POST | `/api/members/{id}/link` | **new, decision D7:** link a Twitch member to a Discord member manually | `community.write` |
+| POST | `/api/members/{id}/link` | `{ discordMemberId }`, decision D7: merge a Discord-only member into this Twitch member. 409 "This Discord account is already linked to {name}." | `community.write` |
+| DELETE | `/api/members/{id}/link` | Split the Discord account off again | `community.write` |
 | GET | `/api/moderation/summary?days=7` | Timeouts, bans, AutoMod holds | `community.read` |
-| GET | `/api/moderation/queue` | Held messages | `community.read` |
+| GET | `/api/moderation/queue` | Held messages (pending, not expired) | `community.read` |
+| GET | `/api/moderation/queue/count` | `{ count }` for the nav badge and the Overview quick action | `community.read` |
 | POST | `/api/moderation/queue/{id}/allow` | Release on Twitch | `community.write` |
 | POST | `/api/moderation/queue/{id}/deny` | Deny on Twitch + 10-minute timeout | `community.write` |
 | GET | `/api/activity?limit=` | Recent activity feed | `community.read` |
 | GET | `/api/events?from=` | Community events | signed in |
 | POST | `/api/events` | Create; Discord event type also creates a Discord scheduled event | `community.write` |
+
+Shapes (camelCase JSON):
+
+- **Member row:** `{ id, name, role, since, watchHours, chatMessages, lastSeenAt, online, discord }`. `role` is derived: `banned` > `mod` > `vip` > `sub` > `follower`, and `discord` for a Discord-only member. The page is `{ items, page, totalPages, total, counts: { all, mod, vip, sub, follower, banned } }`, 25 per page.
+- **Member detail:** the row plus `{ subMonths, twitchLogin, discordUsername, linked, activity: [{ type, text, at }], notes: [{ id, author, body, at }] }`.
+- **Member actions** (VIP, timeout, ban, unban, link) answer `{ member, discord }`. `discord` is true when a Discord half was queued (`discord.member.action` in the outbox); the toast then says "Applied on Twitch and Discord.". The Twitch half is called directly; a Twitch refusal is a 409 "Twitch refused: {message}" and nothing is recorded.
+- **Queue item:** `{ id, author, text, reason, heldAt, memberId }`. Allow / deny on an item older than 5 minutes is a 409 "This message expired on Twitch. Twitch only holds messages for a few minutes.".
+- **Event:** `{ id, name, type, startsAt, discordEventId }`; create takes `{ name, type, date, time }` in workspace time. `type` is `discord_event`, `stream_event` or `gaming_session`. Field errors: "Name the event", "Pick a time in the future".
+- **Validation:** notes 1–500 characters; ban reason 1–200 ("Give a reason for the ban"); timeout `durationSec` 1–1,209,600, default 600.
 
 ## 9. Discord
 

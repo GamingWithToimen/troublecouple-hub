@@ -27,3 +27,7 @@ Known, intentional differences (within the tolerance):
 
 On failure, the prototype screenshot, the app screenshot and a diff image are written to `test-results/` and attached
 to the HTML report.
+
+Community (Phase 8): `community-fixture.ts` serves the prototype's members, AutoMod queue, activity and events. Hidden on
+both sides: presence dots, the Last seen column (the prototype writes "Yesterday" and "Banned 12 Nov" by hand),
+relative times, the KPI deltas, and what the hub adds (`data-added`: Link Discord, Create community event).
