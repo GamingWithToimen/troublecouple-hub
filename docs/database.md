@@ -223,7 +223,7 @@ Indexes: (created_at_twitch desc), (hub_status), unique (twitch_id), GIN trigram
 | last_seen_at | timestamptz | Last chat/presence |
 | created_at, updated_at | | |
 
-Display role (Moderator > VIP > Subscriber > Follower, Banned overrides) is derived, not stored. Indexes: trigram on twitch_login and discord_username; (last_seen_at desc).
+Display role (Moderator > VIP > Subscriber > Follower, Banned overrides; Discord for a Discord-only member, Viewer for a Twitch member without `followed_at`) is derived, not stored. Indexes: trigram on twitch_login and discord_username; (last_seen_at desc).
 
 **member_notes**: `id`, `member_id` FK, `author_user_id` FK, `body` ≤ 500, `created_at`. Team-only.
 

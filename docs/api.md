@@ -129,7 +129,7 @@ Duplicate / Reschedule are client-side (prefill the form) and use `POST /api/str
 
 Shapes (camelCase JSON):
 
-- **Member row:** `{ id, name, role, since, watchHours, chatMessages, lastSeenAt, online, discord }`. `role` is derived: `banned` > `mod` > `vip` > `sub` > `follower`, and `discord` for a Discord-only member. The page is `{ items, page, totalPages, total, counts: { all, mod, vip, sub, follower, banned } }`, 25 per page.
+- **Member row:** `{ id, name, role, since, watchHours, chatMessages, lastSeenAt, online, discord }`. `role` is derived: `banned` > `mod` > `vip` > `sub` > `follower`, `discord` for a Discord-only member, and `viewer` for someone on Twitch who does not follow (chatter list, chat, AutoMod); viewers are listed under All only. The page is `{ items, page, totalPages, total, counts: { all, mod, vip, sub, follower, banned } }`, 25 per page.
 - **Member detail:** the row plus `{ subMonths, twitchLogin, discordUsername, linked, activity: [{ type, text, at }], notes: [{ id, author, body, at }] }`.
 - **Member actions** (VIP, timeout, ban, unban, link) answer `{ member, discord }`. `discord` is true when a Discord half was queued (`discord.member.action` in the outbox); the toast then says "Applied on Twitch and Discord.". The Twitch half is called directly; a Twitch refusal is a 409 "Twitch refused: {message}" and nothing is recorded.
 - **Queue item:** `{ id, author, text, reason, heldAt, memberId }`. Allow / deny on an item older than 5 minutes is a 409 "This message expired on Twitch. Twitch only holds messages for a few minutes.".
