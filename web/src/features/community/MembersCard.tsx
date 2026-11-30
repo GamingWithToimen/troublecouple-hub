@@ -49,9 +49,15 @@ export function MembersCard({ filters }: { filters: MemberFilters }) {
       {list.isPending ? (
         <Skeleton style={{ height: 240 }} />
       ) : !data || data.items.length === 0 ? (
-        <EmptyState icon="search" title="No members found">
-          {`Nobody called "${filters.q}" in this group. Check the spelling or switch to All.`}
-        </EmptyState>
+        filters.q ? (
+          <EmptyState icon="search" title="No members found">
+            {`Nobody called "${filters.q}" in this group. Check the spelling or switch to All.`}
+          </EmptyState>
+        ) : (
+          <EmptyState icon="users" title={filters.role === "all" ? "No members yet" : `No ${ROLE_FILTERS.find(([r]) => r === filters.role)?.[1] ?? "members"} yet`}>
+            People show up here as they follow, subscribe or join the Discord.
+          </EmptyState>
+        )
       ) : (
         <>
           <div className="tw">

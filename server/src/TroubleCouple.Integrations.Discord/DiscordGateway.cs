@@ -76,7 +76,7 @@ public sealed partial class DiscordGateway(TimeProvider clock, ILogger<DiscordGa
             Id(m.Channel.Id), Id(m.Id), Id(m.Author.Id), (m.Author as SocketGuildUser)?.DisplayName ?? m.Author.Username, m.Author.IsBot,
             m.Author is SocketGuildUser g ? [.. g.Roles.Select(r => Id(r.Id))] : [], m.Content, m.Timestamp)
         { GuildId = Id(gc.Guild.Id) }) : Task.CompletedTask;
-        client.UserJoined += u => RaiseAsync(new MemberJoined(Id(u.Id), u.DisplayName, clock.GetUtcNow()) { GuildId = Id(u.Guild.Id) });
+        client.UserJoined += u => RaiseAsync(new MemberJoined(Id(u.Id), u.DisplayName, clock.GetUtcNow()) { GuildId = Id(u.Guild.Id), Username = u.Username });
         client.UserLeft += (guild, u) => RaiseAsync(new MemberLeft(Id(u.Id), clock.GetUtcNow()) { GuildId = Id(guild.Id) });
         client.UserVoiceStateUpdated += async (_, before, after) =>
         {

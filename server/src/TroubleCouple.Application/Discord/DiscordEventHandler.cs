@@ -109,7 +109,7 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
     {
         await Community.CommunityMembers.SaveRetryingConflictAsync(db, async ct =>
         {
-            var member = await Community.CommunityMembers.DiscordAsync(db, j.UserId, j.Name, j.At, j.At, ct);
+            var member = await Community.CommunityMembers.DiscordAsync(db, j.UserId, j.Username ?? j.Name, j.At, j.At, ct);
             await Community.CommunityMembers.AddActivityAsync(
                 db, Domain.Community.ActivityEvent.Create(Domain.Community.ActivityTypes.DiscordJoin, member.Id, j.Name, null, j.At, $"discord_join:{j.UserId}:{j.At.ToUnixTimeSeconds()}"), ct);
             await db.SaveChangesAsync(ct);

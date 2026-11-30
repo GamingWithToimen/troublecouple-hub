@@ -22,9 +22,15 @@ public sealed partial class DiscordJobs(
     private bool _running;
     private bool _subscribed;
     private bool _toldNotConfigured;
+    private CancellationToken _stopping = CancellationToken.None;
+    private Task _startup = Task.CompletedTask;
+
+    /// <summary>The refresh and 14-day history recount after the bot (re)started; runs after the start returns.</summary>
+    public Task StartupWork => _startup;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _stopping = stoppingToken;
         if (!configuration.GetValue("Jobs:Enabled", true))
         {
             return;
@@ -67,6 +73,7 @@ public sealed partial class DiscordJobs(
     /// <summary>Starts the bot when Discord is connected and configured, stops it when it is not (also used by "Restart bot").</summary>
     public async Task EnsureBotAsync(CancellationToken cancellationToken)
     {
+        var started = false;
         await _gate.WaitAsync(cancellationToken);
         try
         {
@@ -92,11 +99,7 @@ public sealed partial class DiscordJobs(
 
                 await gateway.StartAsync(token!, guildId!, cancellationToken);
                 _running = true;
-
-                // Messages sent while the bot was off still count: refresh the channel list first (so channels the bot only
-                // just got access to are included), then recount the 14 days the Overview chart shows.
-                await SafelyAsync("refresh", RefreshAsync, cancellationToken);
-                await SafelyAsync("history", ct => WithScope<DiscordHistoryService>(h => h.RecountAsync(14, ct)), cancellationToken);
+                started = true;
             }
             else if (!wanted && _running)
             {
@@ -107,6 +110,19 @@ public sealed partial class DiscordJobs(
         finally
         {
             _gate.Release();
+        }
+
+        if (started)
+        {
+            // Messages sent while the bot was off still count: refresh the channel list first (so channels the bot only
+            // just got access to are included), then recount the 14 days the Overview chart shows. This runs outside the
+            // gate and on the service's own token, so "Restart bot" answers as soon as the bot is back.
+            var stopping = _stopping;
+            _startup = Task.Run(async () =>
+            {
+                await SafelyAsync("refresh", RefreshAsync, stopping);
+                await SafelyAsync("history", ct => WithScope<DiscordHistoryService>(h => h.RecountAsync(14, ct)), stopping);
+            }, CancellationToken.None);
         }
     }
 

@@ -579,6 +579,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
 
+                    b.Property<DateTimeOffset?>("LeftDiscordAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("left_discord_at");
+
                     b.Property<string>("LinkSource")
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)")
@@ -623,21 +627,9 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_community_members_discord_user_id");
 
-                    b.HasIndex("DiscordUsername")
-                        .HasDatabaseName("ix_community_members_discord_username");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("DiscordUsername"), "gin");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("DiscordUsername"), new[] { "gin_trgm_ops" });
-
                     b.HasIndex("LastSeenAt")
                         .IsDescending()
                         .HasDatabaseName("ix_community_members_last_seen_at");
-
-                    b.HasIndex("TwitchLogin")
-                        .HasDatabaseName("ix_community_members_twitch_login");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TwitchLogin"), "gin");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("TwitchLogin"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex("TwitchUserId")
                         .IsUnique()

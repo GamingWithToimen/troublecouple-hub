@@ -236,4 +236,18 @@ public sealed class CommunityIngestTests(PostgresFixture db) : IAsyncLifetime
         m.DiscordUserId.ShouldBe("555");
         a.MemberId.ShouldBe(m.Id);
     }
+
+    [Fact]
+    public async Task A_join_and_the_sync_store_the_same_discord_username()
+    {
+        await DiscordSeed.ConnectAsync(_factory);
+        var joined = new MemberJoined("555", "Night Owl", _factory.Clock.GetUtcNow()) { GuildId = DiscordSeed.GuildId, Username = "nightowl" };
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DiscordEventHandler>().HandleAsync(joined, CancellationToken.None);
+        }
+
+        (await Db(c => c.CommunityMembers.AsNoTracking().SingleAsync())).DiscordUsername.ShouldBe("nightowl");
+        (await Activity()).Single().ActorName.ShouldBe("Night Owl");
+    }
 }

@@ -119,12 +119,28 @@ const busy = (voice: boolean) => (c: ChannelRow) => (voice ? c.inVoice > 0 : c.m
  * "Channels": the busiest channel on top by default (text by messages today, then voice by people in it), or the
  * server's own order with its categories. Channels where nothing happened today are left out.
  */
+/** localStorage can be blocked (private mode, policies); the choice then lasts for the visit only. */
+const readStored = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const writeStored = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not remembered; the switch still works.
+  }
+};
+
 function ChannelsCard() {
   const { data } = useDiscordChannels(true);
-  const [order, setOrder] = useState<ChannelOrder>(() => (localStorage.getItem("discord.channelOrder") === "server" ? "server" : "active"));
+  const [order, setOrder] = useState<ChannelOrder>(() => (readStored("discord.channelOrder") === "server" ? "server" : "active"));
   const choose = (o: ChannelOrder) => {
     setOrder(o);
-    localStorage.setItem("discord.channelOrder", o);
+    writeStored("discord.channelOrder", o);
   };
   const groups = (data ?? [])
     .map((g) => ({ ...g, channels: g.channels.filter(busy(g.voice)) }))

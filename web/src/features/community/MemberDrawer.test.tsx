@@ -140,3 +140,11 @@ test("a discord-only member can be moderated and the toast says it goes to Disco
   expect(await screen.findByText("pixelpanda_ timed out for 10 minutes")).toBeInTheDocument();
   expect(screen.getByText("Sent to Discord.")).toBeInTheDocument();
 });
+
+test("a typed note is saved when the drawer closes", async () => {
+  const api = open({ "POST /api/members/m1/notes": () => jsonResponse({ id: "n2" }, 201) });
+  const d = await drawer();
+  await userEvent.type(within(d).getByLabelText("Private mod note"), "Left mid-sentence");
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(api).toHaveBeenCalledWith("/api/members/m1/notes", expect.objectContaining({ method: "POST", body: JSON.stringify({ body: "Left mid-sentence" }) })));
+});

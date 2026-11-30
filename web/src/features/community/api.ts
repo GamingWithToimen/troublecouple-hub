@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "../../lib/api/client";
+import { useSession } from "../auth/api";
 import { toMemberParams, type MemberFilters } from "./filters";
 
 /** The derived display role (database.md §3.5); "discord" is a Discord-only member, "viewer" is on Twitch without following. */
@@ -103,9 +104,18 @@ export const useMembers = (f: MemberFilters) => useQuery({ ...get<MemberPage>(me
 
 export const useMember = (id: string | null) => useQuery({ ...get<MemberDetail>(`/api/members/${id}`), enabled: id !== null });
 
-export const useQueue = () => useQuery(get<QueueItem[]>("/api/moderation/queue"));
+/** Twitch drops a hold after about 5 minutes; the list refreshes while anything is waiting so expired holds leave it. */
+export const HOLD_MINUTES = 5;
+const whilePending = (n: number | undefined) => (n ? 30_000 : false);
 
-export const useQueueCount = () => useQuery(get<{ count: number }>("/api/moderation/queue/count"));
+export const useQueue = () => useQuery({ ...get<QueueItem[]>("/api/moderation/queue"), refetchInterval: (q) => whilePending(q.state.data?.length) });
+
+/** The nav badge count; only asked for by people who may read the community (moderators need that area). */
+export const useQueueCount = () => {
+  const s = useSession().data;
+  const allowed = !!s && (s.user.teamRole !== "moderator" || s.permissions.includes("community.read"));
+  return useQuery({ ...get<{ count: number }>("/api/moderation/queue/count"), enabled: allowed, refetchInterval: (q) => whilePending(q.state.data?.count) });
+};
 
 export const useCommunitySummary = () => useQuery(get<CommunitySummary>("/api/community/summary"));
 

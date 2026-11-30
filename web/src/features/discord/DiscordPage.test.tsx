@@ -194,3 +194,18 @@ test("channels say so when nobody posted today", async () => {
 
   expect(await screen.findByText("No messages yet today")).toBeInTheDocument();
 });
+
+test("blocked storage falls back to most active", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+  open();
+
+  expect(await screen.findByRole("button", { name: "Most active" })).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(screen.getByRole("button", { name: "Server order" }));
+  expect(screen.getByRole("button", { name: "Server order" })).toHaveAttribute("aria-pressed", "true");
+  vi.restoreAllMocks();
+});

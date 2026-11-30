@@ -25,8 +25,8 @@ internal sealed class CommunityMemberConfiguration : IEntityTypeConfiguration<Co
         builder.Property(m => m.DiscordUsername).HasMaxLength(64);
         builder.Property(m => m.LinkSource).HasMaxLength(24);
         builder.Property(m => m.SubTier).HasMaxLength(8);
-        builder.HasIndex(m => m.TwitchLogin).HasMethod("gin").HasOperators("gin_trgm_ops");
-        builder.HasIndex(m => m.DiscordUsername).HasMethod("gin").HasOperators("gin_trgm_ops");
+        // Search runs lower(column) LIKE '%term%'; trigram GIN indexes on lower(...) are created in the CommunityFollowUps
+        // migration (EF cannot model expression indexes).
         builder.HasIndex(m => m.LastSeenAt).IsDescending();
         builder.Ignore(m => m.Name);
         builder.Ignore(m => m.DisplayRole);

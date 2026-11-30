@@ -65,4 +65,17 @@ public sealed class DiscordActivityTrackerTests
         tracker.TryStartRaidLock(At.AddMinutes(5)).ShouldBeFalse();
         tracker.TryStartRaidLock(At.AddMinutes(11)).ShouldBeTrue();
     }
+
+    [Fact]
+    public void Messages_seen_during_a_recount_are_counted_once()
+    {
+        var tracker = new DiscordActivityTracker();
+        tracker.TakeMessages(Day, Day, At);
+
+        // Delivered late but sent before the recount's cutoff: the history already has it.
+        tracker.Record(new MessageSeen("general", "late", "u1", "NachtUil", false, [], "hi", At.AddSeconds(-1)), Day);
+        tracker.Record(new MessageSeen("general", "new", "u1", "NachtUil", false, [], "hi", At.AddSeconds(1)), Day);
+
+        tracker.TakeCounters().MessagesPerChannel[Day]["general"].ShouldBe(1);
+    }
 }

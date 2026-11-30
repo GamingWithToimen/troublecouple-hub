@@ -18,7 +18,11 @@ public sealed record MessageSeen(
     public bool AuthorCanModerate { get; init; }
 }
 
-public sealed record MemberJoined(string UserId, string Name, DateTimeOffset At) : DiscordGatewayEvent(At);
+public sealed record MemberJoined(string UserId, string Name, DateTimeOffset At) : DiscordGatewayEvent(At)
+{
+    /// <summary>The account's username, the value the member sync stores; <see cref="Name"/> is the display name.</summary>
+    public string? Username { get; init; }
+}
 
 public sealed record MemberLeft(string UserId, DateTimeOffset At) : DiscordGatewayEvent(At);
 

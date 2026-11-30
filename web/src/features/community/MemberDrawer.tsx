@@ -5,9 +5,10 @@ import { Button } from "../../components/ui/Button";
 import { Icon, type IconName } from "../../components/ui/Icon";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
-import { ApiError } from "../../lib/api/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiError, apiSend } from "../../lib/api/client";
 import { thousands } from "../../lib/format";
-import { useAddNote, useLinkDiscord, useMember, useMemberAction, type MemberAction, type MemberActionResult, type MemberDetail } from "./api";
+import { COMMUNITY, useAddNote, useLinkDiscord, useMember, useMemberAction, type MemberAction, type MemberActionResult, type MemberDetail } from "./api";
 import { BanDialog } from "./BanDialog";
 import { ago, appliedOn, lastSeen, sinceLabel } from "./format";
 import { LinkDiscordDialog } from "./LinkDiscordDialog";
@@ -144,7 +145,17 @@ function DrawerBody({ m }: { m: MemberDetail }) {
 function Notes({ m }: { m: MemberDetail }) {
   const add = useAddNote(m.id);
   const toast = useToast();
+  const client = useQueryClient();
   const [draft, setDraft] = useState("");
+  // Closing the drawer (Escape, overlay) does not blur the field: a typed note is saved on the way out too.
+  const latest = useRef("");
+  useEffect(
+    () => () => {
+      const body = latest.current.trim();
+      if (body && body.length <= 500) void apiSend("POST", `/api/members/${m.id}/notes`, { body }).then(() => client.invalidateQueries({ queryKey: COMMUNITY }));
+    },
+    [m.id, client],
+  );
   const [error, setError] = useState<string | null>(null);
   const save = () => {
     const body = draft.trim();
@@ -154,8 +165,10 @@ function Notes({ m }: { m: MemberDetail }) {
       return;
     }
     setError(null);
+    latest.current = ""; // already on its way; closing now must not send it twice
     add.mutate(body, {
       onSuccess: () => {
+        latest.current = "";
         setDraft("");
         toast({ kind: "ok", title: "Note saved", body: "Only your team can see it." });
       },
@@ -193,7 +206,10 @@ function Notes({ m }: { m: MemberDetail }) {
           placeholder="Only visible to your team"
           value={draft}
           maxLength={600}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            latest.current = e.target.value;
+          }}
           onBlur={save}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
