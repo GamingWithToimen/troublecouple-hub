@@ -4,7 +4,6 @@ import { SignInPage } from "../features/auth/SignInPage";
 import { DesignSystemPage } from "../features/design-system/DesignSystemPage";
 import { OverviewPage } from "../features/overview/OverviewPage";
 import { NotFoundPage } from "../features/placeholder/NotFoundPage";
-import { PlaceholderPage } from "../features/placeholder/PlaceholderPage";
 import { AppShell } from "./AppShell";
 import { AuthGuard } from "./AuthGuard";
 import { SettingsPage } from "../features/settings/SettingsPage";
@@ -12,6 +11,7 @@ import { StreamsPage } from "../features/streams/StreamsPage";
 import { ClipsPage } from "../features/clips/ClipsPage";
 import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
 import { CommunityPage } from "../features/community/CommunityPage";
+import { SessionsPage } from "../features/sessions/SessionsPage";
 
 // Every page exists as a placeholder in Phase 1; each phase replaces its placeholder with the real page.
 export function AppRoutes() {
@@ -25,7 +25,7 @@ export function AppRoutes() {
         <Route path="clips" element={<ClipsPage />} />
         <Route path="community" element={<CommunityPage />} />
         <Route path="discord" element={<DiscordPage />} />
-        <Route path="sessions" element={<PlaceholderPage icon="pad" phase={9} description="Play with your community. Sessions show up in Discord and players get a reminder 30 minutes before start." what="Gaming sessions with slots, waitlists and Discord join buttons." />} />
+        <Route path="sessions" element={<SessionsPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="settings/:tab?" element={<SettingsPage />} />
         <Route path="design-system" element={<DesignSystemPage />} />
