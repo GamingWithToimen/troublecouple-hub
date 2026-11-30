@@ -63,13 +63,17 @@ public sealed class CommunityMember : Entity, IAuditable
 
     public string Name => TwitchDisplayName ?? TwitchLogin ?? DiscordUsername ?? string.Empty;
 
-    /// <summary>Banned overrides everything, then Moderator > VIP > Subscriber > Follower; a Discord-only member shows Discord.</summary>
+    /// <summary>
+    /// Banned overrides everything, then Moderator > VIP > Subscriber > Follower; a Discord-only member shows Discord and
+    /// a Twitch member who does not follow (a lurker from the chatter list) shows Viewer.
+    /// </summary>
     public string DisplayRole =>
         IsBanned ? MemberRoles.Banned
         : IsModerator ? MemberRoles.Mod
         : IsVip ? MemberRoles.Vip
         : IsSubscriber ? MemberRoles.Sub
         : TwitchUserId is null ? MemberRoles.Discord
+        : FollowedAt is null ? MemberRoles.Viewer
         : MemberRoles.Follower;
 
     public static CommunityMember FromTwitch(string twitchUserId, string login, string displayName, DateTimeOffset now)

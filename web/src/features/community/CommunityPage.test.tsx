@@ -88,6 +88,12 @@ test("an empty search explains itself", async () => {
   expect(screen.getByText('Nobody called "zzz" in this group. Check the spelling or switch to All.')).toBeInTheDocument();
 });
 
+test("a twitch viewer who does not follow is labelled Viewer", async () => {
+  open("/community", { "GET /api/members": () => jsonResponse(page([member({ id: "m9", name: "lurker_lou", role: "viewer" })])) });
+  const row = (await screen.findByText("lurker_lou")).closest("tr") as HTMLElement;
+  expect(within(row).getByText("Viewer")).toBeInTheDocument();
+});
+
 test("allowing a held message removes it and says so", async () => {
   const user = userEvent.setup();
   const api = open();
@@ -99,6 +105,18 @@ test("allowing a held message removes it and says so", async () => {
   expect(screen.getByText("toxic_tony99's message is now visible in chat.")).toBeInTheDocument();
   await waitFor(() => expect(within(queue).queryByText("toxic_tony99")).not.toBeInTheDocument());
   expect(api.mock.calls.some(([u, init]) => String(u) === "/api/moderation/queue/q1/allow" && init?.method === "POST")).toBe(true);
+});
+
+test("a hold another moderator already allowed says so instead of claiming a timeout", async () => {
+  const user = userEvent.setup();
+  open("/community", { "POST /api/moderation/queue/q1/deny": () => jsonResponse({ status: "allowed" }) });
+
+  const queue = await screen.findByRole("region", { name: "Moderation" });
+  await user.click((await within(queue).findAllByRole("button", { name: "Deny message" }))[0] as HTMLElement);
+
+  expect(await screen.findByText("Already allowed")).toBeInTheDocument();
+  expect(screen.getByText("Someone else already allowed toxic_tony99's message.")).toBeInTheDocument();
+  expect(screen.queryByText("Message denied")).not.toBeInTheDocument();
 });
 
 test("an expired hold shows why", async () => {

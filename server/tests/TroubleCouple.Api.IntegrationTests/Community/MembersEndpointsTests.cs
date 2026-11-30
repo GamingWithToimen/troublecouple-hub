@@ -92,6 +92,19 @@ public sealed class MembersEndpointsTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_lurker_from_the_chatter_list_is_a_viewer_and_not_counted_as_follower()
+    {
+        await SeedRolesAsync();
+        await Add("7", "lurker_lou");
+
+        var page = await Get("/api/members");
+        page.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("name").GetString() == "lurker_lou").GetProperty("role").GetString().ShouldBe("viewer");
+        page.GetProperty("counts").GetProperty("follower").GetInt32().ShouldBe(1);
+        page.GetProperty("counts").GetProperty("all").GetInt32().ShouldBe(7);
+        Names(await Get("/api/members?role=follower")).ShouldBe(["nightowl"]);
+    }
+
+    [Fact]
     public async Task Role_filter_and_search_combine()
     {
         await SeedRolesAsync();
@@ -187,5 +200,28 @@ public sealed class MembersEndpointsTests(PostgresFixture db) : IAsyncLifetime
         lines[0].ShouldBe("Name,Role,Since,Watch hours,Chat messages,Last seen,Twitch,Discord");
         lines.Length.ShouldBe(2);
         lines[1].ShouldBe("\"Panda, \"\"the\"\" Pixel\",Follower,2025-03-01,2,3,2026-11-28 14:50,pixelpanda_,");
+    }
+
+    [Fact]
+    public async Task Export_neutralises_cells_a_spreadsheet_would_run_as_a_formula()
+    {
+        // A Discord nickname is free text; "=HYPERLINK(...)" must reach Excel as text, not as a live formula.
+        await Db(async c =>
+        {
+            c.CommunityMembers.Add(CommunityMember.FromDiscord("901", "=HYPERLINK(\"http://x\",\"click\")", Now, Now));
+            c.CommunityMembers.Add(CommunityMember.FromDiscord("902", "+cmd", Now, Now));
+            c.CommunityMembers.Add(CommunityMember.FromDiscord("903", "@sum", Now, Now));
+            c.CommunityMembers.Add(CommunityMember.FromDiscord("904", "-2+3", Now, Now));
+            return await c.SaveChangesAsync();
+        });
+
+        using var response = await _client.GetAsync("/api/members/export");
+
+        var body = await response.Content.ReadAsStringAsync();
+        body.ShouldContain("\"'=HYPERLINK(\"\"http://x\"\",\"\"click\"\")\"");
+        body.ShouldContain("'+cmd");
+        body.ShouldContain("'@sum");
+        body.ShouldContain("'-2+3");
+        body.Split("\r\n").Skip(1).ShouldAllBe(line => line.Length == 0 || !"=+-@".Contains(line[0]));
     }
 }

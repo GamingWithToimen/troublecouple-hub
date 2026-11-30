@@ -23,6 +23,17 @@ public sealed class CommunityMemberTests
     }
 
     [Fact]
+    public void A_twitch_member_who_does_not_follow_is_a_viewer_not_a_follower()
+    {
+        var m = Twitch();
+        m.DisplayRole.ShouldBe(MemberRoles.Viewer);
+        m.SetFollowed(Now);
+        m.DisplayRole.ShouldBe(MemberRoles.Follower);
+        m.SetFollowed(null);
+        m.DisplayRole.ShouldBe(MemberRoles.Viewer);
+    }
+
+    [Fact]
     public void Role_order_is_mod_vip_sub_follower()
     {
         var m = Twitch();

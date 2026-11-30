@@ -38,14 +38,17 @@ public sealed class CommunityChatCounter
 
         try
         {
-            var broadcaster = await CommunityMembers.BroadcasterIdAsync(db, cancellationToken);
-            foreach (var (userId, c) in counts.Where(kv => kv.Key != broadcaster))
+            await CommunityMembers.SaveRetryingConflictAsync(db, async ct =>
             {
-                var member = await CommunityMembers.TwitchAsync(db, userId, c.Login, c.Name, c.Last, cancellationToken);
-                member.RecordChat(c.Count, c.Last);
-            }
+                var broadcaster = await CommunityMembers.BroadcasterIdAsync(db, ct);
+                foreach (var (userId, c) in counts.Where(kv => kv.Key != broadcaster))
+                {
+                    var member = await CommunityMembers.TwitchAsync(db, userId, c.Login, c.Name, c.Last, ct);
+                    member.RecordChat(c.Count, c.Last);
+                }
 
-            await db.SaveChangesAsync(cancellationToken);
+                await db.SaveChangesAsync(ct);
+            }, cancellationToken);
         }
         catch
         {

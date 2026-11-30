@@ -46,6 +46,24 @@ public static class CommunityMembers
         return member;
     }
 
+    /// <summary>
+    /// Runs <paramref name="work"/> (which ends with SaveChanges) and, when another job inserted the same member in the
+    /// meantime (a unique key on twitch_user_id / discord_user_id), forgets the tracked changes and runs it once more:
+    /// the second time it finds the row. Several jobs create members by platform id, so the find-then-insert window is real.
+    /// </summary>
+    public static async Task SaveRetryingConflictAsync(IAppDbContext db, Func<CancellationToken, Task> work, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await work(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear();
+            await work(cancellationToken);
+        }
+    }
+
     /// <summary>Adds an activity item once per source event (EventSub redelivers; the in-memory dedupe is lost on restart).</summary>
     public static async Task<bool> AddActivityAsync(IAppDbContext db, ActivityEvent activity, CancellationToken cancellationToken)
     {

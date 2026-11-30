@@ -129,3 +129,14 @@ test("linking picks a discord member", async () => {
   await waitFor(() => expect(api).toHaveBeenCalledWith("/api/members/m1/link", expect.objectContaining({ method: "POST", body: JSON.stringify({ discordMemberId: "d9" }) })));
   expect(await screen.findByText("pixelpanda_ is linked to panda#0001")).toBeInTheDocument();
 });
+
+test("a discord-only member can be moderated and the toast says it goes to Discord", async () => {
+  const discordOnly: MemberDetail = { ...DETAIL, role: "discord", twitchLogin: null, discordUsername: "pixelpanda_", discord: true, subMonths: 0 };
+  const api = open({ "POST /api/members/m1/timeout": () => jsonResponse({ member: discordOnly, discord: true }) }, discordOnly);
+  const d = await drawer();
+  expect(within(d).queryByRole("button", { name: "Link Discord" })).not.toBeInTheDocument();
+  await userEvent.click(within(d).getByRole("button", { name: "Timeout" }));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("/api/members/m1/timeout", expect.objectContaining({ method: "POST" })));
+  expect(await screen.findByText("pixelpanda_ timed out for 10 minutes")).toBeInTheDocument();
+  expect(screen.getByText("Sent to Discord.")).toBeInTheDocument();
+});

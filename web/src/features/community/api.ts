@@ -2,8 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { apiGet, apiSend } from "../../lib/api/client";
 import { toMemberParams, type MemberFilters } from "./filters";
 
-/** The derived display role (database.md §3.5); "discord" is a Discord-only member. */
-export type MemberRole = "mod" | "vip" | "sub" | "follower" | "banned" | "discord";
+/** The derived display role (database.md §3.5); "discord" is a Discord-only member, "viewer" is on Twitch without following. */
+export type MemberRole = "mod" | "vip" | "sub" | "follower" | "banned" | "discord" | "viewer";
 
 export interface MemberRow {
   id: string;

@@ -229,4 +229,49 @@ public sealed class MemberActionsTests(PostgresFixture db) : IAsyncLifetime
         var logged = await Db(c => c.ModerationActions.AsNoTracking().SingleAsync());
         (logged.Platform, logged.Action, logged.Result).ShouldBe((ModerationPlatforms.Discord, ModerationActions.Timeout, ModerationResults.Succeeded));
     }
+
+    [Fact]
+    public async Task A_discord_only_ban_shows_banned_only_after_discord_confirms()
+    {
+        var m = await DiscordOnly();
+        _factory.Twitch.On(DiscordBan, HttpStatusCode.NoContent, "");
+
+        using var response = await _client.PostAsJsonAsync($"/api/members/{m.Id}/ban", new { reason = "Spam" });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await Reload(m.Id)).IsBanned.ShouldBeFalse();
+        await RunOutbox();
+        (await Reload(m.Id)).IsBanned.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_discord_only_ban_discord_refuses_changes_nothing_in_the_hub()
+    {
+        var m = await DiscordOnly();
+        _factory.Twitch.On(DiscordBan, HttpStatusCode.Forbidden, """{"message":"Missing Permissions","code":50013}""");
+
+        using var response = await _client.PostAsJsonAsync($"/api/members/{m.Id}/ban", new { reason = "Spam" });
+        await RunOutbox();
+
+        (await Reload(m.Id)).IsBanned.ShouldBeFalse();
+        (await Db(c => c.ModerationActions.AsNoTracking().SingleAsync())).Result.ShouldBe(ModerationResults.Failed);
+    }
+
+    [Fact]
+    public async Task Vip_for_a_discord_only_member_on_a_server_without_a_vip_role_is_not_claimed()
+    {
+        await Db(async c =>
+        {
+            await c.DiscordRoles.ExecuteDeleteAsync();
+            return 0;
+        });
+        var m = await DiscordOnly();
+
+        using var response = await _client.PostAsync($"/api/members/{m.Id}/vip", null);
+        await RunOutbox();
+
+        (await Reload(m.Id)).IsVip.ShouldBeFalse();
+        var logged = await Db(c => c.ModerationActions.AsNoTracking().SingleAsync());
+        (logged.Result, logged.Error).ShouldBe((ModerationResults.Failed, "This Discord server has no VIP role."));
+    }
 }

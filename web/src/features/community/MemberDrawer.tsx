@@ -217,15 +217,9 @@ function DrawerActions({ m, onBan, onLink }: { m: MemberDetail; onBan: () => voi
   const action = useMemberAction(m.id);
   const unlink = useLinkDiscord(m.id);
   const toast = useToast();
-  if (!m.twitchLogin) {
-    return (
-      <div className="mft">
-        <span className="mut" style={{ fontSize: 13, marginRight: "auto" }}>
-          Only on Discord. Link this person from their Twitch profile.
-        </span>
-      </div>
-    );
-  }
+  // A Discord-only member is acted on through TC Bot; the role here follows once Discord confirms it.
+  const discordOnly = !m.twitchLogin;
+  const where = (r: MemberActionResult) => (discordOnly ? "Sent to Discord." : appliedOn(r));
   const run = (a: MemberAction, done: (r: MemberActionResult) => { title: string; body?: string }) =>
     action.mutate(a, {
       onSuccess: (r) => toast({ kind: "ok", ...done(r) }),
@@ -235,7 +229,7 @@ function DrawerActions({ m, onBan, onLink }: { m: MemberDetail; onBan: () => voi
   const banned = m.role === "banned";
   return (
     <div className="mft" style={{ flexWrap: "wrap" }}>
-      {m.linked ? (
+      {discordOnly ? null : m.linked ? (
         <Button
           variant="ghost"
           size="sm"
@@ -265,8 +259,11 @@ function DrawerActions({ m, onBan, onLink }: { m: MemberDetail; onBan: () => voi
           onClick={() =>
             run({ kind: "vip", on: !vip }, (r) =>
               vip
-                ? { title: `${m.name} is no longer a VIP`, body: appliedOn(r) }
-                : { title: `${m.name} is now a VIP`, body: r.discord ? "They get the VIP badge on Twitch and the VIP role on Discord." : "They get the VIP badge on Twitch." },
+                ? { title: `${m.name} is no longer a VIP`, body: where(r) }
+                : {
+                    title: `${m.name} is now a VIP`,
+                    body: discordOnly ? "They get the VIP role on Discord." : r.discord ? "They get the VIP badge on Twitch and the VIP role on Discord." : "They get the VIP badge on Twitch.",
+                  },
             )
           }
         >
@@ -274,12 +271,12 @@ function DrawerActions({ m, onBan, onLink }: { m: MemberDetail; onBan: () => voi
         </Button>
       )}
       {!banned && (
-        <Button disabled={action.isPending} onClick={() => run({ kind: "timeout", durationSec: 600 }, (r) => ({ title: `${m.name} timed out for 10 minutes`, body: appliedOn(r) }))}>
+        <Button disabled={action.isPending} onClick={() => run({ kind: "timeout", durationSec: 600 }, (r) => ({ title: `${m.name} timed out for 10 minutes`, body: where(r) }))}>
           Timeout
         </Button>
       )}
       {banned ? (
-        <Button disabled={action.isPending} onClick={() => run({ kind: "unban" }, (r) => ({ title: `${m.name} is unbanned`, body: appliedOn(r) }))}>
+        <Button disabled={action.isPending} onClick={() => run({ kind: "unban" }, (r) => ({ title: `${m.name} is unbanned`, body: where(r) }))}>
           Unban
         </Button>
       ) : (

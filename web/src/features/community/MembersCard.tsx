@@ -12,7 +12,8 @@ import { useMembers, type MemberRow } from "./api";
 import { ROLE_FILTERS, toMemberParams, type MemberFilters, type RoleFilter } from "./filters";
 import { lastSeen, sinceLabel } from "./format";
 
-export const RoleBadge = ({ role }: { role: MemberRow["role"] }) => (role === "discord" ? <Badge tone="blue">Discord</Badge> : <Badge role={role} />);
+export const RoleBadge = ({ role }: { role: MemberRow["role"] }) =>
+  role === "discord" ? <Badge tone="blue">Discord</Badge> : role === "viewer" ? <span className="bd">Viewer</span> : <Badge role={role} />;
 
 /** The members table (prototype memberRows); filters and the open member live in the URL. */
 export function MembersCard({ filters }: { filters: MemberFilters }) {

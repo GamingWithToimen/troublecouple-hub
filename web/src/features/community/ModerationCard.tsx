@@ -16,9 +16,16 @@ export function ModerationCard() {
     resolve.mutate(
       { item, id: item.id, action },
       {
-        onSuccess: () =>
+        onSuccess: ({ status }) =>
           toast(
-            action === "allow"
+            // The server answers with the item's current state; another moderator (or Twitch) may have decided first.
+            status === "allowed" && action === "deny"
+              ? { kind: "info", title: "Already allowed", body: `Someone else already allowed ${item.author}'s message.` }
+              : status === "denied" && action === "allow"
+                ? { kind: "info", title: "Already denied", body: `Someone else already denied ${item.author}'s message.` }
+                : status === "expired"
+                  ? { kind: "info", title: "This message expired on Twitch", body: "Twitch only holds messages for a few minutes." }
+                  : action === "allow"
               ? { kind: "ok", title: "Message allowed", body: `${item.author}'s message is now visible in chat.` }
               : { kind: "info", title: "Message denied", body: `${item.author} was timed out for 10 minutes.` },
           ),

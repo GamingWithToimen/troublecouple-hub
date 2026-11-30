@@ -107,10 +107,13 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
     /// <summary>A new Discord member is a community member (Discord-only until linked, D7) and community activity.</summary>
     private async Task AddMemberAsync(MemberJoined j, CancellationToken cancellationToken)
     {
-        var member = await Community.CommunityMembers.DiscordAsync(db, j.UserId, j.Name, j.At, j.At, cancellationToken);
-        await Community.CommunityMembers.AddActivityAsync(
-            db, Domain.Community.ActivityEvent.Create(Domain.Community.ActivityTypes.DiscordJoin, member.Id, j.Name, null, j.At, $"discord_join:{j.UserId}:{j.At.ToUnixTimeSeconds()}"), cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        await Community.CommunityMembers.SaveRetryingConflictAsync(db, async ct =>
+        {
+            var member = await Community.CommunityMembers.DiscordAsync(db, j.UserId, j.Name, j.At, j.At, ct);
+            await Community.CommunityMembers.AddActivityAsync(
+                db, Domain.Community.ActivityEvent.Create(Domain.Community.ActivityTypes.DiscordJoin, member.Id, j.Name, null, j.At, $"discord_join:{j.UserId}:{j.At.ToUnixTimeSeconds()}"), ct);
+            await db.SaveChangesAsync(ct);
+        }, cancellationToken);
         await notifier.CommunityChangedAsync(cancellationToken);
     }
 

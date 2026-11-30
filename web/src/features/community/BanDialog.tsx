@@ -27,7 +27,7 @@ export function BanDialog({ member, onClose }: { member: MemberDetail; onClose: 
       { kind: "ban", reason: r },
       {
         onSuccess: (res) => {
-          toast({ kind: "ok", title: `${member.name} is banned`, body: appliedOn(res) });
+          toast({ kind: "ok", title: `${member.name} is banned`, body: member.twitchLogin ? appliedOn(res) : "Sent to Discord." });
           onClose();
         },
         onError: (e) => setError(e instanceof ApiError ? (e.errors?.reason?.[0] ?? e.detail ?? e.title) : "Something went wrong. Try again."),
@@ -37,7 +37,7 @@ export function BanDialog({ member, onClose }: { member: MemberDetail; onClose: 
   return (
     <Modal
       title={`Ban ${member.name}?`}
-      description={member.linked ? "They are banned on Twitch and on Discord. You can unban them later." : "They are banned on Twitch. You can unban them later."}
+      description={!member.twitchLogin ? "They are banned from the Discord server. You can unban them later." : member.linked ? "They are banned on Twitch and on Discord. You can unban them later." : "They are banned on Twitch. You can unban them later."}
       width="narrow"
       onClose={onClose}
       footer={

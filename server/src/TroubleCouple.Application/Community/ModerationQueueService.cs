@@ -126,7 +126,10 @@ public sealed class ModerationQueueService(IAppDbContext db, ITwitchApi twitch, 
     }
 
     /// <summary>EventSub <c>automod.message.hold</c> (v2): one queue item per AutoMod message.</summary>
-    public async Task HoldAsync(JsonElement e, CancellationToken cancellationToken)
+    public Task HoldAsync(JsonElement e, CancellationToken cancellationToken) =>
+        CommunityMembers.SaveRetryingConflictAsync(db, ct => HoldOnceAsync(e, ct), cancellationToken);
+
+    private async Task HoldOnceAsync(JsonElement e, CancellationToken cancellationToken)
     {
         var messageId = Text(e, "message_id");
         if (messageId is null || await db.ModerationQueueItems.AnyAsync(i => i.ExternalMessageId == messageId, cancellationToken))

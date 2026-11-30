@@ -9,7 +9,7 @@ namespace TroubleCouple.Application.Discord;
 /// Recounts messages per channel per workspace day from Discord's history, so messages sent while the hub was off or
 /// restarting still count. The live counter only fills the gap until the next recount. Threads are not counted (as live).
 /// </summary>
-public sealed class DiscordHistoryService(IAppDbContext db, IDiscordApi discord, DiscordActivityTracker tracker, TimeProvider clock)
+public sealed class DiscordHistoryService(IAppDbContext db, IDiscordApi discord, IDiscordGateway gateway, DiscordActivityTracker tracker, TimeProvider clock)
 {
     public async Task RecountAsync(int days, CancellationToken cancellationToken)
     {
@@ -23,14 +23,29 @@ public sealed class DiscordHistoryService(IAppDbContext db, IDiscordApi discord,
         // Messages before the cutoff come from the history; the live counter keeps counting what comes after it.
         var pending = tracker.TakeMessages(from, today);
         var stored = await db.DiscordChannelDailyStats.Where(s => s.Date >= from && s.Date <= today).ToListAsync(cancellationToken);
+        // Live counts for a channel the hub does not list (yet) are kept as they are.
+        var known = channels.ToHashSet();
+        foreach (var ((day, channel), n) in pending.Where(p => !known.Contains(p.Key.Channel)))
+        {
+            Row(day, channel).Messages += n;
+        }
+
         foreach (var channelId in channels)
         {
-            IReadOnlyList<DateTimeOffset> times;
-            try
+            IReadOnlyList<DateTimeOffset>? times = null;
+            // Without Read Message History Discord answers an empty list, which is not "no messages": skip the history.
+            if (gateway.CanReadHistory(channelId) != false)
             {
-                times = await discord.GetMessageTimesAsync(channelId, start, cancellationToken);
+                try
+                {
+                    times = await discord.GetMessageTimesAsync(channelId, start, cancellationToken);
+                }
+                catch (Exception e) when (e is DiscordApiException or DiscordNotConnectedException or DiscordRateLimitedException)
+                {
+                }
             }
-            catch (Exception e) when (e is DiscordApiException or DiscordNotConnectedException or DiscordRateLimitedException)
+
+            if (times is null)
             {
                 // A channel TC Bot cannot read keeps what was counted live, including what was not saved yet.
                 foreach (var ((day, channel), n) in pending.Where(p => p.Key.Channel == channelId))

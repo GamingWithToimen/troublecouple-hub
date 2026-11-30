@@ -50,6 +50,49 @@ public sealed class CommunityIngestTests(PostgresFixture db) : IAsyncLifetime
     private const string Follow = """{"user_id":"9","user_login":"viewer9","user_name":"Viewer9","broadcaster_user_id":"1000001","followed_at":"2026-11-28T14:05:00Z"}""";
 
     [Fact]
+    public async Task A_malformed_community_event_is_logged_and_does_not_end_the_eventsub_session()
+    {
+        // A follow without user_id used to throw out of HandleMessageAsync, which drops the socket and every event in the gap.
+        await Should.NotThrowAsync(() => Send("bad1", "channel.follow", """{"user_login":"ghost","broadcaster_user_id":"1000001","followed_at":"2026-11-28T14:05:00Z"}"""));
+
+        await Send("f2", "channel.follow", Follow);
+        (await Member("viewer9")).FollowedAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task A_member_created_by_another_job_meanwhile_is_retried_not_lost()
+    {
+        var now = DateTimeOffset.Parse("2026-11-28T14:05:00Z");
+        var attempts = 0;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await CommunityMembers.SaveRetryingConflictAsync(ctx, async ct =>
+            {
+                attempts++;
+                var m = await CommunityMembers.TwitchAsync(ctx, "77", "racer", "Racer", now, ct);
+                m.AddWatchMinutes(5);
+                if (attempts == 1)
+                {
+                    // The chatter sample and a follow both find no row and both insert it.
+                    await Db(async c =>
+                    {
+                        c.CommunityMembers.Add(CommunityMember.FromTwitch("77", "racer", "Racer", now));
+                        return await c.SaveChangesAsync();
+                    });
+                }
+
+                await ctx.SaveChangesAsync(ct);
+            }, CancellationToken.None);
+        }
+
+        attempts.ShouldBe(2);
+        var row = await Member("racer");
+        row.WatchMinutesEstimate.ShouldBe(5);
+        (await Db(c => c.CommunityMembers.CountAsync(m => m.TwitchUserId == "77"))).ShouldBe(1);
+    }
+
+    [Fact]
     public async Task A_follow_event_creates_a_member_and_one_activity_even_when_delivered_twice()
     {
         await Send("f1", "channel.follow", Follow);

@@ -26,13 +26,17 @@ public sealed class CommunitySyncService(IAppDbContext db, ITwitchApi twitch, ID
         {
             try
             {
-                foreach (var m in await discord.GetMembersAsync(guildId, cancellationToken))
+                var discordMembers = await discord.GetMembersAsync(guildId, cancellationToken);
+                await CommunityMembers.SaveRetryingConflictAsync(db, async ct =>
                 {
-                    await CommunityMembers.DiscordAsync(db, m.UserId, m.Username, m.JoinedAt, now, cancellationToken);
-                }
+                    foreach (var m in discordMembers)
+                    {
+                        await CommunityMembers.DiscordAsync(db, m.UserId, m.Username, m.JoinedAt, now, ct);
+                    }
 
-                (added, updated) = Count();
-                await db.SaveChangesAsync(cancellationToken);
+                    (added, updated) = Count();
+                    await db.SaveChangesAsync(ct);
+                }, cancellationToken);
             }
             catch (Exception e) when (e is DiscordApiException or DiscordNotConnectedException or DiscordRateLimitedException)
             {
@@ -47,33 +51,37 @@ public sealed class CommunitySyncService(IAppDbContext db, ITwitchApi twitch, ID
         var banned = await twitch.GetBannedAsync(cancellationToken);
         var broadcaster = await CommunityMembers.BroadcasterIdAsync(db, cancellationToken);
 
-        await db.CommunityMembers.Where(m => m.TwitchUserId != null).LoadAsync(cancellationToken);
-        foreach (var (id, login, name) in followers.Select(f => (f.UserId, f.Login, f.Name))
-                     .Concat(subscribers.Select(s => (s.UserId, s.Login, s.Name)))
-                     .Concat(vips.Concat(moderators).Select(u => (u.UserId, u.Login, u.Name)))
-                     .Concat(banned.Select(b => (b.UserId, b.Login, b.Name)))
-                     .Where(u => u.UserId != broadcaster))
+        var (a, u) = (0, 0);
+        await CommunityMembers.SaveRetryingConflictAsync(db, async cancellationToken =>
         {
-            await CommunityMembers.TwitchAsync(db, id, login, name, now, cancellationToken);
-        }
+            await db.CommunityMembers.Where(m => m.TwitchUserId != null).LoadAsync(cancellationToken);
+            foreach (var (id, login, name) in followers.Select(f => (f.UserId, f.Login, f.Name))
+                         .Concat(subscribers.Select(s => (s.UserId, s.Login, s.Name)))
+                         .Concat(vips.Concat(moderators).Select(u => (u.UserId, u.Login, u.Name)))
+                         .Concat(banned.Select(b => (b.UserId, b.Login, b.Name)))
+                         .Where(u => u.UserId != broadcaster))
+            {
+                await CommunityMembers.TwitchAsync(db, id, login, name, now, cancellationToken);
+            }
 
-        var follows = followers.ToDictionary(f => f.UserId, f => f.FollowedAt);
-        var subs = subscribers.ToDictionary(s => s.UserId, s => s.Tier);
-        var vipIds = vips.Select(v => v.UserId).ToHashSet();
-        var modIds = moderators.Select(v => v.UserId).ToHashSet();
-        var bans = banned.ToDictionary(b => b.UserId, b => b.CreatedAt);
-        foreach (var m in db.CommunityMembers.Local.Where(m => m.TwitchUserId is not null))
-        {
-            var id = m.TwitchUserId!;
-            m.SetFollowed(follows.TryGetValue(id, out var at) ? at : null);
-            m.SetSubscription(subs.ContainsKey(id), subs.GetValueOrDefault(id), 0);
-            m.SetVip(vipIds.Contains(id));
-            m.SetModerator(modIds.Contains(id));
-            m.SetBanned(bans.ContainsKey(id), bans.TryGetValue(id, out var bannedAt) ? bannedAt : null);
-        }
+            var follows = followers.ToDictionary(f => f.UserId, f => f.FollowedAt);
+            var subs = subscribers.ToDictionary(s => s.UserId, s => s.Tier);
+            var vipIds = vips.Select(v => v.UserId).ToHashSet();
+            var modIds = moderators.Select(v => v.UserId).ToHashSet();
+            var bans = banned.ToDictionary(b => b.UserId, b => b.CreatedAt);
+            foreach (var m in db.CommunityMembers.Local.Where(m => m.TwitchUserId is not null))
+            {
+                var id = m.TwitchUserId!;
+                m.SetFollowed(follows.TryGetValue(id, out var at) ? at : null);
+                m.SetSubscription(subs.ContainsKey(id), subs.GetValueOrDefault(id), 0);
+                m.SetVip(vipIds.Contains(id));
+                m.SetModerator(modIds.Contains(id));
+                m.SetBanned(bans.ContainsKey(id), bans.TryGetValue(id, out var bannedAt) ? bannedAt : null);
+            }
 
-        var (a, u) = Count();
-        await db.SaveChangesAsync(cancellationToken);
+            (a, u) = Count();
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
         var result = new CommunitySyncResult(added + a, updated + u);
         if (result.Added + result.Updated > 0)
         {

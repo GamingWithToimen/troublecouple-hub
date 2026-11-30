@@ -40,7 +40,7 @@ public sealed class MemberService(IAppDbContext db, IHubUsers users, LiveTracker
             g.Count(m => !m.IsBanned && m.IsModerator),
             g.Count(m => !m.IsBanned && !m.IsModerator && m.IsVip),
             g.Count(m => !m.IsBanned && !m.IsModerator && !m.IsVip && m.IsSubscriber),
-            g.Count(m => !m.IsBanned && !m.IsModerator && !m.IsVip && !m.IsSubscriber && m.TwitchUserId != null),
+            g.Count(m => !m.IsBanned && !m.IsModerator && !m.IsVip && !m.IsSubscriber && m.TwitchUserId != null && m.FollowedAt != null),
             g.Count(m => m.IsBanned))).FirstOrDefaultAsync(cancellationToken) ?? new MemberCountsDto(0, 0, 0, 0, 0, 0);
         var filtered = Role(searched, role);
         var total = await filtered.CountAsync(cancellationToken);
@@ -139,7 +139,7 @@ public sealed class MemberService(IAppDbContext db, IHubUsers users, LiveTracker
         MemberRoles.Mod => query.Where(m => !m.IsBanned && m.IsModerator),
         MemberRoles.Vip => query.Where(m => !m.IsBanned && !m.IsModerator && m.IsVip),
         MemberRoles.Sub => query.Where(m => !m.IsBanned && !m.IsModerator && !m.IsVip && m.IsSubscriber),
-        MemberRoles.Follower => query.Where(m => !m.IsBanned && !m.IsModerator && !m.IsVip && !m.IsSubscriber && m.TwitchUserId != null),
+        MemberRoles.Follower => query.Where(m => !m.IsBanned && !m.IsModerator && !m.IsVip && !m.IsSubscriber && m.TwitchUserId != null && m.FollowedAt != null),
         _ => query,
     };
 
@@ -153,9 +153,21 @@ public sealed class MemberService(IAppDbContext db, IHubUsers users, LiveTracker
         MemberRoles.Sub => "Subscriber",
         MemberRoles.Follower => "Follower",
         MemberRoles.Banned => "Banned",
+        MemberRoles.Viewer => "Viewer",
         _ => "Discord",
     };
 
-    private static string Quote(string cell) =>
-        cell.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? $"\"{cell.Replace("\"", "\"\"")}\"" : cell;
+    /// <summary>
+    /// RFC 4180 quoting, after neutralising formula injection: a cell that starts with = + - @ tab or CR gets a leading
+    /// apostrophe, so a spreadsheet shows it as text (a Discord nickname is free text).
+    /// </summary>
+    private static string Quote(string cell)
+    {
+        if (cell.Length > 0 && "=+-@\t\r".Contains(cell[0]))
+        {
+            cell = "'" + cell;
+        }
+
+        return cell.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? $"\"{cell.Replace("\"", "\"\"")}\"" : cell;
+    }
 }

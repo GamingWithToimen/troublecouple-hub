@@ -13,6 +13,9 @@ public static class MemberRoles
     /// <summary>A Discord-only member: not linked and not known on Twitch.</summary>
     public const string Discord = "discord";
 
+    /// <summary>On Twitch (chatted, was in the chatter list, was held by AutoMod) but does not follow; listed under All only.</summary>
+    public const string Viewer = "viewer";
+
     /// <summary>The role filter segments, in prototype order.</summary>
     public static readonly IReadOnlyList<string> Filters = [All, Mod, Vip, Sub, Follower, Banned];
 }

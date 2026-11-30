@@ -88,19 +88,29 @@ public sealed partial class TwitchEventSubService(
         }
 
         await using var scope = scopes.CreateAsyncScope();
-        switch (subscription)
+        // Community and AutoMod events are handled on their own: one bad event (a missing field, a database error) is
+        // logged and skipped, because an exception here would drop the socket and every event until the reconnect.
+        try
         {
-            case "automod.message.hold":
-                await scope.ServiceProvider.GetRequiredService<Application.Community.ModerationQueueService>().HoldAsync(e, cancellationToken);
-                return;
-            case "automod.message.update":
-                await scope.ServiceProvider.GetRequiredService<Application.Community.ModerationQueueService>().UpdateAsync(e, cancellationToken);
-                return;
-        }
+            switch (subscription)
+            {
+                case "automod.message.hold":
+                    await scope.ServiceProvider.GetRequiredService<Application.Community.ModerationQueueService>().HoldAsync(e, cancellationToken);
+                    return;
+                case "automod.message.update":
+                    await scope.ServiceProvider.GetRequiredService<Application.Community.ModerationQueueService>().UpdateAsync(e, cancellationToken);
+                    return;
+            }
 
-        if (subscription is not null && Application.Community.CommunityEventIngest.Types.Contains(subscription)
-            && await scope.ServiceProvider.GetRequiredService<Application.Community.CommunityEventIngest>().HandleAsync(subscription, e, messageId, cancellationToken))
+            if (subscription is not null && Application.Community.CommunityEventIngest.Types.Contains(subscription)
+                && await scope.ServiceProvider.GetRequiredService<Application.Community.CommunityEventIngest>().HandleAsync(subscription, e, messageId, cancellationToken))
+            {
+                return;
+            }
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
         {
+            LogCommunityEventFailed(error, subscription, messageId);
             return;
         }
 
@@ -247,6 +257,9 @@ public sealed partial class TwitchEventSubService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "EventSub connection lost; reconnecting")]
     private partial void LogDisconnected(Exception error);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Skipped EventSub {Type} message {MessageId}: handling it failed")]
+    private partial void LogCommunityEventFailed(Exception error, string? type, string messageId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Twitch revoked the EventSub subscription {Type}")]
     private partial void LogRevoked(string type);

@@ -152,6 +152,30 @@ public sealed class DiscordHistoryTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_channel_whose_history_the_bot_may_not_read_keeps_its_live_count()
+    {
+        // Discord answers 200 [] when TC Bot can see a channel but lacks Read Message History; that is not "no messages".
+        _factory.DiscordGateway.NoHistory.Add(DiscordSeed.StreamClips);
+        await Db(c =>
+        {
+            c.DiscordChannelDailyStats.Add(new DiscordChannelDailyStats { Date = Today, ChannelId = DiscordSeed.StreamClips, Messages = 4 });
+            return c.SaveChangesAsync();
+        });
+        var tracker = _factory.Services.GetRequiredService<DiscordActivityTracker>();
+        var now = _factory.Clock.GetUtcNow();
+        tracker.Record(new MessageSeen(DiscordSeed.StreamClips, "a", "u1", "pixelpanda_", false, [], "hi", now.AddMinutes(-1)), Today);
+        tracker.Record(new MessageSeen("thread-or-new-channel", "b", "u1", "pixelpanda_", false, [], "hi", now.AddMinutes(-1)), Today);
+        QuietChannels();
+
+        await RecountAsync(1);
+
+        (await ChannelCount(DiscordSeed.StreamClips, Today)).ShouldBe(5);
+        // A live count for a channel the hub does not know yet is kept, not dropped.
+        (await ChannelCount("thread-or-new-channel", Today)).ShouldBe(1);
+        (await DayCount(Today)).ShouldBe(6);
+    }
+
+    [Fact]
     public async Task The_bot_start_recounts_fourteen_days_and_the_refresh_recounts_today()
     {
         QuietChannels();

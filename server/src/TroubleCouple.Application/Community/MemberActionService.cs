@@ -85,7 +85,12 @@ public sealed class MemberActionService(IAppDbContext db, ITwitchApi twitch, Mem
             db.ModerationActions.Add(ModerationAction.Record(member.Id, ModerationPlatforms.Twitch, action, durationSec, reason, userId, now, ModerationResults.Succeeded));
         }
 
-        apply?.Invoke(member);
+        // A Discord-only member's role changes when Discord confirms it (DiscordMemberActionHandler), never before.
+        if (member.TwitchUserId is not null)
+        {
+            apply?.Invoke(member);
+        }
+
         if (discordConnected)
         {
             // A Discord-only member's action is logged by the handler with Discord's answer; a linked member's Twitch row covers it.
@@ -177,7 +182,7 @@ public sealed class MemberActionService(IAppDbContext db, ITwitchApi twitch, Mem
 public sealed record DiscordMemberActionPayload(string DiscordUserId, string Action, int? DurationSec, string? Reason, Guid MemberId, bool Log, Guid? UserId);
 
 /// <summary>The Discord half of a member action (<c>discord.member.action</c>): timeout, ban, unban and the VIP role.</summary>
-public sealed class DiscordMemberActionHandler(IAppDbContext db, IDiscordApi discord, TimeProvider clock) : IOutboxHandler
+public sealed class DiscordMemberActionHandler(IAppDbContext db, IDiscordApi discord, ILiveNotifier notifier, TimeProvider clock) : IOutboxHandler
 {
     public const string Type = "discord.member.action";
 
@@ -197,6 +202,7 @@ public sealed class DiscordMemberActionHandler(IAppDbContext db, IDiscordApi dis
 
         var p = DiscordPosts.ReadAs<DiscordMemberActionPayload>(message);
         var now = clock.GetUtcNow();
+        var noVipRole = false;
         await DiscordConnection.GuardAsync(db, discord, async () =>
         {
             switch (p.Action)
@@ -215,7 +221,8 @@ public sealed class DiscordMemberActionHandler(IAppDbContext db, IDiscordApi dis
                     var roles = await db.DiscordRoles.AsNoTracking().ToListAsync(cancellationToken);
                     if (roles.FirstOrDefault(r => DiscordRefreshService.Plain(r.Name) == "vip")?.RoleId is not { } role)
                     {
-                        return; // the server has no VIP role
+                        noVipRole = true; // the server has no VIP role
+                        return;
                     }
 
                     await (p.Action == ModerationActions.VipAdd
@@ -225,11 +232,37 @@ public sealed class DiscordMemberActionHandler(IAppDbContext db, IDiscordApi dis
             }
         }, cancellationToken);
 
-        if (p.Log)
+        if (!p.Log)
         {
-            db.ModerationActions.Add(ModerationAction.Record(p.MemberId, ModerationPlatforms.Discord, p.Action, p.DurationSec, p.Reason, p.UserId, now, ModerationResults.Succeeded));
-            await db.SaveChangesAsync(cancellationToken);
+            return;
         }
+
+        // A Discord-only member: Discord's answer is the only one, so the hub's role follows it.
+        if (noVipRole)
+        {
+            db.ModerationActions.Add(ModerationAction.Record(p.MemberId, ModerationPlatforms.Discord, p.Action, p.DurationSec, p.Reason, p.UserId, now, ModerationResults.Failed, "This Discord server has no VIP role."));
+        }
+        else
+        {
+            var member = await db.CommunityMembers.FirstOrDefaultAsync(m => m.Id == p.MemberId, cancellationToken);
+            switch (p.Action)
+            {
+                case ModerationActions.Ban:
+                    member?.SetBanned(true, now);
+                    break;
+                case ModerationActions.Unban:
+                    member?.SetBanned(false, null);
+                    break;
+                case ModerationActions.VipAdd or ModerationActions.VipRemove:
+                    member?.SetVip(p.Action == ModerationActions.VipAdd);
+                    break;
+            }
+
+            db.ModerationActions.Add(ModerationAction.Record(p.MemberId, ModerationPlatforms.Discord, p.Action, p.DurationSec, p.Reason, p.UserId, now, ModerationResults.Succeeded));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await notifier.CommunityChangedAsync(cancellationToken);
     }
 
     public async Task OnFailedAsync(OutboxMessage message, string error, CancellationToken cancellationToken)

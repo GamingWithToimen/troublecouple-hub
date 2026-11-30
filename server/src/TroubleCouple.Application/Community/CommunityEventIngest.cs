@@ -16,6 +16,13 @@ public sealed class CommunityEventIngest(IAppDbContext db, ILiveNotifier notifie
     /// <summary>Returns false when the event is not community activity (an outgoing raid), so the caller handles it.</summary>
     public async Task<bool> HandleAsync(string subscriptionType, JsonElement e, string messageId, CancellationToken cancellationToken)
     {
+        var handled = false;
+        await CommunityMembers.SaveRetryingConflictAsync(db, async ct => handled = await HandleOnceAsync(subscriptionType, e, messageId, ct), cancellationToken);
+        return handled;
+    }
+
+    private async Task<bool> HandleOnceAsync(string subscriptionType, JsonElement e, string messageId, CancellationToken cancellationToken)
+    {
         var now = clock.GetUtcNow();
         var broadcaster = await CommunityMembers.BroadcasterIdAsync(db, cancellationToken);
         ActivityEvent? activity = null;

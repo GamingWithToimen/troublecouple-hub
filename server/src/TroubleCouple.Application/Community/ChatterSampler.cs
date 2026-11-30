@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Application.Live;
 
@@ -17,18 +18,20 @@ public sealed class ChatterSampler(IAppDbContext db, ITwitchApi twitch, LiveTrac
 
         var now = clock.GetUtcNow();
         var broadcaster = await CommunityMembers.BroadcasterIdAsync(db, cancellationToken);
-        foreach (var chatter in await twitch.GetChattersAsync(cancellationToken))
+        var chatters = (await twitch.GetChattersAsync(cancellationToken)).Where(c => c.UserId != broadcaster).ToList();
+        await CommunityMembers.SaveRetryingConflictAsync(db, async ct =>
         {
-            if (chatter.UserId == broadcaster)
+            // One query for everyone already known keeps the find-then-insert window short.
+            var ids = chatters.Select(c => c.UserId).ToList();
+            await db.CommunityMembers.Where(m => m.TwitchUserId != null && ids.Contains(m.TwitchUserId)).LoadAsync(ct);
+            foreach (var chatter in chatters)
             {
-                continue;
+                var member = await CommunityMembers.TwitchAsync(db, chatter.UserId, chatter.Login, chatter.Name, now, ct);
+                member.AddWatchMinutes(MinutesPerSample);
+                member.Seen(now);
             }
 
-            var member = await CommunityMembers.TwitchAsync(db, chatter.UserId, chatter.Login, chatter.Name, now, cancellationToken);
-            member.AddWatchMinutes(MinutesPerSample);
-            member.Seen(now);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
+            await db.SaveChangesAsync(ct);
+        }, cancellationToken);
     }
 }
