@@ -1,19 +1,50 @@
+import { useCallback } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/Button";
 import { Icon, type IconName } from "../../components/ui/Icon";
 import { thousands } from "../../lib/format";
 import { useCommunitySummary } from "./api";
 import { ActivityCard } from "./ActivityCard";
+import { CreateEventModal } from "./CreateEventModal";
 import { EventsCard } from "./EventsCard";
 import { membersPath } from "./api";
+import { MemberDrawer } from "./MemberDrawer";
 import { MembersCard } from "./MembersCard";
 import { ModerationCard } from "./ModerationCard";
 import { parseMemberFilters } from "./filters";
 
-/** Community (prototype P.community): KPIs, members, the AutoMod queue, activity and community events. */
-export function CommunityPage({ onCreateEvent }: { onCreateEvent?: () => void }) {
-  const [params] = useSearchParams();
+/**
+ * Community (prototype P.community): KPIs, members, the AutoMod queue, activity and community events.
+ * ?member=id opens the member drawer and ?event=new the Create event modal, so both can be linked to.
+ */
+export function CommunityPage() {
+  const [params, setParams] = useSearchParams();
   const filters = parseMemberFilters(params);
+  const memberId = params.get("member");
+  const without = useCallback(
+    (key: string) =>
+      setParams(
+        (p) => {
+          const next = new URLSearchParams(p);
+          next.delete(key);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const closeMember = useCallback(() => {
+    without("member");
+    // Focus goes back to the member's row once the drawer is gone.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-member="${memberId}"]`)?.focus());
+  }, [without, memberId]);
+  const closeEvent = useCallback(() => without("event"), [without]);
+  const openEvent = () =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.set("event", "new");
+      return next;
+    });
   const s = useCommunitySummary().data;
   const kpis: [string, string, string, IconName][] = [
     ["Followers", s ? thousands(s.followers.total) : "—", s ? `+${thousands(s.followers.thisMonth)} this month` : "", "users"],
@@ -32,7 +63,7 @@ export function CommunityPage({ onCreateEvent }: { onCreateEvent?: () => void })
             <Icon name="copy" />
             Export list
           </a>
-          <Button variant="primary" icon="plus" onClick={onCreateEvent}>
+          <Button variant="primary" icon="plus" onClick={openEvent}>
             Create event
           </Button>
         </div>
@@ -57,6 +88,8 @@ export function CommunityPage({ onCreateEvent }: { onCreateEvent?: () => void })
         </div>
       </div>
       <EventsCard />
+      {memberId && <MemberDrawer key={memberId} memberId={memberId} onClose={closeMember} />}
+      {params.get("event") === "new" && <CreateEventModal onClose={closeEvent} />}
     </>
   );
 }

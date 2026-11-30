@@ -20,9 +20,10 @@ import { ClipCard } from "../clips/ClipCard";
 import { DEFAULT_FILTERS } from "../clips/filters";
 import { useClipIt, useLive } from "../live/api";
 import { categoryName, useUpcoming, type Stream } from "../streams/api";
-import { durf, fd, ft, minutesSince, rel, until } from "../streams/format";
+import { durf, fd, ft, minutesSince, rel, until, zoned } from "../streams/format";
 import { TwitchBanner } from "../streams/TwitchBanner";
-import { useQueueCount } from "../community/api";
+import { useEvents, useQueueCount } from "../community/api";
+import { EVENT_TYPE_LABELS } from "../community/EventsCard";
 import { useWorkspace } from "../workspace/api";
 
 const KPIS: [string, IconName, keyof Period, (v: number) => string][] = [
@@ -145,14 +146,45 @@ export function OverviewPage() {
 
       <div className="g c84">
         <RecentClips />
-        <Card>
-          <CardHeader title="Upcoming community events" action={<CardLink to="/sessions">Sessions</CardLink>} />
-          <EmptyState icon="cal" title="No events planned">
-            Community events and gaming sessions show up here.
-          </EmptyState>
-        </Card>
+        <UpcomingEvents />
       </div>
     </>
+  );
+}
+
+const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "Upcoming community events" (prototype evRow): the next four, with a date chip, weekday, time and type. */
+function UpcomingEvents() {
+  const events = (useEvents().data ?? []).slice(0, 4);
+  return (
+    <Card>
+      <CardHeader title="Upcoming community events" action={<CardLink to="/sessions">Sessions</CardLink>} />
+      {events.length === 0 ? (
+        <EmptyState icon="cal" title="No events planned">
+          Community events and gaming sessions show up here.
+        </EmptyState>
+      ) : (
+        events.map((e) => {
+          const d = new Date(e.startsAt);
+          const z = zoned(d);
+          return (
+            <div key={e.id} className="evt">
+              <div className="date">
+                <small>{MON[z.month]}</small>
+                <b>{z.day}</b>
+              </div>
+              <div className="tx">
+                <b>{e.name}</b>
+                <span>{`${DAYS[z.weekday]} ${ft(d)} · ${EVENT_TYPE_LABELS[e.type]}`}</span>
+              </div>
+              <Icon name={e.type === "discord_event" ? "discord" : e.type === "gaming_session" ? "pad" : "cal"} size="sm" />
+            </div>
+          );
+        })
+      )}
+    </Card>
   );
 }
 

@@ -287,3 +287,20 @@ test("overview shows discord activity when connected", async () => {
   expect(within(card).getByText("memes")).toBeInTheDocument();
   expect(within(card).queryByText("pets")).not.toBeInTheDocument();
 });
+
+test("overview lists the next four community events", async () => {
+  const names = ["Movie night", "Minecraft build", "Viewer games", "Raid party", "Too far away"];
+  stubApi({
+    "GET /api/workspace": () => jsonResponse(WORKSPACE),
+    "GET /api/events": () =>
+      jsonResponse(names.map((name, i) => ({ id: `e${i}`, name, type: i === 1 ? "gaming_session" : "discord_event", startsAt: `2026-12-1${i}T19:30:00Z`, discordEventId: null }))),
+  });
+  renderWithProviders(<OverviewPage />);
+
+  const card = (await screen.findByRole("heading", { name: "Upcoming community events" })).closest(".card") as HTMLElement;
+  expect(await within(card).findByText("Movie night")).toBeInTheDocument();
+  expect(within(card).getByText("Thu 20:30 · Discord event")).toBeInTheDocument();
+  expect(within(card).getByText("Fri 20:30 · Gaming session")).toBeInTheDocument();
+  expect(within(card).getByText("Raid party")).toBeInTheDocument();
+  expect(within(card).queryByText("Too far away")).not.toBeInTheDocument();
+});

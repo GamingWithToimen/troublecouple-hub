@@ -23,3 +23,6 @@ export function ago(iso: string, now: Date = new Date()): string {
   const m = Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 6e4));
   return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
 }
+
+/** "Applied on Twitch and Discord." when a Discord half was queued, otherwise "Applied on Twitch.". */
+export const appliedOn = (r: { discord: boolean }) => (r.discord ? "Applied on Twitch and Discord." : "Applied on Twitch.");
