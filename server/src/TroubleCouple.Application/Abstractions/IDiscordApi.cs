@@ -24,7 +24,16 @@ public sealed record DiscordEmbed(string? Title, string? Description, string? Ur
 public sealed record DiscordAttachment(string FileName, Func<Stream> Open);
 
 /// <param name="Nonce">At most 25 characters; with it Discord refuses a second post of the same message (a retry after a lost answer).</param>
-public sealed record DiscordOutgoingMessage(string Content, DiscordEmbed? Embed, DiscordMention Mention, DiscordAttachment? File = null, string? Nonce = null);
+/// <summary>
+/// A bot message. <paramref name="Buttons"/> null leaves components alone on an edit; an empty list removes them.
+/// <paramref name="ReplyToMessageId"/> makes it a reply (the session reminder).
+/// </summary>
+public sealed record DiscordOutgoingMessage(
+    string Content, DiscordEmbed? Embed, DiscordMention Mention, DiscordAttachment? File = null, string? Nonce = null,
+    IReadOnlyList<DiscordButton>? Buttons = null, string? ReplyToMessageId = null);
+
+/// <summary>A message button: primary (blurple) or secondary (grey), answered through the gateway's INTERACTION_CREATE.</summary>
+public sealed record DiscordButton(string CustomId, string Label, bool Primary);
 
 /// <summary>An AutoMod rule as the hub creates it (integrations.md §2.4).</summary>
 public sealed record DiscordAutoModRule(
@@ -69,6 +78,12 @@ public interface IDiscordApi
     Task EditMessageAsync(string channelId, string messageId, DiscordOutgoingMessage message, CancellationToken cancellationToken);
 
     Task DeleteMessageAsync(string channelId, string messageId, CancellationToken cancellationToken);
+
+    /// <summary>Answers a button click within Discord's 3 seconds: an ephemeral message only the clicker sees, pinging nobody.</summary>
+    Task RespondToInteractionAsync(string interactionId, string token, string text, CancellationToken cancellationToken);
+
+    /// <summary>Opens a DM channel and posts to it. Closed DMs (403, code 50007) throw <see cref="DiscordApiException"/>.</summary>
+    Task SendDirectMessageAsync(string userId, string text, CancellationToken cancellationToken);
 
     Task LeaveGuildAsync(string guildId, CancellationToken cancellationToken);
 

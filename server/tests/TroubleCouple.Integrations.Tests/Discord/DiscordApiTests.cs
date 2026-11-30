@@ -188,4 +188,84 @@ public sealed class DiscordApiTests
         _http.Sent[0].Body.ShouldBe(
             """{"name":"Movie night","scheduled_start_time":"2026-12-16T19:30:00.000Z","scheduled_end_time":"2026-12-16T21:30:00.000Z","privacy_level":2,"entity_type":3,"entity_metadata":{"location":"TroubleCouple Hub"}}""");
     }
+
+    [Fact]
+    public async Task Buttons_are_sent_as_one_action_row()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"id":"777"}""");
+
+        await Api().PostMessageAsync("9", new DiscordOutgoingMessage("", null, DiscordMention.Parse("none"),
+            Buttons: [new DiscordButton("session:1:join", "Join", true), new DiscordButton("session:1:leave", "Leave", false)]), CancellationToken.None);
+
+        _http.Sent[0].Body!.ShouldContain(
+            "\"components\":[{\"type\":1,\"components\":[{\"type\":2,\"style\":1,\"label\":\"Join\",\"custom_id\":\"session:1:join\"},{\"type\":2,\"style\":2,\"label\":\"Leave\",\"custom_id\":\"session:1:leave\"}]}]");
+    }
+
+    [Fact]
+    public async Task An_edit_without_buttons_clears_them()
+    {
+        _http.Reply(HttpStatusCode.OK, "{}");
+
+        await Api().EditMessageAsync("9", "777", new DiscordOutgoingMessage("", null, DiscordMention.Parse("none"), Buttons: []), CancellationToken.None);
+
+        _http.Sent[0].Body!.ShouldContain("\"components\":[]");
+    }
+
+    [Fact]
+    public async Task A_reply_references_the_message()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"id":"778"}""");
+
+        await Api().PostMessageAsync("9", new DiscordOutgoingMessage("Starting", null, DiscordMention.Users(["55", "66"]), ReplyToMessageId: "777"), CancellationToken.None);
+
+        var body = _http.Sent[0].Body!;
+        body.ShouldContain("\"message_reference\":{\"message_id\":\"777\",\"fail_if_not_exists\":false}");
+        body.ShouldContain("\"allowed_mentions\":{\"parse\":[],\"users\":[\"55\",\"66\"]}");
+    }
+
+    [Fact]
+    public async Task Interaction_answers_are_ephemeral_and_mention_nobody()
+    {
+        _http.Reply(HttpStatusCode.NoContent, "");
+
+        await Api().RespondToInteractionAsync("123", "tok", "You're in. See you at 21:00!", CancellationToken.None);
+
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://discord.com/api/v10/interactions/123/tok/callback");
+        using var doc = System.Text.Json.JsonDocument.Parse(_http.Sent[0].Body!);
+        var data = doc.RootElement.GetProperty("data");
+        (doc.RootElement.GetProperty("type").GetInt32(), data.GetProperty("content").GetString(), data.GetProperty("flags").GetInt32()).ShouldBe((4, "You're in. See you at 21:00!", 64));
+        data.GetProperty("allowed_mentions").GetProperty("parse").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_dm_opens_the_channel_then_posts()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"id":"dm1"}""");
+        _http.Reply(HttpStatusCode.OK, """{"id":"msg1"}""");
+
+        await Api().SendDirectMessageAsync("55", "A slot opened", CancellationToken.None);
+
+        _http.Sent[0].Request.RequestUri!.ToString().ShouldBe("https://discord.com/api/v10/users/@me/channels");
+        _http.Sent[0].Body.ShouldBe("""{"recipient_id":"55"}""");
+        _http.Sent[1].Request.RequestUri!.ToString().ShouldBe("https://discord.com/api/v10/channels/dm1/messages");
+        _http.Sent[1].Body!.ShouldContain("\"content\":\"A slot opened\"");
+    }
+
+    [Fact]
+    public async Task Closed_dms_throw_a_discord_api_exception()
+    {
+        _http.Reply(HttpStatusCode.OK, """{"id":"dm1"}""");
+        _http.Reply(HttpStatusCode.Forbidden, """{"message":"Cannot send messages to this user","code":50007}""");
+
+        var e = await Should.ThrowAsync<DiscordApiException>(() => Api().SendDirectMessageAsync("55", "A slot opened", CancellationToken.None));
+
+        e.Status.ShouldBe(403);
+    }
+
+    [Fact]
+    public void User_mentions_allow_exactly_those_users()
+    {
+        var m = DiscordMention.Users(["55"]);
+        (m.AllowedParse.Count, m.AllowedRoles.Count, m.AllowedUsers.Single()).ShouldBe((0, 0, "55"));
+    }
 }

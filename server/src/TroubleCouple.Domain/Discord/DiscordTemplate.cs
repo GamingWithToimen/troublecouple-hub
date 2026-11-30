@@ -95,4 +95,10 @@ public sealed record DiscordMention(string Kind, string? RoleId)
     public IReadOnlyList<string> AllowedParse => Kind == Everyone ? ["everyone"] : [];
 
     public IReadOnlyList<string> AllowedRoles => Kind == "role" ? [RoleId!] : [];
+
+    /// <summary>Users a message may ping (the session reminder); empty for every other kind.</summary>
+    public IReadOnlyList<string> AllowedUsers { get; private init; } = [];
+
+    /// <summary>Pings exactly these users and nobody else.</summary>
+    public static DiscordMention Users(IReadOnlyList<string> userIds) => new(None, null) { AllowedUsers = userIds };
 }

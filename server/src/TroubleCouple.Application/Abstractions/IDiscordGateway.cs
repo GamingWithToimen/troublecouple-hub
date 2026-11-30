@@ -24,6 +24,13 @@ public sealed record MemberJoined(string UserId, string Name, DateTimeOffset At)
     public string? Username { get; init; }
 }
 
+/// <summary>
+/// A message button was clicked (INTERACTION_CREATE). Answered over REST with <see cref="IDiscordApi.RespondToInteractionAsync"/>
+/// within 3 seconds; the gateway never acknowledges it by itself.
+/// </summary>
+public sealed record ButtonPressed(
+    string InteractionId, string Token, string CustomId, string UserId, string Username, IReadOnlyList<string> RoleIds, DateTimeOffset At) : DiscordGatewayEvent(At);
+
 public sealed record MemberLeft(string UserId, DateTimeOffset At) : DiscordGatewayEvent(At);
 
 public sealed record VoiceCountChanged(string ChannelId, int Count, DateTimeOffset At) : DiscordGatewayEvent(At);

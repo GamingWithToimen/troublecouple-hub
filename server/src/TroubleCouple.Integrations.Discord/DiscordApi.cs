@@ -172,6 +172,31 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
         using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete, $"channels/{channelId}/messages/{messageId}"), cancellationToken);
     }
 
+    public async Task RespondToInteractionAsync(string interactionId, string token, string text, CancellationToken cancellationToken)
+    {
+        var body = new JsonObject
+        {
+            ["type"] = 4,
+            ["data"] = new JsonObject { ["content"] = text, ["flags"] = 64, ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() } },
+        };
+        using var _ = await SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Post, $"interactions/{interactionId}/{token}/callback") { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") },
+            cancellationToken);
+    }
+
+    public async Task SendDirectMessageAsync(string userId, string text, CancellationToken cancellationToken)
+    {
+        string channelId;
+        using (var response = await SendAsync(
+            () => new HttpRequestMessage(HttpMethod.Post, "users/@me/channels") { Content = new StringContent(new JsonObject { ["recipient_id"] = userId }.ToJsonString(), Encoding.UTF8, "application/json") },
+            cancellationToken))
+        {
+            channelId = (await response.Content.ReadFromJsonAsync<IdJson>(Json, cancellationToken))?.Id ?? throw new DiscordApiException(502, "Discord did not open the DM");
+        }
+
+        await PostMessageAsync(channelId, new DiscordOutgoingMessage(text, null, DiscordMention.Parse(DiscordMention.None)), cancellationToken);
+    }
+
     public async Task LeaveGuildAsync(string guildId, CancellationToken cancellationToken)
     {
         using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete, $"users/@me/guilds/{guildId}"), cancellationToken);
@@ -316,15 +341,32 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
 
     private static HttpContent MessageContent(DiscordOutgoingMessage message)
     {
-        var payload = new JsonObject
+        var allowed = new JsonObject { ["parse"] = new JsonArray([.. message.Mention.AllowedParse.Select(p => (JsonNode)p)]) };
+        if (message.Mention.AllowedRoles.Count > 0)
         {
-            ["content"] = message.Content,
-            ["allowed_mentions"] = new JsonObject
+            allowed["roles"] = new JsonArray([.. message.Mention.AllowedRoles.Select(r => (JsonNode)r)]);
+        }
+
+        if (message.Mention.AllowedUsers.Count > 0)
+        {
+            allowed["users"] = new JsonArray([.. message.Mention.AllowedUsers.Select(u => (JsonNode)u)]);
+        }
+
+        var payload = new JsonObject { ["content"] = message.Content, ["allowed_mentions"] = allowed };
+        if (message.Buttons is { } buttons)
+        {
+            payload["components"] = buttons.Count == 0 ? new JsonArray() : new JsonArray(new JsonObject
             {
-                ["parse"] = new JsonArray([.. message.Mention.AllowedParse.Select(p => (JsonNode)p)]),
-                ["roles"] = new JsonArray([.. message.Mention.AllowedRoles.Select(r => (JsonNode)r)]),
-            },
-        };
+                ["type"] = 1,
+                ["components"] = new JsonArray([.. buttons.Select(b => (JsonNode)new JsonObject { ["type"] = 2, ["style"] = b.Primary ? 1 : 2, ["label"] = b.Label, ["custom_id"] = b.CustomId })]),
+            });
+        }
+
+        if (message.ReplyToMessageId is { } replyTo)
+        {
+            payload["message_reference"] = new JsonObject { ["message_id"] = replyTo, ["fail_if_not_exists"] = false };
+        }
+
         if (message.Nonce is { } nonce)
         {
             payload["nonce"] = nonce;
@@ -362,8 +404,7 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
             payload["embeds"] = new JsonArray(embed);
         }
 
-        // Drop the empty "roles" list when nothing is allowed, keeping the body Discord expects.
-        var json = payload.ToJsonString().Replace(",\"roles\":[]", string.Empty, StringComparison.Ordinal);
+        var json = payload.ToJsonString();
         if (message.File is null)
         {
             return new StringContent(json, Encoding.UTF8, "application/json");
