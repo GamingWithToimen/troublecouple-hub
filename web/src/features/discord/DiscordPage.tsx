@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { fmt } from "../../components/data/LineChart";
 import { Avatar } from "../../components/ui/Avatar";
 import { Button } from "../../components/ui/Button";
 import { Card, CardHeader } from "../../components/ui/Card";
+import { EmptyState } from "../../components/ui/EmptyState";
 import { Icon } from "../../components/ui/Icon";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { MONTH_LONG } from "../streams/format";
-import { useDiscordChannels, useDiscordConnected, useDiscordRecent, useDiscordRoles, useDiscordServer } from "./api";
+import { useDiscordChannels, useDiscordConnected, useDiscordRecent, useDiscordRoles, useDiscordServer, type DiscordChannelGroup } from "./api";
 import { BotCard } from "./BotCard";
 import { ModerationTools } from "./ModerationTools";
 import { NotificationSettings } from "./NotificationSettings";
@@ -106,15 +109,55 @@ function ServerHeader() {
   );
 }
 
+type ChannelOrder = "active" | "server";
+type ChannelRow = DiscordChannelGroup["channels"][number];
+
+/** Only channels with something going on today: messages, or people in voice. */
+const busy = (voice: boolean) => (c: ChannelRow) => (voice ? c.inVoice > 0 : c.messagesToday > 0);
+
+/**
+ * "Channels": the busiest channel on top by default (text by messages today, then voice by people in it), or the
+ * server's own order with its categories. Channels where nothing happened today are left out.
+ */
 function ChannelsCard() {
   const { data } = useDiscordChannels(true);
+  const [order, setOrder] = useState<ChannelOrder>(() => (localStorage.getItem("discord.channelOrder") === "server" ? "server" : "active"));
+  const choose = (o: ChannelOrder) => {
+    setOrder(o);
+    localStorage.setItem("discord.channelOrder", o);
+  };
+  const groups = (data ?? [])
+    .map((g) => ({ ...g, channels: g.channels.filter(busy(g.voice)) }))
+    .filter((g) => g.channels.length > 0);
+  const shown: DiscordChannelGroup[] =
+    order === "server"
+      ? groups
+      : [
+          { category: "Text", voice: false, channels: groups.filter((g) => !g.voice).flatMap((g) => g.channels).sort((a, b) => b.messagesToday - a.messagesToday) },
+          { category: "Voice", voice: true, channels: groups.filter((g) => g.voice).flatMap((g) => g.channels).sort((a, b) => b.inVoice - a.inVoice) },
+        ].filter((g) => g.channels.length > 0);
   return (
     <Card>
-      <CardHeader title="Channels" action={<span className="dim" style={{ fontSize: 13 }}>Messages today</span>} />
+      <CardHeader title="Channels" subtitle="Messages today" />
+      <div data-added style={{ marginBottom: 12 }}>
+        <SegmentedControl<ChannelOrder>
+          label="Channel order"
+          value={order}
+          options={[
+            ["active", "Most active"],
+            ["server", "Server order"],
+          ]}
+          onChange={choose}
+        />
+      </div>
       {!data ? (
         <Skeleton style={{ height: 200 }} />
+      ) : shown.length === 0 ? (
+        <EmptyState icon="hash" title="No messages yet today" className="sm">
+          Channels show up here once someone posts or joins voice today.
+        </EmptyState>
       ) : (
-        data.map((g) => (
+        shown.map((g) => (
           <div key={g.category}>
             <div className="ccat">{g.category}</div>
             {g.channels.map((c) => (
@@ -122,7 +165,7 @@ function ChannelsCard() {
                 <Icon name={g.voice ? "vol" : "hash"} size="sm" />
                 <b>{c.name}</b>
                 {g.voice ? (
-                  <small>{c.inVoice ? `${c.inVoice} in voice` : "empty"}</small>
+                  <small>{`${c.inVoice} in voice`}</small>
                 ) : (
                   <>
                     <span className="act">
