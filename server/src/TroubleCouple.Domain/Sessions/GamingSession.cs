@@ -85,7 +85,13 @@ public sealed class GamingSession : Entity, IAuditable
             throw new DomainValidationException("maxPlayers", $"{JoinedCount} players already joined. Keep at least {JoinedCount} slots.");
         }
 
+        var moved = startsAt != StartsAt;
         Apply(categoryId, title, startsAt, platform, maxPlayers, voiceChannelId, audience, notes, now);
+        if (moved)
+        {
+            ReminderSentAt = null; // a new start time gets its own reminder (review M2)
+        }
+
         Revision++;
         var promoted = new List<SessionParticipant>();
         while (JoinedCount < MaxPlayers && Waiting().FirstOrDefault() is { } next)
@@ -98,8 +104,10 @@ public sealed class GamingSession : Entity, IAuditable
         return promoted;
     }
 
-    public void Cancel()
+    /// <summary>Cancel; a session that already started (or was cancelled) is refused like a join (review M1).</summary>
+    public void Cancel(DateTimeOffset now)
     {
+        EnsureOpen(now);
         Status = SessionStatuses.Cancelled;
         Revision++;
     }

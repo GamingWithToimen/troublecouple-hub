@@ -88,7 +88,7 @@ public sealed class GamingSessionTests
         var cancelled = Session();
         var member = M();
         cancelled.Join(member, null, ParticipantSources.Discord, Now);
-        cancelled.Cancel();
+        cancelled.Cancel(Now);
         Should.Throw<DomainConflictException>(() => cancelled.Join(M(), null, ParticipantSources.Discord, Now)).Message.ShouldBe("This session was cancelled.");
         Should.Throw<DomainConflictException>(() => cancelled.Leave(member, null, Now)).Message.ShouldBe("This session was cancelled.");
 
@@ -174,5 +174,36 @@ public sealed class GamingSessionTests
         s.SetResult("  3 of 4 missions cleared ", mvpId, later);
         (s.ResultText, s.MvpParticipantId, s.Status).ShouldBe(("3 of 4 missions cleared", (Guid?)mvpId, SessionStatuses.Completed));
         s.IsPast(later).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_session_that_started_cannot_be_cancelled()
+    {
+        var s = Session(startsAt: Now.AddHours(1));
+
+        Should.Throw<DomainConflictException>(() => s.Cancel(Now.AddHours(2))).Message.ShouldBe("This session already started.");
+        s.Status.ShouldBe(SessionStatuses.Scheduled);
+    }
+
+    [Fact]
+    public void Postponing_after_the_reminder_sends_a_new_one()
+    {
+        var s = Session(startsAt: Now.AddMinutes(40));
+        s.MarkReminded(Now.AddMinutes(10));
+
+        s.Edit(s.CategoryId, s.Title, Now.AddDays(1), s.Platform, s.MaxPlayers, s.VoiceChannelId, s.Audience, s.Notes, Now.AddMinutes(20));
+
+        s.ReminderSentAt.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Editing_without_moving_the_start_keeps_the_reminder()
+    {
+        var s = Session(startsAt: Now.AddMinutes(40));
+        s.MarkReminded(Now.AddMinutes(10));
+
+        s.Edit(s.CategoryId, "Renamed", s.StartsAt, s.Platform, s.MaxPlayers, s.VoiceChannelId, s.Audience, s.Notes, Now.AddMinutes(20));
+
+        s.ReminderSentAt.ShouldBe(Now.AddMinutes(10));
     }
 }

@@ -84,15 +84,28 @@ public sealed class SessionService(IAppDbContext db, IHubUsers users, ILiveNotif
         return await GetAsync(s.Id, userId, cancellationToken);
     }
 
+    /// <summary>Edit under the session lock (review I1): a join in progress is counted before max players is checked.</summary>
     public async Task<SessionDetailDto> UpdateAsync(Guid id, SessionRequest request, string? ifMatch, Guid userId, CancellationToken cancellationToken)
     {
-        var s = await TrackedAsync(id, cancellationToken);
+        var (categoryId, startsAt) = await ValidateAsync(request, cancellationToken);
+        await using (var transaction = await db.BeginTransactionAsync(cancellationToken))
+        {
+            await EditLockedAsync(id, request, ifMatch, categoryId, startsAt, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        await NotifyAsync(cancellationToken);
+        return await GetAsync(id, userId, cancellationToken);
+    }
+
+    private async Task EditLockedAsync(Guid id, SessionRequest request, string? ifMatch, Guid categoryId, DateTimeOffset startsAt, CancellationToken cancellationToken)
+    {
+        var s = await LockedAsync(id, cancellationToken);
         if (ifMatch is null || ifMatch.Trim('"', ' ', 'W', '/') != s.Revision.ToString(CultureInfo.InvariantCulture))
         {
             throw new PreconditionFailedException(Changed);
         }
 
-        var (categoryId, startsAt) = await ValidateAsync(request, cancellationToken);
         var now = clock.GetUtcNow();
         foreach (var promoted in s.Edit(categoryId, request.Title, startsAt, request.Platform, request.MaxPlayers, request.VoiceChannelId, request.Audience, request.Notes, now))
         {
@@ -106,26 +119,34 @@ public sealed class SessionService(IAppDbContext db, IHubUsers users, ILiveNotif
 
         await DiscordSessionPost.QueueAsync(db, s.Id, now, cancellationToken);
         await SaveAsync(cancellationToken);
-        await NotifyAsync(cancellationToken);
-        return await GetAsync(id, userId, cancellationToken);
     }
 
     public async Task<SessionDetailDto> CancelAsync(Guid id, Guid userId, CancellationToken cancellationToken)
     {
-        var s = await TrackedAsync(id, cancellationToken);
-        s.Cancel();
-        await db.CommunityEvents.Where(e => e.GamingSessionId == id).ExecuteDeleteAsync(cancellationToken);
-        await DiscordSessionPost.QueueAsync(db, s.Id, clock.GetUtcNow(), cancellationToken);
-        await SaveAsync(cancellationToken);
+        await using (var transaction = await db.BeginTransactionAsync(cancellationToken))
+        {
+            var s = await LockedAsync(id, cancellationToken);
+            s.Cancel(clock.GetUtcNow());
+            await db.CommunityEvents.Where(e => e.GamingSessionId == id).ExecuteDeleteAsync(cancellationToken);
+            await DiscordSessionPost.QueueAsync(db, s.Id, clock.GetUtcNow(), cancellationToken);
+            await SaveAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         await NotifyAsync(cancellationToken);
         return await GetAsync(id, userId, cancellationToken);
     }
 
     public async Task<SessionDetailDto> SetResultAsync(Guid id, SessionResultRequest request, Guid userId, CancellationToken cancellationToken)
     {
-        var s = await TrackedAsync(id, cancellationToken);
-        s.SetResult(request.Result, request.MvpParticipantId, clock.GetUtcNow());
-        await SaveAsync(cancellationToken);
+        await using (var transaction = await db.BeginTransactionAsync(cancellationToken))
+        {
+            var s = await LockedAsync(id, cancellationToken);
+            s.SetResult(request.Result, request.MvpParticipantId, clock.GetUtcNow());
+            await SaveAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         await NotifyAsync(cancellationToken);
         return await GetAsync(id, userId, cancellationToken);
     }
@@ -201,10 +222,6 @@ public sealed class SessionService(IAppDbContext db, IHubUsers users, ILiveNotif
         return await db.GamingSessions.Include(s => s.Participants).FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
             ?? throw new NotFoundException("This session no longer exists");
     }
-
-    private async Task<GamingSession> TrackedAsync(Guid id, CancellationToken cancellationToken) =>
-        await db.GamingSessions.Include(s => s.Participants).FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
-        ?? throw new NotFoundException("This session no longer exists");
 
     private async Task SaveAsync(CancellationToken cancellationToken)
     {

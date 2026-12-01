@@ -223,6 +223,49 @@ public sealed class SessionsEndpointsTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_edit_waits_for_a_join_in_progress_and_counts_it()
+    {
+        // Review I1: a Discord join holds the session lock while the host lowers max players to the old count.
+        var id = (await Create(Body(max: 4))).GetProperty("id").GetGuid(); // the host plays: 1 joined
+        await JoinAsMember(id, await Member("55", "first"));
+        await JoinAsMember(id, await Member("56", "second"));
+        var fourth = await Member("57", "fourth");
+        using var get = await _client.GetAsync($"/api/sessions/{id}");
+        var etag = get.Headers.ETag!.Tag;
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var holder = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var transaction = await holder.Database.BeginTransactionAsync();
+        await holder.LockSessionAsync(id, CancellationToken.None);
+        var locked = await holder.GamingSessions.Include(x => x.Participants).SingleAsync(x => x.Id == id);
+        locked.Join(fourth, null, ParticipantSources.Discord, Now);
+        await holder.SaveChangesAsync();
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/sessions/{id}") { Content = JsonContent.Create(Body(max: 3)) };
+        request.Headers.TryAddWithoutValidation("If-Match", etag);
+        var edit = _client.SendAsync(request);
+        await Task.Delay(500);
+        await transaction.CommitAsync();
+
+        using var answer = await edit;
+        answer.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await Json(answer)).GetProperty("errors").GetProperty("maxPlayers")[0].GetString().ShouldBe("4 players already joined. Keep at least 4 slots.");
+        (await Db(c => c.GamingSessions.AsNoTracking().SingleAsync(x => x.Id == id))).MaxPlayers.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task A_session_that_started_cannot_be_cancelled()
+    {
+        var id = (await Create(Body(date: "2026-11-29", time: "10:00"))).GetProperty("id").GetGuid();
+        _factory.Clock.Advance(TimeSpan.FromDays(2));
+
+        using var cancel = await _client.PostAsync($"/api/sessions/{id}/cancel", null);
+
+        cancel.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await Json(cancel)).GetProperty("title").GetString().ShouldBe("This session already started.");
+    }
+
+    [Fact]
     public async Task Join_and_leave_answer_the_state_and_update_the_post()
     {
         var id = (await Create(Body(max: 2, addMe: false))).GetProperty("id").GetGuid();
