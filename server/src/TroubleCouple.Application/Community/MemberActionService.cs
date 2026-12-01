@@ -13,7 +13,8 @@ public sealed record TimeoutRequest(int? DurationSec, string? Reason);
 
 public sealed record BanRequest(string? Reason);
 
-public sealed record LinkRequest(Guid DiscordMemberId);
+/// <summary><paramref name="DiscordUserId"/> lets a stale picker learn who holds the account when its row was merged away.</summary>
+public sealed record LinkRequest(Guid DiscordMemberId, string? DiscordUserId = null);
 
 /// <summary><paramref name="Discord"/>: a Discord half was queued, so the toast says "Applied on Twitch and Discord."</summary>
 public sealed record MemberActionResult(MemberDetailDto Member, bool Discord);
@@ -107,8 +108,14 @@ public sealed class MemberActionService(IAppDbContext db, ITwitchApi twitch, Mem
     public async Task<MemberActionResult> LinkAsync(Guid id, LinkRequest request, CancellationToken cancellationToken)
     {
         var member = await db.CommunityMembers.FirstOrDefaultAsync(m => m.Id == id, cancellationToken) ?? throw new NotFoundException("This member no longer exists");
-        var discord = await db.CommunityMembers.FirstOrDefaultAsync(m => m.Id == request.DiscordMemberId, cancellationToken)
-            ?? throw new NotFoundException("This Discord member no longer exists");
+        var discord = await db.CommunityMembers.FirstOrDefaultAsync(m => m.Id == request.DiscordMemberId, cancellationToken);
+        if (discord is null)
+        {
+            var holder = request.DiscordUserId is null ? null
+                : await db.CommunityMembers.AsNoTracking().FirstOrDefaultAsync(m => m.DiscordUserId == request.DiscordUserId, cancellationToken);
+            throw holder is not null ? new ConflictException($"This Discord account is already linked to {holder.Name}.") : new NotFoundException("This Discord member no longer exists");
+        }
+
         if (discord.DiscordUserId is null)
         {
             throw new ConflictException("Pick a Discord member.");
@@ -124,6 +131,8 @@ public sealed class MemberActionService(IAppDbContext db, ITwitchApi twitch, Mem
             throw new ConflictException(member.TwitchUserId is null ? "Only a Twitch member can be linked." : $"{member.Name} is already linked to Discord.");
         }
 
+        // Everything lands together or not at all (a half-done link would scatter notes across rows).
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         await db.ActivityEvents.Where(a => a.MemberId == discord.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.MemberId, member.Id), cancellationToken);
         await db.MemberNotes.Where(n => n.MemberId == discord.Id).ExecuteUpdateAsync(s => s.SetProperty(n => n.MemberId, member.Id), cancellationToken);
         await db.ModerationActions.Where(a => a.MemberId == discord.Id).ExecuteUpdateAsync(s => s.SetProperty(a => a.MemberId, member.Id), cancellationToken);
@@ -134,6 +143,7 @@ public sealed class MemberActionService(IAppDbContext db, ITwitchApi twitch, Mem
         await db.SaveChangesAsync(cancellationToken);
         member.LinkDiscord(discord, LinkSources.Manual);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         await notifier.CommunityChangedAsync(cancellationToken);
         return new MemberActionResult(await members.GetAsync(id, cancellationToken), false);
     }
@@ -146,10 +156,12 @@ public sealed class MemberActionService(IAppDbContext db, ITwitchApi twitch, Mem
             throw new ConflictException("This member is not linked.");
         }
 
+        await using var transaction = await db.BeginTransactionAsync(cancellationToken);
         var discord = member.UnlinkDiscord(clock.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
         db.CommunityMembers.Add(discord);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         await notifier.CommunityChangedAsync(cancellationToken);
         return new MemberActionResult(await members.GetAsync(id, cancellationToken), false);
     }
@@ -157,11 +169,11 @@ public sealed class MemberActionService(IAppDbContext db, ITwitchApi twitch, Mem
     /// <summary>The link picker: Discord-only members, matching the search.</summary>
     public async Task<IReadOnlyList<DiscordPickDto>> DiscordOnlyAsync(string? q, CancellationToken cancellationToken)
     {
-        var query = db.CommunityMembers.AsNoTracking().Where(m => m.TwitchUserId == null && m.DiscordUserId != null);
+        var query = db.CommunityMembers.AsNoTracking().Where(m => m.TwitchUserId == null && m.DiscordUserId != null && m.LeftDiscordAt == null);
         if (!string.IsNullOrWhiteSpace(q))
         {
-            var term = q.Trim().ToLowerInvariant();
-            query = query.Where(m => m.DiscordUsername!.ToLower().Contains(term));
+            var pattern = MemberService.LikePattern(q);
+            query = query.Where(m => EF.Functions.Like(m.DiscordUsername!.ToLower(), pattern, "\\"));
         }
 
         return await query.OrderBy(m => m.DiscordUsername).Take(20).Select(m => new DiscordPickDto(m.Id, m.DiscordUsername!, m.JoinedDiscordAt)).ToListAsync(cancellationToken);

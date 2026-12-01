@@ -75,6 +75,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<CommunityEvent> CommunityEvents => Set<CommunityEvent>();
 
+    public DbSet<Domain.Sessions.GamingSession> GamingSessions => Set<Domain.Sessions.GamingSession>();
+
+    public DbSet<Domain.Sessions.SessionParticipant> SessionParticipants => Set<Domain.Sessions.SessionParticipant>();
+
+    public Task LockSessionAsync(Guid sessionId, CancellationToken cancellationToken) =>
+        Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM gaming_sessions WHERE id = {sessionId} FOR UPDATE", cancellationToken);
+
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -94,4 +101,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
+
+    public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
+        Database.BeginTransactionAsync(cancellationToken);
 }

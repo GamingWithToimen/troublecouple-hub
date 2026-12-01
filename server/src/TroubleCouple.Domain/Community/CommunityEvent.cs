@@ -51,4 +51,19 @@ public sealed class CommunityEvent : Entity, IAuditable
     }
 
     public void SetDiscordEventId(string id) => DiscordScheduledEventId = id;
+
+    /// <summary>The community event that shows a gaming session on the Overview and Community pages.</summary>
+    public static CommunityEvent ForSession(Sessions.GamingSession session, Guid? userId, DateTimeOffset now)
+    {
+        var e = Create(session.Title, CommunityEventTypes.GamingSession, session.StartsAt, userId, now);
+        e.GamingSessionId = session.Id;
+        return e;
+    }
+
+    /// <summary>Keeps a session's event in step when the session is edited.</summary>
+    public void FollowSession(Sessions.GamingSession session)
+    {
+        Name = session.Title;
+        StartsAt = session.StartsAt;
+    }
 }

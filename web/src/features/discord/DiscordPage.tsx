@@ -8,11 +8,14 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { Icon } from "../../components/ui/Icon";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { Skeleton } from "../../components/ui/Skeleton";
+import { useToast } from "../../components/ui/Toast";
+import { useSession } from "../auth/api";
 import { MONTH_LONG } from "../streams/format";
-import { useDiscordChannels, useDiscordConnected, useDiscordRecent, useDiscordRoles, useDiscordServer, type DiscordChannelGroup } from "./api";
+import { useDiscordChannels, useDiscordConnected, useDiscordRecent, useDiscordRoles, useDiscordServer, type DiscordChannelGroup, type DiscordRole } from "./api";
 import { BotCard } from "./BotCard";
 import { ModerationTools } from "./ModerationTools";
 import { NotificationSettings } from "./NotificationSettings";
+import { RoleModal } from "./RoleModal";
 
 /** "9m ago", "2h ago", "3d ago" (prototype ago()). */
 export const ago = (iso: string, now = Date.now()) => {
@@ -119,12 +122,28 @@ const busy = (voice: boolean) => (c: ChannelRow) => (voice ? c.inVoice > 0 : c.m
  * "Channels": the busiest channel on top by default (text by messages today, then voice by people in it), or the
  * server's own order with its categories. Channels where nothing happened today are left out.
  */
+/** localStorage can be blocked (private mode, policies); the choice then lasts for the visit only. */
+const readStored = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const writeStored = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not remembered; the switch still works.
+  }
+};
+
 function ChannelsCard() {
   const { data } = useDiscordChannels(true);
-  const [order, setOrder] = useState<ChannelOrder>(() => (localStorage.getItem("discord.channelOrder") === "server" ? "server" : "active"));
+  const [order, setOrder] = useState<ChannelOrder>(() => (readStored("discord.channelOrder") === "server" ? "server" : "active"));
   const choose = (o: ChannelOrder) => {
     setOrder(o);
-    localStorage.setItem("discord.channelOrder", o);
+    writeStored("discord.channelOrder", o);
   };
   const groups = (data ?? [])
     .map((g) => ({ ...g, channels: g.channels.filter(busy(g.voice)) }))
@@ -225,32 +244,58 @@ function RecentMessages() {
 
 function RolesCard() {
   const { data } = useDiscordRoles(true);
-  const guildId = useDiscordServer(true).data?.guildId;
+  const me = useSession().data;
+  const toast = useToast();
+  const [editing, setEditing] = useState<DiscordRole | "new" | null>(null);
+  // Roles from the hub need discord.write (owner and co-owner always have it).
+  const writer = !!me && (me.user.teamRole !== "moderator" || me.permissions.includes("discord.write"));
   return (
     <Card>
       <CardHeader
         title="Roles"
         action={
-          // Decision D13: no role editor; roles are made in Discord itself.
-          <a className="btn sm ghost" href={`https://discord.com/channels/${guildId ?? ""}`} target="_blank" rel="noreferrer">
-            <Icon name="plus" size="sm" />
-            New role
-          </a>
+          writer && (
+            <Button size="sm" variant="ghost" icon="plus" iconSize="sm" onClick={() => setEditing("new")}>
+              New role
+            </Button>
+          )
         }
       />
       {!data ? (
         <Skeleton style={{ height: 200 }} />
       ) : (
-        data.map((r) => (
-          <div key={r.id} className="role">
-            <i style={{ background: r.color }} />
-            <b>{r.name}</b>
-            {r.syncedWithTwitch && <span className="bd acc">Synced with Twitch</span>}
-            <span className="dim num" style={{ fontSize: 13, minWidth: 44, textAlign: "right" }}>
-              {fmt(r.members)}
-            </span>
-          </div>
-        ))
+        data.map((r) => {
+          const body = (
+            <>
+              <i style={{ background: r.color }} />
+              <b>{r.name}</b>
+              {r.syncedWithTwitch && <span className="bd acc">Synced with Twitch</span>}
+              <span className="dim num" style={{ fontSize: 13, minWidth: 44, textAlign: "right" }}>
+                {fmt(r.members)}
+              </span>
+            </>
+          );
+          // Managed roles (bots, Twitch Subscriber) belong to Discord: shown, not editable.
+          return writer && !r.managed ? (
+            <button key={r.id} type="button" className="role" onClick={() => setEditing(r)}>
+              {body}
+            </button>
+          ) : (
+            <div key={r.id} className="role">
+              {body}
+            </div>
+          );
+        })
+      )}
+      {editing && (
+        <RoleModal
+          role={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onDone={(title, body) => {
+            setEditing(null);
+            toast({ kind: "ok", title, body });
+          }}
+        />
       )}
     </Card>
   );

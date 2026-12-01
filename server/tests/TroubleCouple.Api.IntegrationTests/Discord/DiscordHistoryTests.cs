@@ -182,6 +182,7 @@ public sealed class DiscordHistoryTests(PostgresFixture db) : IAsyncLifetime
         var jobs = _factory.Services.GetRequiredService<DiscordJobs>();
 
         await jobs.EnsureBotAsync(CancellationToken.None);
+        await jobs.StartupWork;
         var startQuery = _factory.Twitch.Calls.Last(c => c.Route == string.Format(History, DiscordSeed.General)).Query;
         await jobs.RefreshNowAsync(CancellationToken.None);
         var refreshQuery = _factory.Twitch.Calls.Last(c => c.Route == string.Format(History, DiscordSeed.General)).Query;
@@ -202,9 +203,51 @@ public sealed class DiscordHistoryTests(PostgresFixture db) : IAsyncLifetime
         Channel(media, HttpStatusCode.OK, Messages("2026-11-28T08:29:00+00:00", "2026-11-20T18:00:00+00:00"));
         QuietChannels(media);
 
-        await _factory.Services.GetRequiredService<DiscordJobs>().EnsureBotAsync(CancellationToken.None);
+        var jobs = _factory.Services.GetRequiredService<DiscordJobs>();
+        await jobs.EnsureBotAsync(CancellationToken.None);
+        await jobs.StartupWork;
 
         (await ChannelCount(media, new DateOnly(2026, 11, 20))).ShouldBe(1);
         (await ChannelCount(media, Today)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_failed_recount_keeps_the_live_counts()
+    {
+        var tracker = _factory.Services.GetRequiredService<DiscordActivityTracker>();
+        tracker.Record(new MessageSeen(DiscordSeed.ModLog, "b", "u1", "pixelpanda_", false, [], "hi", _factory.Clock.GetUtcNow().AddMinutes(-1)), Today);
+        // Not JSON: a failure the recount does not expect.
+        Channel(DiscordSeed.LiveNow, HttpStatusCode.OK, "not json");
+        QuietChannels(DiscordSeed.LiveNow);
+
+        await Should.ThrowAsync<Exception>(() => RecountAsync(1));
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DiscordStatsService>().FlushAsync(CancellationToken.None);
+        }
+
+        (await ChannelCount(DiscordSeed.ModLog, Today)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Restart_returns_before_the_history_recount_finishes()
+    {
+        QuietChannels();
+        var release = new TaskCompletionSource();
+        _factory.Twitch.BeforeAnswer = route => route.EndsWith("/messages", StringComparison.Ordinal) ? release.Task : Task.CompletedTask;
+        var jobs = _factory.Services.GetRequiredService<DiscordJobs>();
+
+        try
+        {
+            var restart = jobs.RestartAsync(CancellationToken.None);
+            (await Task.WhenAny(restart, Task.Delay(TimeSpan.FromSeconds(10)))).ShouldBe(restart);
+            jobs.StartupWork.IsCompleted.ShouldBeFalse();
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        await jobs.StartupWork;
     }
 }

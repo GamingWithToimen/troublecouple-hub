@@ -34,6 +34,13 @@ public sealed class CommunitySyncService(IAppDbContext db, ITwitchApi twitch, ID
                         await CommunityMembers.DiscordAsync(db, m.UserId, m.Username, m.JoinedAt, now, ct);
                     }
 
+                    // Whoever is no longer in the server's member list has left it.
+                    var present = discordMembers.Select(m => m.UserId).ToList();
+                    foreach (var gone in await db.CommunityMembers.Where(m => m.DiscordUserId != null && m.LeftDiscordAt == null && !present.Contains(m.DiscordUserId)).ToListAsync(ct))
+                    {
+                        gone.LeaveDiscord(now);
+                    }
+
                     (added, updated) = Count();
                     await db.SaveChangesAsync(ct);
                 }, cancellationToken);

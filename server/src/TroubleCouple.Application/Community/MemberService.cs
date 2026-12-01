@@ -120,16 +120,29 @@ public sealed class MemberService(IAppDbContext db, IHubUsers users, LiveTracker
 
     private static int Hours(int minutes) => (int)Math.Round(minutes / 60.0, MidpointRounding.AwayFromZero);
 
-    private static IQueryable<CommunityMember> Search(IQueryable<CommunityMember> query, string? q)
+    /// <summary>
+    /// Case-insensitive search as <c>lower(column) LIKE '%term%'</c>, which the trigram indexes on lower(...) serve.
+    /// Members who left the Discord server (Discord-only) are not listed.
+    /// </summary>
+    public static IQueryable<CommunityMember> Search(IQueryable<CommunityMember> query, string? q)
     {
+        query = query.Where(m => m.LeftDiscordAt == null);
         if (string.IsNullOrWhiteSpace(q))
         {
             return query;
         }
 
-        var term = q.Trim().ToLowerInvariant();
-        return query.Where(m => (m.TwitchLogin != null && m.TwitchLogin.ToLower().Contains(term)) || (m.TwitchDisplayName != null && m.TwitchDisplayName.ToLower().Contains(term))
-            || (m.DiscordUsername != null && m.DiscordUsername.ToLower().Contains(term)));
+        var pattern = LikePattern(q);
+        return query.Where(m => (m.TwitchLogin != null && EF.Functions.Like(m.TwitchLogin.ToLower(), pattern, "\\"))
+            || (m.TwitchDisplayName != null && EF.Functions.Like(m.TwitchDisplayName.ToLower(), pattern, "\\"))
+            || (m.DiscordUsername != null && EF.Functions.Like(m.DiscordUsername.ToLower(), pattern, "\\")));
+    }
+
+    /// <summary>"%term%" with % _ and \ taken literally.</summary>
+    public static string LikePattern(string q)
+    {
+        var term = q.Trim().ToLowerInvariant().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
+        return $"%{term}%";
     }
 
     /// <summary>Filters by the derived display role, so each member is in exactly one segment; an unknown role means all.</summary>

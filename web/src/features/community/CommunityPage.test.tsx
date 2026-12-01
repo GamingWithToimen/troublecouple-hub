@@ -165,3 +165,29 @@ test("kpis, activity and events follow the prototype", async () => {
   expect(await screen.findByText("Movie night")).toBeInTheDocument();
   expect(screen.getByText("Discord event")).toBeInTheDocument();
 });
+
+test("an expired hold disappears without a reload", async () => {
+  open("/community", {}, [
+    { id: "old", author: "late_larry", text: "too late", reason: "Spam link", heldAt: "2026-11-28T13:44:00Z", memberId: null },
+    { id: "new", author: "fresh_fran", text: "just now", reason: "Spam link", heldAt: "2026-11-28T13:49:00Z", memberId: null },
+  ]);
+
+  const queue = await screen.findByRole("region", { name: "Moderation" });
+  expect(await within(queue).findByText("fresh_fran")).toBeInTheDocument();
+  expect(within(queue).queryByText("late_larry")).not.toBeInTheDocument();
+});
+
+test("an empty segment without a search explains itself", async () => {
+  open("/community?role=vip", { "GET /api/members": () => jsonResponse(page([])) });
+
+  expect(await screen.findByText("No VIPs yet")).toBeInTheDocument();
+  expect(screen.getByText("People show up here as they follow, subscribe or join the Discord.")).toBeInTheDocument();
+});
+
+test("a moderator without community does not ask for the queue count", async () => {
+  const api = signedIn({ "GET /api/auth/session": () => jsonResponse({ ...SESSION, user: { ...SESSION.user, teamRole: "moderator" }, permissions: ["clips.read"] }) });
+  renderWithProviders(<AppRoutes />, { path: "/", session: { ...SESSION, user: { ...SESSION.user, teamRole: "moderator" }, permissions: ["clips.read"] } });
+
+  await waitFor(() => expect(api.mock.calls.some(([u]) => String(u).startsWith("/api/clips/to-review"))).toBe(true));
+  expect(api.mock.calls.some(([u]) => String(u).startsWith("/api/moderation/queue/count"))).toBe(false);
+});

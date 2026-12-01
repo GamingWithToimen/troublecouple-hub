@@ -16,4 +16,7 @@ public interface ILiveNotifier
 
     /// <summary>Members, activity or the AutoMod queue changed; the Community page and the nav badge refetch.</summary>
     Task CommunityChangedAsync(CancellationToken cancellationToken);
+
+    /// <summary>"sessionsChanged": a session, its players or its waitlist changed.</summary>
+    Task SessionsChangedAsync(CancellationToken cancellationToken);
 }

@@ -63,6 +63,7 @@ public static class DependencyInjection
         services.AddHostedService<DailySnapshotJob>();
         services.AddHostedService<ClipJobs>();
         services.AddHostedService<CommunityJobs>();
+        services.AddHostedService<SessionJobs>();
         services.AddSingleton<DiscordJobs>();
         services.AddHostedService(sp => sp.GetRequiredService<DiscordJobs>());
         services.AddSingleton<IDiscordBotControl>(sp => sp.GetRequiredService<DiscordJobs>());

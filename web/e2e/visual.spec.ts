@@ -3,6 +3,7 @@ import { APP, FULL_PAGE, HIDE_SAMPLE_DATA, MAX_DIFF_RATIO, PROTOTYPE, attach, di
 import { PROTOTYPE_CLIP_PAGE } from "./clips-fixture";
 import { COMMUNITY_API } from "./community-fixture";
 import { DISCORD_API } from "./discord-fixture";
+import { SESSIONS_API } from "./sessions-fixture";
 import { PROTOTYPE_NOW, PROTOTYPE_STREAMS } from "./streams-fixture";
 
 // Phase 1 exit: the design system page and the empty shell match the prototype at 1440, 900 and 390 px.
@@ -145,6 +146,30 @@ test.describe("Community", () => {
       const b = await app.screenshot({ fullPage: true, animations: "disabled" });
       const { ratio, diff } = diffRatio(a, b);
       await attach(testInfo, `community-${width}`, a, b, diff);
+      expect(ratio, `differing pixels: ${(ratio * 100).toFixed(2)} %`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
+    });
+  }
+});
+
+// Phase 9: the Sessions page (Upcoming, with the counts of all three tabs) with the prototype's sample sessions. Left out on
+// both sides: game art (drawn from each side's own ids), the avatars' initials colours, relative times ("Starts in",
+// "Today"/"Tomorrow" on the cards) and what the hub adds (data-added).
+test.describe("Sessions", () => {
+  for (const width of WIDTHS) {
+    test(`matches the prototype at ${width}px`, async ({ browser }, testInfo) => {
+      const css = `${HIDE_SAMPLE_DATA} ${FULL_PAGE} .view .th svg, .view .th img { visibility: hidden !important; } .me .who { display: none !important; }
+        .view .av, .view .hb2 > .dim, .view .hb2 .meta span:last-child, .view .gcard .gb .meta span:first-child, .view .gfoot > .dim { visibility: hidden !important; } [data-added] { display: none !important; }`;
+      const options = { viewport: { width, height: 900 }, timezoneId: "Europe/Amsterdam" };
+      const proto = await browser.newPage(options);
+      const app = await browser.newPage(options);
+      await app.clock.setFixedTime(PROTOTYPE_NOW);
+      await prepare(proto, `${PROTOTYPE}#sessions`, css);
+      await prepare(app, `${APP}/sessions`, css, SESSIONS_API);
+
+      const a = await proto.screenshot({ fullPage: true, animations: "disabled" });
+      const b = await app.screenshot({ fullPage: true, animations: "disabled" });
+      const { ratio, diff } = diffRatio(a, b);
+      await attach(testInfo, `sessions-${width}`, a, b, diff);
       expect(ratio, `differing pixels: ${(ratio * 100).toFixed(2)} %`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
     });
   }

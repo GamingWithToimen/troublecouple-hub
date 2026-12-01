@@ -190,6 +190,20 @@ public sealed class DiscordNotificationTests(PostgresFixture db) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task Notification_settings_name_the_session_channel()
+    {
+        await Db(async c =>
+        {
+            (await c.DiscordNotificationSettings.SingleAsync()).FillChannels(null, null, null, null, null, DiscordSeed.General);
+            return await c.SaveChangesAsync();
+        });
+
+        var settings = await _client.GetFromJsonAsync<JsonElement>(new Uri("/api/discord/notifications", UriKind.Relative));
+
+        settings.GetProperty("sessionChannelId").GetString().ShouldBe(DiscordSeed.General);
+    }
+
+    [Fact]
     public async Task Send_test_posts_the_unsaved_template_in_mod_log()
     {
         var response = await _client.PostAsJsonAsync(new Uri("/api/discord/notifications/test", UriKind.Relative), new { template = "Test for {streamer}: {title}" });

@@ -220,6 +220,7 @@ export function StreamsPage() {
               month={month - 1}
               today={today}
               streams={calendar.data?.streams}
+              sessions={calendar.data?.sessions}
               selectedId={selected?.id}
               onSelect={select}
               onPlanDay={onPlanDay}

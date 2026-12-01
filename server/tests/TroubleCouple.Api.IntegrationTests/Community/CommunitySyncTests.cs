@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -107,5 +108,43 @@ public sealed class CommunitySyncTests(PostgresFixture db) : IAsyncLifetime
         m.DiscordUsername.ShouldBe("nightowl");
         m.DisplayRole.ShouldBe(MemberRoles.Discord);
         m.JoinedDiscordAt.ShouldBe(new DateTimeOffset(2026, 11, 27, 10, 0, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task Unsubscribing_clears_sub_months()
+    {
+        await Db(async c =>
+        {
+            var m = CommunityMember.FromTwitch("1", "pixelpanda_", "pixelpanda_", _factory.Clock.GetUtcNow());
+            m.SetSubscription(true, "1000", 14);
+            c.CommunityMembers.Add(m);
+            return await c.SaveChangesAsync();
+        });
+        CommunitySeed.EmptyLists(_factory);
+
+        await SyncAsync();
+
+        var row = (await Members()).Single();
+        (row.IsSubscriber, row.SubMonths).ShouldBe((false, 0));
+    }
+
+    [Fact]
+    public async Task Discord_members_who_left_are_hidden()
+    {
+        await DiscordSeed.ConnectAsync(_factory);
+        CommunitySeed.EmptyLists(_factory);
+        _factory.Twitch.On(CommunitySeed.DiscordMembers, HttpStatusCode.OK,
+            """[{"user":{"id":"555","username":"nightowl"},"joined_at":"2026-11-27T10:00:00+00:00"},{"user":{"id":"556","username":"leaver"},"joined_at":"2026-11-27T10:00:00+00:00"}]""");
+        await SyncAsync();
+        _factory.Twitch.On(CommunitySeed.DiscordMembers, HttpStatusCode.OK, """[{"user":{"id":"555","username":"nightowl"},"joined_at":"2026-11-27T10:00:00+00:00"}]""");
+
+        await SyncAsync();
+
+        (await Db(c => c.CommunityMembers.AsNoTracking().SingleAsync(m => m.DiscordUserId == "556"))).LeftDiscordAt.ShouldNotBeNull();
+        using var client = await _factory.CreateSignedInClientAsync();
+        var page = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/members");
+        page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString()).ShouldBe(["nightowl"]);
+        var pick = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/members/discord");
+        pick.EnumerateArray().Select(i => i.GetProperty("name").GetString()).ShouldBe(["nightowl"]);
     }
 }

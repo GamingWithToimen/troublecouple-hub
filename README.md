@@ -88,6 +88,7 @@ Without the keys the hub runs normally and TC Bot stays offline. What TC Bot doe
 
 - **Go-live alert** in the go-live channel (default #live-now) with the chosen mention; once per stream.
 - **Schedule post** in #stream-schedule: one message with the next 7 days, edited when the schedule changes. Turn it off under Stream notifications if you keep your own schedule message there.
+- **Discord roles from the hub**: on the Discord page, **New role**, or click a role to change its name, color, "show separately" and "@mention" settings, or delete it. Roles are created without permissions; managed roles and roles above TC Bot's own are left alone.
 - **Clip feed** in #stream-clips when a clip is set to Published (D32), the 1,000-view alert, and **Share to Discord** from the clip preview.
 - **Raid alert** when you raid another channel (off by default), **welcome messages** in #new-peeps.
 - **Announcements** from the Create menu or the Overview (10 a minute at most).
@@ -105,6 +106,10 @@ The Community page (Phase 8, ADR-014) puts everyone who follows, subscribes, cha
 - **Recent activity**: follows, subs, gifts, raids and Discord joins, live.
 - **Community events**: **Create event** (or Create → Create community event). A Discord event also becomes a scheduled event on the Discord server.
 - **Export list** downloads the filtered member list as CSV.
+
+## Gaming sessions
+
+Plan sessions with the community on **Gaming Sessions** (Phase 9, ADR-015): **Schedule session** (or Create → Plan a gaming session) posts the session in #looking-for-group with **Join** and **Leave** buttons. A community member joins from Discord and shows up in the hub at once; team members join in the hub. A full session has a waitlist that promotes itself and DMs the promoted player, and everyone joined gets a reminder 30 minutes before start. Hosts edit or cancel a session from its detail, and add the result and MVP once it has been played. Sessions also show on the stream calendar.
 
 ## Database
 

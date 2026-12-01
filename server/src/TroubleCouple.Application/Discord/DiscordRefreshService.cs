@@ -14,6 +14,7 @@ public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord,
     public const string ClipChannel = "stream-clips";
     public const string WelcomeChannel = "new-peeps";
     public const string LogChannel = "mod-log";
+    public const string SessionChannel = "looking-for-group";
     public const string PingRole = "Stream Pings";
 
     public async Task RefreshAsync(string guildId, CancellationToken cancellationToken)
@@ -73,6 +74,8 @@ public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord,
             row.Color = r.Color;
             row.Position = r.Position;
             row.Managed = r.Managed;
+            row.Hoist = r.Hoist;
+            row.Mentionable = r.Mentionable;
             row.SyncedWithTwitch = r.Managed && r.Name.Contains("Twitch", StringComparison.OrdinalIgnoreCase);
             if (counts is not null)
             {
@@ -107,7 +110,7 @@ public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord,
         var channels = await db.DiscordChannels.AsNoTracking().Where(c => c.Type != DiscordChannelTypes.Category && c.Type != DiscordChannelTypes.Voice).ToListAsync(cancellationToken);
         string? Find(string name) => channels.FirstOrDefault(c => Plain(c.Name) == name)?.ChannelId;
         var settings = await db.DiscordNotificationSettings.SingleAsync(cancellationToken);
-        settings.FillChannels(Find(GoLiveChannel), Find(ScheduleChannel), Find(ClipChannel), Find(WelcomeChannel), Find(LogChannel));
+        settings.FillChannels(Find(GoLiveChannel), Find(ScheduleChannel), Find(ClipChannel), Find(WelcomeChannel), Find(LogChannel), Find(SessionChannel));
         if (includeMention && settings.Mention == DiscordMention.None)
         {
             var roles = await db.DiscordRoles.AsNoTracking().Select(r => new { r.RoleId, r.Name }).ToListAsync(cancellationToken);

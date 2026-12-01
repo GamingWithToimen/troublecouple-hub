@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using TroubleCouple.Application.Community;
 using TroubleCouple.Domain.Clips;
 using TroubleCouple.Domain.Community;
 using TroubleCouple.Infrastructure.Persistence;
@@ -223,5 +224,18 @@ public sealed class MembersEndpointsTests(PostgresFixture db) : IAsyncLifetime
         body.ShouldContain("'@sum");
         body.ShouldContain("'-2+3");
         body.Split("\r\n").Skip(1).ShouldAllBe(line => line.Length == 0 || !"=+-@".Contains(line[0]));
+    }
+
+    [Fact]
+    public async Task A_percent_sign_is_searched_literally()
+    {
+        await Add("1", "100%_real");
+        await Add("2", "a_b");
+        await Add("3", "axb");
+
+        Names(await Get("/api/members?q=%25")).ShouldBe(["100%_real"]);
+        Names(await Get("/api/members?q=a_b")).ShouldBe(["a_b"]);
+        // The search is a LIKE on lower(...), which the trigram indexes on lower(...) serve.
+        MemberService.Search(new[] { CommunityMember.FromTwitch("1", "x", "x", Now) }.AsQueryable(), "x").Expression.ToString().ShouldContain("Like");
     }
 }

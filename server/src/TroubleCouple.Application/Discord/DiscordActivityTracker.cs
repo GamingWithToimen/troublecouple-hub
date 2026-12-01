@@ -54,7 +54,12 @@ public sealed class DiscordActivityTracker
             switch (e)
             {
                 case MessageSeen m:
-                    _messages[(day, m.ChannelId)] = _messages.GetValueOrDefault((day, m.ChannelId)) + 1;
+                    // A message sent before the last recount's cutoff is already in Discord's history count.
+                    if (m.At >= _recountedUntil)
+                    {
+                        _messages[(day, m.ChannelId)] = _messages.GetValueOrDefault((day, m.ChannelId)) + 1;
+                    }
+
                     _recent.AddFirst(new RecentMessage(m.AuthorName, m.IsBot, m.ChannelId, string.IsNullOrWhiteSpace(m.Content) ? "posted an image" : m.Content, m.At));
                     while (_recent.Count > RecentCount)
                     {
@@ -113,7 +118,7 @@ public sealed class DiscordActivityTracker
     }
 
     /// <summary>Takes the not yet saved message counts of these days (a history recount replaces them).</summary>
-    public IReadOnlyDictionary<(DateOnly Day, string Channel), int> TakeMessages(DateOnly from, DateOnly to)
+    public IReadOnlyDictionary<(DateOnly Day, string Channel), int> TakeMessages(DateOnly from, DateOnly to, DateTimeOffset cutoff)
     {
         lock (_gate)
         {
@@ -123,9 +128,32 @@ public sealed class DiscordActivityTracker
                 _messages.Remove(key);
             }
 
+            _previousRecountedUntil = _recountedUntil;
+            if (cutoff > _recountedUntil)
+            {
+                _recountedUntil = cutoff;
+            }
+
             return taken;
         }
     }
+
+    /// <summary>A recount that failed gives its taken counts back and forgets its cutoff, so nothing is lost.</summary>
+    public void RestoreMessages(IReadOnlyDictionary<(DateOnly Day, string Channel), int> taken)
+    {
+        lock (_gate)
+        {
+            foreach (var (key, n) in taken)
+            {
+                _messages[key] = _messages.GetValueOrDefault(key) + n;
+            }
+
+            _recountedUntil = _previousRecountedUntil;
+        }
+    }
+
+    private DateTimeOffset _recountedUntil = DateTimeOffset.MinValue;
+    private DateTimeOffset _previousRecountedUntil = DateTimeOffset.MinValue;
 
     /// <summary>Puts counts back when a flush failed, so nothing is lost.</summary>
     public void Restore(DiscordCounters counters)

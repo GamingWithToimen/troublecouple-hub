@@ -18,7 +18,7 @@ public sealed record DiscordOptionDto(string Id, string Name);
 public sealed record DiscordNotificationsDto(
     bool OnGoLive, bool OnScheduleChange, bool OnClipViews, bool OnRaid, string? GoLiveChannelId, string Mention, string Template, string WelcomeTemplate,
     string? LogChannelId, IReadOnlyList<DiscordOptionDto> Channels, IReadOnlyList<DiscordOptionDto> Roles,
-    string? ScheduleChannelId = null, string? ClipChannelId = null, string? WelcomeChannelId = null);
+    string? ScheduleChannelId = null, string? ClipChannelId = null, string? WelcomeChannelId = null, string? SessionChannelId = null);
 
 /// <summary>Every channel can be chosen (review I7); the defaults come from the B6 names.</summary>
 public sealed record DiscordNotificationsRequest(
@@ -49,7 +49,7 @@ public sealed class DiscordNotificationService(IAppDbContext db, IMediaStore med
             .OrderByDescending(r => r.Position).Select(r => new DiscordOptionDto(r.RoleId, r.Name)).ToListAsync(cancellationToken);
         return new DiscordNotificationsDto(
             s.OnGoLive, s.OnScheduleChange, s.OnClipViews, s.OnRaid, s.GoLiveChannelId, s.Mention, s.Template, s.WelcomeTemplate, s.LogChannelId, channels, roles,
-            s.ScheduleChannelId, s.ClipChannelId, s.WelcomeChannelId);
+            s.ScheduleChannelId, s.ClipChannelId, s.WelcomeChannelId, s.SessionChannelId);
     }
 
     public async Task<DiscordNotificationsDto> SaveAsync(DiscordNotificationsRequest r, Guid userId, CancellationToken cancellationToken)

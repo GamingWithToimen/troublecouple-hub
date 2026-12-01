@@ -8,7 +8,10 @@ public sealed record DiscordGuildInfo(
 /// <summary>Type uses the hub's names (<see cref="DiscordChannelTypes"/>); threads, forums and DMs are left out.</summary>
 public sealed record DiscordChannelInfo(string Id, string Name, string Type, string? ParentId, int Position);
 
-public sealed record DiscordRoleInfo(string Id, string Name, int Color, int Position, bool Managed);
+public sealed record DiscordRoleInfo(string Id, string Name, int Color, int Position, bool Managed, bool Hoist = false, bool Mentionable = false);
+
+/// <summary>A role as the hub creates or edits it; new roles never get permissions.</summary>
+public sealed record DiscordRoleChange(string Name, int Color, bool Hoist, bool Mentionable);
 
 /// <summary>A server member; <paramref name="DisplayName"/> is the nickname, else the global name, else the username.</summary>
 public sealed record DiscordMemberInfo(string UserId, string Username, string DisplayName, DateTimeOffset? JoinedAt, bool IsBot);
@@ -24,7 +27,16 @@ public sealed record DiscordEmbed(string? Title, string? Description, string? Ur
 public sealed record DiscordAttachment(string FileName, Func<Stream> Open);
 
 /// <param name="Nonce">At most 25 characters; with it Discord refuses a second post of the same message (a retry after a lost answer).</param>
-public sealed record DiscordOutgoingMessage(string Content, DiscordEmbed? Embed, DiscordMention Mention, DiscordAttachment? File = null, string? Nonce = null);
+/// <summary>
+/// A bot message. <paramref name="Buttons"/> null leaves components alone on an edit; an empty list removes them.
+/// <paramref name="ReplyToMessageId"/> makes it a reply (the session reminder).
+/// </summary>
+public sealed record DiscordOutgoingMessage(
+    string Content, DiscordEmbed? Embed, DiscordMention Mention, DiscordAttachment? File = null, string? Nonce = null,
+    IReadOnlyList<DiscordButton>? Buttons = null, string? ReplyToMessageId = null);
+
+/// <summary>A message button: primary (blurple) or secondary (grey), answered through the gateway's INTERACTION_CREATE.</summary>
+public sealed record DiscordButton(string CustomId, string Label, bool Primary);
 
 /// <summary>An AutoMod rule as the hub creates it (integrations.md §2.4).</summary>
 public sealed record DiscordAutoModRule(
@@ -57,6 +69,17 @@ public interface IDiscordApi
 
     Task UnbanMemberAsync(string guildId, string userId, CancellationToken cancellationToken);
 
+    /// <summary>Creates a role without permissions (<c>permissions: "0"</c>).</summary>
+    Task<DiscordRoleInfo> CreateRoleAsync(string guildId, DiscordRoleChange role, CancellationToken cancellationToken);
+
+    /// <summary>Changes name, color, hoist and mentionable; never permissions.</summary>
+    Task<DiscordRoleInfo> EditRoleAsync(string guildId, string roleId, DiscordRoleChange role, CancellationToken cancellationToken);
+
+    Task DeleteRoleAsync(string guildId, string roleId, CancellationToken cancellationToken);
+
+    /// <summary>The role ids TC Bot itself has on the server.</summary>
+    Task<IReadOnlyList<string>> GetBotRoleIdsAsync(string guildId, CancellationToken cancellationToken);
+
     Task AddMemberRoleAsync(string guildId, string userId, string roleId, CancellationToken cancellationToken);
 
     Task RemoveMemberRoleAsync(string guildId, string userId, string roleId, CancellationToken cancellationToken);
@@ -69,6 +92,12 @@ public interface IDiscordApi
     Task EditMessageAsync(string channelId, string messageId, DiscordOutgoingMessage message, CancellationToken cancellationToken);
 
     Task DeleteMessageAsync(string channelId, string messageId, CancellationToken cancellationToken);
+
+    /// <summary>Answers a button click within Discord's 3 seconds: an ephemeral message only the clicker sees, pinging nobody.</summary>
+    Task RespondToInteractionAsync(string interactionId, string token, string text, CancellationToken cancellationToken);
+
+    /// <summary>Opens a DM channel and posts to it. Closed DMs (403, code 50007) throw <see cref="DiscordApiException"/>.</summary>
+    Task SendDirectMessageAsync(string userId, string text, CancellationToken cancellationToken);
 
     Task LeaveGuildAsync(string guildId, CancellationToken cancellationToken);
 

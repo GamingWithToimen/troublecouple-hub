@@ -38,6 +38,10 @@ export function applyRealtime(client: QueryClient, message: string, payload?: un
     case "communityChanged":
       void client.invalidateQueries({ queryKey: ["community"] });
       break;
+    case "sessionsChanged":
+      void client.invalidateQueries({ queryKey: ["sessions"] });
+      void client.invalidateQueries({ queryKey: ["streams"] });
+      break;
   }
 }
 
@@ -50,7 +54,7 @@ export function connectRealtime(client: QueryClient, onMessage?: (message: strin
     .configureLogging(LogLevel.Warning)
     .build();
 
-  for (const message of ["liveStatusChanged", "liveStats", "syncStatusChanged", "clipsChanged", "communityChanged"]) {
+  for (const message of ["liveStatusChanged", "liveStats", "syncStatusChanged", "clipsChanged", "communityChanged", "sessionsChanged"]) {
     connection.on(message, (payload?: unknown) => {
       applyRealtime(client, message, payload);
       onMessage?.(message, payload);
@@ -60,6 +64,7 @@ export function connectRealtime(client: QueryClient, onMessage?: (message: strin
   connection.onreconnected(() => {
     applyRealtime(client, "liveStatusChanged");
     applyRealtime(client, "communityChanged");
+    applyRealtime(client, "sessionsChanged");
   });
 
   let stopped = false;

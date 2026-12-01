@@ -37,7 +37,7 @@ public sealed partial class GlobalExceptionHandler(IProblemDetailsService proble
         var (status, type) = exception switch
         {
             NotFoundException => (StatusCodes.Status404NotFound, "/errors/not-found"),
-            ConflictException => (StatusCodes.Status409Conflict, "/errors/conflict"),
+            ConflictException or TroubleCouple.Domain.Common.DomainConflictException => (StatusCodes.Status409Conflict, "/errors/conflict"),
             PreconditionFailedException => (StatusCodes.Status412PreconditionFailed, "/errors/changed"),
             _ => (0, string.Empty),
         };

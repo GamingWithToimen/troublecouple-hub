@@ -42,6 +42,9 @@ public sealed class CommunityMember : Entity, IAuditable
 
     public DateTimeOffset? JoinedDiscordAt { get; private set; }
 
+    /// <summary>Set when a Discord-only member is no longer in the server; such members are hidden from the lists.</summary>
+    public DateTimeOffset? LeftDiscordAt { get; private set; }
+
     public int ChatMessageCount { get; private set; }
 
     /// <summary>When the member first chatted (the "new this month" chatters KPI).</summary>
@@ -97,6 +100,25 @@ public sealed class CommunityMember : Entity, IAuditable
     {
         DiscordUsername = username;
         JoinedDiscordAt = joinedAt ?? JoinedDiscordAt;
+        LeftDiscordAt = null;
+    }
+
+    /// <summary>
+    /// No longer in the server: a Discord-only member is hidden (kept for notes and history); a linked member only loses
+    /// the Discord half.
+    /// </summary>
+    public void LeaveDiscord(DateTimeOffset now)
+    {
+        if (TwitchUserId is null)
+        {
+            LeftDiscordAt ??= now;
+            return;
+        }
+
+        DiscordUserId = null;
+        DiscordUsername = null;
+        JoinedDiscordAt = null;
+        LinkSource = null;
     }
 
     public void SetFollowed(DateTimeOffset? at) => FollowedAt = at;
@@ -105,7 +127,7 @@ public sealed class CommunityMember : Entity, IAuditable
     {
         IsSubscriber = isSubscriber;
         SubTier = isSubscriber ? tier : null;
-        SubMonths = Math.Max(SubMonths, Math.Max(0, months));
+        SubMonths = isSubscriber ? Math.Max(SubMonths, Math.Max(0, months)) : 0;
     }
 
     public void SetVip(bool value) => IsVip = value;

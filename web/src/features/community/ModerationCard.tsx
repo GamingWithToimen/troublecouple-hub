@@ -4,12 +4,19 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../lib/api/client";
 import { thousands } from "../../lib/format";
-import { useModerationSummary, useQueue, useResolveQueue, type QueueItem } from "./api";
+import { useEffect, useState } from "react";
+import { HOLD_MINUTES, useModerationSummary, useQueue, useResolveQueue, type QueueItem } from "./api";
 
 /** Moderation tiles and the AutoMod review queue (prototype modQueue). */
 export function ModerationCard() {
   const tiles = useModerationSummary().data;
-  const queue = useQueue().data ?? [];
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  // A hold Twitch already dropped leaves the list without waiting for the server.
+  const queue = (useQueue().data ?? []).filter((q) => now - Date.parse(q.heldAt) < HOLD_MINUTES * 6e4);
   const resolve = useResolveQueue();
   const toast = useToast();
   const decide = (item: QueueItem, action: "allow" | "deny") =>

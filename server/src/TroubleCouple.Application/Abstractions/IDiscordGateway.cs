@@ -18,7 +18,18 @@ public sealed record MessageSeen(
     public bool AuthorCanModerate { get; init; }
 }
 
-public sealed record MemberJoined(string UserId, string Name, DateTimeOffset At) : DiscordGatewayEvent(At);
+public sealed record MemberJoined(string UserId, string Name, DateTimeOffset At) : DiscordGatewayEvent(At)
+{
+    /// <summary>The account's username, the value the member sync stores; <see cref="Name"/> is the display name.</summary>
+    public string? Username { get; init; }
+}
+
+/// <summary>
+/// A message button was clicked (INTERACTION_CREATE). Answered over REST with <see cref="IDiscordApi.RespondToInteractionAsync"/>
+/// within 3 seconds; the gateway never acknowledges it by itself.
+/// </summary>
+public sealed record ButtonPressed(
+    string InteractionId, string Token, string CustomId, string UserId, string Username, IReadOnlyList<string> RoleIds, DateTimeOffset At) : DiscordGatewayEvent(At);
 
 public sealed record MemberLeft(string UserId, DateTimeOffset At) : DiscordGatewayEvent(At);
 

@@ -60,6 +60,12 @@ public static class DependencyInjection
         services.AddScoped<Community.CommunitySummaryService>();
         services.AddScoped<Community.CommunityEventService>();
         services.AddScoped<IOutboxHandler, Community.DiscordScheduledEventHandler>();
+        services.AddScoped<Sessions.SessionService>();
+        services.AddScoped<IOutboxHandler, Sessions.DiscordSessionPostHandler>();
+        services.AddScoped<Sessions.SessionNotifications>();
+        services.AddScoped<Sessions.SessionInteractionHandler>();
+        services.AddScoped<IOutboxHandler, Sessions.SessionDmHandler>();
+        services.AddScoped<IOutboxHandler, Sessions.SessionReminderHandler>();
         services.AddScoped<Discord.DiscordService>();
         services.AddScoped<Discord.DiscordNotificationService>();
         services.AddScoped<IOutboxHandler, Discord.DiscordScheduleHandler>();

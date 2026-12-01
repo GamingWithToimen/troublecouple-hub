@@ -263,13 +263,13 @@ Display role (Moderator > VIP > Subscriber > Follower, Banned overrides; Discord
 | audience | text (`everyone`, `discord_members`, `subscribers`, `vips_and_mods`) | |
 | notes | text ≤ 500 | |
 | status | text (`scheduled`, `cancelled`, `completed`) | Open/soon/full are computed |
-| result_text | text, nullable | Past sessions table (decision D12) |
-| mvp_member_id | uuid FK, nullable | |
-| discord_message_id | text, nullable | Post in #game-night with Join buttons |
-| reminder_sent_at | timestamptz, nullable | |
-| xmin | concurrency token | |
+| result_text | text ≤ 200, nullable | Past sessions table (decision D12) |
+| mvp_participant_id | uuid FK → session_participants, nullable | A player of this session (a Discord member or a hub user) |
+| discord_message_id | text, nullable | Post in the session channel (#looking-for-group) with Join buttons |
+| reminder_sent_at | timestamptz, nullable | Set once, 30 minutes before start |
+| revision | int | The `ETag`; bumped by edit, cancel and result (xmin would also move when the outbox stores the post id) |
 
-**session_participants**: `session_id` FK, `member_id` FK → community_members, `status` (`joined`, `waitlisted`), `waitlist_position` int nullable, `joined_at`, `source` (`hub`, `discord`). PK (session_id, member_id). Capacity is enforced in the Domain inside a transaction that locks the session row (`SELECT … FOR UPDATE`), so two simultaneous joins cannot overfill it.
+**session_participants**: `id` uuid PK (made in the Domain), `session_id` FK, `member_id` FK → community_members nullable, `user_id` FK → users nullable, `status` (`joined`, `waitlisted`), `waitlist_position` int nullable, `joined_at`, `source` (`hub`, `discord`). A check makes exactly one of `member_id` / `user_id` set: a community member joins from Discord, a team member joins in the hub as a hub user (the channel's own account is never a community member). Unique (session_id, member_id) and (session_id, user_id), each filtered to non-null. Capacity is enforced in the Domain inside a transaction that locks the session row (`SELECT … FOR UPDATE`), so two simultaneous joins cannot overfill it.
 
 **community_events**: `id`, `name` 1–80, `type` (`discord_event`, `stream_event`, `gaming_session`), `starts_at`, `stream_id` FK nullable, `gaming_session_id` FK nullable, `discord_scheduled_event_id` text nullable, `created_by_user_id`. "Upcoming community events" on the Overview reads this table.
 
@@ -279,7 +279,7 @@ Display role (Moderator > VIP > Subscriber > Follower, Banned overrides; Discord
 
 **discord_channels**: `channel_id` PK text, `name`, `type` (`text`, `voice`, `announcement`, `stage`, `category`), `parent_category`, `position`, `voice_member_count` (live, from voice states), `updated_at`.
 
-**discord_roles**: `role_id` PK text, `name`, `color`, `member_count`, `position`, `managed` bool, `synced_with_twitch` bool.
+**discord_roles**: `role_id` PK text, `name`, `color`, `member_count`, `position`, `managed` bool, `hoist` bool, `mentionable` bool, `synced_with_twitch` bool.
 
 **discord_notification_settings** (1 row): `on_go_live`, `on_schedule_change`, `on_clip_views`, `on_raid` bools; one channel per feature: `go_live_channel_id`, `schedule_channel_id`, `clip_channel_id`, `welcome_channel_id`, `log_channel_id` (bot tests, bot log, AutoMod alerts); `mention` (`role:<id>`, `everyone`, `none`), `template` ≤ 2,000, `welcome_template` ≤ 2,000 (D13, variable `{member}`), `schedule_message_id` (the one #stream-schedule post the bot edits). Ids of channels or roles that disappear from the server are cleared by the next refresh.
 

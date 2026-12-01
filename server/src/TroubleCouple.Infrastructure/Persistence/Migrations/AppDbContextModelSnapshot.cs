@@ -502,6 +502,9 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedByUserId")
                         .HasDatabaseName("ix_community_events_created_by_user_id");
 
+                    b.HasIndex("GamingSessionId")
+                        .HasDatabaseName("ix_community_events_gaming_session_id");
+
                     b.HasIndex("StartsAt")
                         .HasDatabaseName("ix_community_events_starts_at");
 
@@ -579,6 +582,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
 
+                    b.Property<DateTimeOffset?>("LeftDiscordAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("left_discord_at");
+
                     b.Property<string>("LinkSource")
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)")
@@ -623,21 +630,9 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_community_members_discord_user_id");
 
-                    b.HasIndex("DiscordUsername")
-                        .HasDatabaseName("ix_community_members_discord_username");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("DiscordUsername"), "gin");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("DiscordUsername"), new[] { "gin_trgm_ops" });
-
                     b.HasIndex("LastSeenAt")
                         .IsDescending()
                         .HasDatabaseName("ix_community_members_last_seen_at");
-
-                    b.HasIndex("TwitchLogin")
-                        .HasDatabaseName("ix_community_members_twitch_login");
-
-                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TwitchLogin"), "gin");
-                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("TwitchLogin"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex("TwitchUserId")
                         .IsUnique()
@@ -1252,6 +1247,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("schedule_message_id");
 
+                    b.Property<string>("SessionChannelId")
+                        .HasColumnType("text")
+                        .HasColumnName("session_channel_id");
+
                     b.Property<string>("Template")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -1305,6 +1304,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("color");
 
+                    b.Property<bool>("Hoist")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hoist");
+
                     b.Property<bool>("Managed")
                         .HasColumnType("boolean")
                         .HasColumnName("managed");
@@ -1312,6 +1315,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                     b.Property<int>("MemberCount")
                         .HasColumnType("integer")
                         .HasColumnName("member_count");
+
+                    b.Property<bool>("Mentionable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mentionable");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1480,6 +1487,194 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                     b.ToTable("outbox_messages", null, t =>
                         {
                             t.HasCheckConstraint("ck_outbox_messages_status", "status IN ('pending', 'processing', 'succeeded', 'failed')");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Sessions.GamingSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("audience");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DiscordMessageId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("discord_message_id");
+
+                    b.Property<Guid>("HostUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("host_user_id");
+
+                    b.Property<int>("MaxPlayers")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_players");
+
+                    b.Property<Guid?>("MvpParticipantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mvp_participant_id");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("platform");
+
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminder_sent_at");
+
+                    b.Property<string>("ResultText")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("result_text");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("VoiceChannelId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("voice_channel_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gaming_sessions");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_gaming_sessions_category_id");
+
+                    b.HasIndex("HostUserId")
+                        .HasDatabaseName("ix_gaming_sessions_host_user_id");
+
+                    b.HasIndex("StartsAt")
+                        .HasDatabaseName("ix_gaming_sessions_starts_at");
+
+                    b.ToTable("gaming_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_gaming_sessions_audience", "audience IN ('everyone', 'discord_members', 'subscribers', 'vips_and_mods')");
+
+                            t.HasCheckConstraint("ck_gaming_sessions_max_players", "max_players BETWEEN 2 AND 32");
+
+                            t.HasCheckConstraint("ck_gaming_sessions_platform", "platform IN ('pc', 'cross_play', 'playstation', 'xbox', 'switch', 'browser')");
+
+                            t.HasCheckConstraint("ck_gaming_sessions_status", "status IN ('scheduled', 'cancelled', 'completed')");
+
+                            t.HasCheckConstraint("ck_gaming_sessions_title", "char_length(title) BETWEEN 1 AND 80");
+                        });
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Sessions.SessionParticipant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int?>("WaitlistPosition")
+                        .HasColumnType("integer")
+                        .HasColumnName("waitlist_position");
+
+                    b.HasKey("Id")
+                        .HasName("pk_session_participants");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_session_participants_member_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_session_participants_user_id");
+
+                    b.HasIndex("SessionId", "MemberId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_session_participants_session_id_member_id")
+                        .HasFilter("member_id IS NOT NULL");
+
+                    b.HasIndex("SessionId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_session_participants_session_id_user_id")
+                        .HasFilter("user_id IS NOT NULL");
+
+                    b.ToTable("session_participants", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_session_participants_source", "source IN ('hub', 'discord')");
+
+                            t.HasCheckConstraint("ck_session_participants_status", "status IN ('joined', 'waitlisted')");
+
+                            t.HasCheckConstraint("ck_session_participants_waitlist", "(status = 'waitlisted') = (waitlist_position IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_session_participants_who", "(member_id IS NULL) <> (user_id IS NULL)");
                         });
                 });
 
@@ -2191,6 +2386,12 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_community_events_users_created_by_user_id");
 
+                    b.HasOne("TroubleCouple.Domain.Sessions.GamingSession", null)
+                        .WithMany()
+                        .HasForeignKey("GamingSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_community_events_gaming_sessions_gaming_session_id");
+
                     b.HasOne("TroubleCouple.Domain.Streams.Broadcast", null)
                         .WithMany()
                         .HasForeignKey("StreamId")
@@ -2253,6 +2454,45 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_integrations_users_connected_by_user_id");
                 });
 
+            modelBuilder.Entity("TroubleCouple.Domain.Sessions.GamingSession", b =>
+                {
+                    b.HasOne("TroubleCouple.Domain.Streams.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gaming_sessions_categories_category_id");
+
+                    b.HasOne("TroubleCouple.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("HostUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gaming_sessions_users_host_user_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Sessions.SessionParticipant", b =>
+                {
+                    b.HasOne("TroubleCouple.Domain.Community.CommunityMember", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_session_participants_community_members_member_id");
+
+                    b.HasOne("TroubleCouple.Domain.Sessions.GamingSession", null)
+                        .WithMany("Participants")
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_session_participants_gaming_sessions_session_id");
+
+                    b.HasOne("TroubleCouple.Infrastructure.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_session_participants_users_user_id");
+                });
+
             modelBuilder.Entity("TroubleCouple.Domain.Streams.Broadcast", b =>
                 {
                     b.HasOne("TroubleCouple.Domain.Streams.Category", null)
@@ -2313,6 +2553,11 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_preferences_users_user_id");
+                });
+
+            modelBuilder.Entity("TroubleCouple.Domain.Sessions.GamingSession", b =>
+                {
+                    b.Navigation("Participants");
                 });
 #pragma warning restore 612, 618
         }

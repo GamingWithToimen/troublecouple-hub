@@ -11,6 +11,9 @@ public sealed class TwitchHttpStub : HttpMessageHandler
 
     public List<(string Route, string Query, string? Body)> Calls { get; } = [];
 
+    /// <summary>Awaited before each answer, with the route; lets a test hold a call open.</summary>
+    public Func<string, Task>? BeforeAnswer { get; set; }
+
     public TwitchHttpStub On(string route, HttpStatusCode status, string json = "{}")
     {
         var queue = _routes.TryGetValue(route, out var existing) ? existing : _routes[route] = new();
@@ -37,6 +40,11 @@ public sealed class TwitchHttpStub : HttpMessageHandler
         lock (Calls)
         {
             Calls[^1] = (route, request.RequestUri.Query, body);
+        }
+
+        if (BeforeAnswer is { } before)
+        {
+            await before(route);
         }
 
         // The last answer for a route repeats, so a test only queues what changes.

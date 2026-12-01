@@ -11,7 +11,8 @@ namespace TroubleCouple.Application.Discord;
 /// What TC Bot does with a gateway event: count it, and when the team turned the tool on, delete shouting (D11),
 /// lock joins during a raid, and welcome new members (D13). Handlers stay thin (integrations.md §2.6).
 /// </summary>
-public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, DiscordActivityTracker tracker, ILiveNotifier notifier, TimeProvider clock)
+public sealed class DiscordEventHandler(
+    IAppDbContext db, IDiscordApi discord, DiscordActivityTracker tracker, ILiveNotifier notifier, Sessions.SessionInteractionHandler sessionButtons, TimeProvider clock)
 {
     /// <summary>Roles whose members may shout (prototype: mods, VIPs, the streamers).</summary>
     public static readonly IReadOnlyList<string> CapsExemptRoles = ["Moderators", "VIP", "Streamers"];
@@ -34,6 +35,9 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
         {
             case MessageSeen m when !m.IsBot && !m.AuthorCanModerate && IsShouting(m.Content):
                 await CapsFilterAsync(m, cancellationToken);
+                break;
+            case ButtonPressed b when b.CustomId.StartsWith(Sessions.SessionInteractionHandler.Prefix, StringComparison.Ordinal):
+                await sessionButtons.HandleAsync(b, cancellationToken);
                 break;
             case MemberJoined j:
                 await AddMemberAsync(j, cancellationToken);
@@ -109,7 +113,7 @@ public sealed class DiscordEventHandler(IAppDbContext db, IDiscordApi discord, D
     {
         await Community.CommunityMembers.SaveRetryingConflictAsync(db, async ct =>
         {
-            var member = await Community.CommunityMembers.DiscordAsync(db, j.UserId, j.Name, j.At, j.At, ct);
+            var member = await Community.CommunityMembers.DiscordAsync(db, j.UserId, j.Username ?? j.Name, j.At, j.At, ct);
             await Community.CommunityMembers.AddActivityAsync(
                 db, Domain.Community.ActivityEvent.Create(Domain.Community.ActivityTypes.DiscordJoin, member.Id, j.Name, null, j.At, $"discord_join:{j.UserId}:{j.At.ToUnixTimeSeconds()}"), ct);
             await db.SaveChangesAsync(ct);

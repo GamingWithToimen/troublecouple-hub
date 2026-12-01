@@ -274,4 +274,48 @@ public sealed class MemberActionsTests(PostgresFixture db) : IAsyncLifetime
         var logged = await Db(c => c.ModerationActions.AsNoTracking().SingleAsync());
         (logged.Result, logged.Error).ShouldBe((ModerationResults.Failed, "This Discord server has no VIP role."));
     }
+
+    [Fact]
+    public async Task A_failing_link_leaves_both_rows_untouched()
+    {
+        var twitch = await Twitch();
+        var discord = await DiscordOnly();
+        await Db(async c =>
+        {
+            c.MemberNotes.Add(MemberNote.Create(discord.Id, null, "kind", Now));
+            return await c.SaveChangesAsync();
+        });
+        // A trigger makes the last step (the Twitch row taking the Discord id) fail after the moves and the delete.
+        await Db(c => c.Database.ExecuteSqlRawAsync(
+            "CREATE OR REPLACE FUNCTION fail_link() RETURNS trigger AS $$ BEGIN IF NEW.discord_user_id = '555' AND NEW.twitch_user_id IS NOT NULL THEN RAISE EXCEPTION 'boom'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql;"
+            + " DROP TRIGGER IF EXISTS fail_link ON community_members; CREATE TRIGGER fail_link BEFORE UPDATE ON community_members FOR EACH ROW EXECUTE FUNCTION fail_link();"));
+        try
+        {
+            using var response = await _client.PostAsJsonAsync($"/api/members/{twitch.Id}/link", new { discordMemberId = discord.Id });
+            response.IsSuccessStatusCode.ShouldBeFalse();
+        }
+        finally
+        {
+            await Db(c => c.Database.ExecuteSqlRawAsync("DROP TRIGGER IF EXISTS fail_link ON community_members; DROP FUNCTION IF EXISTS fail_link();"));
+        }
+
+        (await Db(c => c.CommunityMembers.AsNoTracking().AnyAsync(m => m.Id == discord.Id))).ShouldBeTrue();
+        (await Db(c => c.MemberNotes.AsNoTracking().SingleAsync())).MemberId.ShouldBe(discord.Id);
+        (await Reload(twitch.Id)).DiscordUserId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Linking_a_merged_discord_row_names_who_has_it()
+    {
+        var first = await Twitch("7", "pixelpanda_");
+        var second = await Twitch("8", "copycat");
+        var discord = await DiscordOnly();
+        (await _client.PostAsJsonAsync($"/api/members/{first.Id}/link", new { discordMemberId = discord.Id })).EnsureSuccessStatusCode();
+
+        // Another moderator's picker still shows the old Discord row.
+        using var response = await _client.PostAsJsonAsync($"/api/members/{second.Id}/link", new { discordMemberId = discord.Id, discordUserId = DiscordUser });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await Json(response)).GetProperty("title").GetString().ShouldBe("This Discord account is already linked to pixelpanda_.");
+    }
 }

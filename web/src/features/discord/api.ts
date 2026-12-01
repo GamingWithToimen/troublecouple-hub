@@ -42,6 +42,15 @@ export interface DiscordRole {
   members: number;
   managed: boolean;
   syncedWithTwitch: boolean;
+  hoist?: boolean;
+  mentionable?: boolean;
+}
+
+export interface DiscordRoleInput {
+  name: string;
+  color: string;
+  hoist: boolean;
+  mentionable: boolean;
 }
 
 export interface DiscordModules {
@@ -80,6 +89,8 @@ export interface DiscordNotifications {
   scheduleChannelId: string | null;
   clipChannelId: string | null;
   welcomeChannelId: string | null;
+  /** Where gaming sessions are posted (read-only here; defaults to #looking-for-group). */
+  sessionChannelId?: string | null;
   channels: DiscordOption[];
   roles: DiscordOption[];
 }
@@ -169,5 +180,25 @@ export const useDisconnectDiscord = () => {
       void client.invalidateQueries({ queryKey: ["/api/integrations"] });
       void client.invalidateQueries({ queryKey: ["session"] });
     },
+  });
+};
+
+const ROLES = [...DISCORD, "/api/discord/roles"];
+
+/** Roles from the hub (owner request 30 Nov 2026): Discord is called directly, so the answer is Discord's own. */
+export const useSaveRole = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string | null; input: DiscordRoleInput }) =>
+      id ? apiSend<DiscordRole>("PUT", `/api/discord/roles/${id}`, input) : apiSend<DiscordRole>("POST", "/api/discord/roles", input),
+    onSuccess: () => client.invalidateQueries({ queryKey: ROLES }),
+  });
+};
+
+export const useDeleteRole = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiSend("DELETE", `/api/discord/roles/${id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: ROLES }),
   });
 };

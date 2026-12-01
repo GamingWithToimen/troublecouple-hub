@@ -31,6 +31,23 @@ public sealed class DiscordController(DiscordService discord, DiscordNotificatio
     [HttpGet("roles")]
     public Task<IReadOnlyList<DiscordRoleDto>> Roles(CancellationToken ct) => discord.RolesAsync(ct);
 
+    [HttpPost("roles")]
+    [Authorize(Policy = Permissions.DiscordWrite)]
+    public async Task<IActionResult> CreateRole(DiscordRoleRequest request, CancellationToken ct) =>
+        StatusCode(StatusCodes.Status201Created, await discord.CreateRoleAsync(request, User.UserId(), ct));
+
+    [HttpPut("roles/{id}")]
+    [Authorize(Policy = Permissions.DiscordWrite)]
+    public Task<DiscordRoleDto> SaveRole(string id, DiscordRoleRequest request, CancellationToken ct) => discord.SaveRoleAsync(id, request, User.UserId(), ct);
+
+    [HttpDelete("roles/{id}")]
+    [Authorize(Policy = Permissions.DiscordWrite)]
+    public async Task<IActionResult> DeleteRole(string id, CancellationToken ct)
+    {
+        await discord.DeleteRoleAsync(id, User.UserId(), ct);
+        return NoContent();
+    }
+
     [HttpGet("notifications")]
     public Task<DiscordNotificationsDto> Notifications(CancellationToken ct) => notifications.GetAsync(ct);
 

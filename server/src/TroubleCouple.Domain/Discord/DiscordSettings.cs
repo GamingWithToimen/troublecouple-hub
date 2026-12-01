@@ -4,7 +4,8 @@ namespace TroubleCouple.Domain.Discord;
 
 public sealed record DiscordNotificationUpdate(
     bool OnGoLive, bool OnScheduleChange, bool OnClipViews, bool OnRaid, string? GoLiveChannelId, string Mention, string Template, string WelcomeTemplate,
-    string? ScheduleChannelId = null, string? ClipChannelId = null, string? WelcomeChannelId = null, string? LogChannelId = null);
+    string? ScheduleChannelId = null, string? ClipChannelId = null, string? WelcomeChannelId = null, string? LogChannelId = null,
+    string? SessionChannelId = null);
 
 /// <summary>What TC Bot posts and where (database.md §3.7, one row). Channel ids are Discord snowflakes.</summary>
 public sealed class DiscordNotificationSettings : IAuditable
@@ -36,6 +37,9 @@ public sealed class DiscordNotificationSettings : IAuditable
     /// <summary>Bot test messages, bot log and AutoMod alerts (B6: #mod-log).</summary>
     public string? LogChannelId { get; private set; }
 
+    /// <summary>Gaming session posts with Join / Leave buttons (default #looking-for-group, open-decisions §0).</summary>
+    public string? SessionChannelId { get; private set; }
+
     public string Mention { get; private set; } = DiscordMention.None;
 
     public string Template { get; private set; } = DiscordTemplate.DefaultGoLive;
@@ -52,7 +56,7 @@ public sealed class DiscordNotificationSettings : IAuditable
     public static DiscordNotificationSettings Default() => new();
 
     public DiscordNotificationUpdate ToUpdate() =>
-        new(OnGoLive, OnScheduleChange, OnClipViews, OnRaid, GoLiveChannelId, Mention, Template, WelcomeTemplate, ScheduleChannelId, ClipChannelId, WelcomeChannelId, LogChannelId);
+        new(OnGoLive, OnScheduleChange, OnClipViews, OnRaid, GoLiveChannelId, Mention, Template, WelcomeTemplate, ScheduleChannelId, ClipChannelId, WelcomeChannelId, LogChannelId, SessionChannelId);
 
     public void Update(DiscordNotificationUpdate u)
     {
@@ -71,6 +75,12 @@ public sealed class DiscordNotificationSettings : IAuditable
         ClipChannelId = Id(u.ClipChannelId);
         WelcomeChannelId = Id(u.WelcomeChannelId);
         LogChannelId = Id(u.LogChannelId);
+        // Older clients do not send the session channel: leave it as it is then.
+        if (u.SessionChannelId is not null)
+        {
+            SessionChannelId = Id(u.SessionChannelId);
+        }
+
         Mention = mention;
         Template = template;
         WelcomeTemplate = welcome;
@@ -87,8 +97,9 @@ public sealed class DiscordNotificationSettings : IAuditable
     }
 
     /// <summary>Fills only the channels that are not chosen yet (a refresh after the bot got access to more channels).</summary>
-    public void FillChannels(string? goLive, string? schedule, string? clips, string? welcome, string? log)
+    public void FillChannels(string? goLive, string? schedule, string? clips, string? welcome, string? log, string? sessions = null)
     {
+        SessionChannelId ??= sessions;
         GoLiveChannelId ??= goLive;
         ScheduleChannelId ??= schedule;
         ClipChannelId ??= clips;

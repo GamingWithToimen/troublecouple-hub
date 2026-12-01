@@ -125,7 +125,7 @@ test("recent messages, channels and roles come from the server", async () => {
   expect(screen.getByText("7 in voice")).toBeInTheDocument();
   expect(screen.getByText("1,932")).toBeInTheDocument();
   expect(screen.getByText("Synced with Twitch")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "New role" })).toHaveAttribute("href", "https://discord.com/channels/42");
+  expect(screen.getByRole("button", { name: "New role" })).toBeInTheDocument(); // owner request 30 Nov 2026 replaced D13's link to Discord
 });
 
 test("every channel TC Bot posts in can be chosen", async () => {
@@ -193,4 +193,19 @@ test("channels say so when nobody posted today", async () => {
   open({ "GET /api/discord/channels": () => jsonResponse([{ category: "Community", voice: false, channels: [{ id: "c4", name: "memes", type: "text", messagesToday: 0, share: 0, inVoice: 0 }] }]) });
 
   expect(await screen.findByText("No messages yet today")).toBeInTheDocument();
+});
+
+test("blocked storage falls back to most active", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+  open();
+
+  expect(await screen.findByRole("button", { name: "Most active" })).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(screen.getByRole("button", { name: "Server order" }));
+  expect(screen.getByRole("button", { name: "Server order" })).toHaveAttribute("aria-pressed", "true");
+  vi.restoreAllMocks();
 });
