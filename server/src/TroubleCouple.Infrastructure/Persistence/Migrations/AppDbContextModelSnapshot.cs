@@ -1304,6 +1304,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("color");
 
+                    b.Property<bool>("Hoist")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hoist");
+
                     b.Property<bool>("Managed")
                         .HasColumnType("boolean")
                         .HasColumnName("managed");
@@ -1311,6 +1315,10 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                     b.Property<int>("MemberCount")
                         .HasColumnType("integer")
                         .HasColumnName("member_count");
+
+                    b.Property<bool>("Mentionable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mentionable");
 
                     b.Property<string>("Name")
                         .IsRequired()

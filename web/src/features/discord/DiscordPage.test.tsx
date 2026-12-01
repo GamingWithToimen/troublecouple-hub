@@ -125,7 +125,7 @@ test("recent messages, channels and roles come from the server", async () => {
   expect(screen.getByText("7 in voice")).toBeInTheDocument();
   expect(screen.getByText("1,932")).toBeInTheDocument();
   expect(screen.getByText("Synced with Twitch")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "New role" })).toHaveAttribute("href", "https://discord.com/channels/42");
+  expect(screen.getByRole("button", { name: "New role" })).toBeInTheDocument(); // owner request 30 Nov 2026 replaced D13's link to Discord
 });
 
 test("every channel TC Bot posts in can be chosen", async () => {

@@ -8,7 +8,10 @@ public sealed record DiscordGuildInfo(
 /// <summary>Type uses the hub's names (<see cref="DiscordChannelTypes"/>); threads, forums and DMs are left out.</summary>
 public sealed record DiscordChannelInfo(string Id, string Name, string Type, string? ParentId, int Position);
 
-public sealed record DiscordRoleInfo(string Id, string Name, int Color, int Position, bool Managed);
+public sealed record DiscordRoleInfo(string Id, string Name, int Color, int Position, bool Managed, bool Hoist = false, bool Mentionable = false);
+
+/// <summary>A role as the hub creates or edits it; new roles never get permissions.</summary>
+public sealed record DiscordRoleChange(string Name, int Color, bool Hoist, bool Mentionable);
 
 /// <summary>A server member; <paramref name="DisplayName"/> is the nickname, else the global name, else the username.</summary>
 public sealed record DiscordMemberInfo(string UserId, string Username, string DisplayName, DateTimeOffset? JoinedAt, bool IsBot);
@@ -65,6 +68,17 @@ public interface IDiscordApi
     Task BanMemberAsync(string guildId, string userId, string? reason, CancellationToken cancellationToken);
 
     Task UnbanMemberAsync(string guildId, string userId, CancellationToken cancellationToken);
+
+    /// <summary>Creates a role without permissions (<c>permissions: "0"</c>).</summary>
+    Task<DiscordRoleInfo> CreateRoleAsync(string guildId, DiscordRoleChange role, CancellationToken cancellationToken);
+
+    /// <summary>Changes name, color, hoist and mentionable; never permissions.</summary>
+    Task<DiscordRoleInfo> EditRoleAsync(string guildId, string roleId, DiscordRoleChange role, CancellationToken cancellationToken);
+
+    Task DeleteRoleAsync(string guildId, string roleId, CancellationToken cancellationToken);
+
+    /// <summary>The role ids TC Bot itself has on the server.</summary>
+    Task<IReadOnlyList<string>> GetBotRoleIdsAsync(string guildId, CancellationToken cancellationToken);
 
     Task AddMemberRoleAsync(string guildId, string userId, string roleId, CancellationToken cancellationToken);
 

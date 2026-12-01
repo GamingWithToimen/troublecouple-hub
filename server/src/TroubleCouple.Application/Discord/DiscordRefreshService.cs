@@ -74,6 +74,8 @@ public sealed class DiscordRefreshService(IAppDbContext db, IDiscordApi discord,
             row.Color = r.Color;
             row.Position = r.Position;
             row.Managed = r.Managed;
+            row.Hoist = r.Hoist;
+            row.Mentionable = r.Mentionable;
             row.SyncedWithTwitch = r.Managed && r.Name.Contains("Twitch", StringComparison.OrdinalIgnoreCase);
             if (counts is not null)
             {

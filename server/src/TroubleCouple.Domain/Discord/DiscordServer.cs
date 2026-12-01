@@ -74,6 +74,12 @@ public sealed class DiscordRole
 
     public bool Managed { get; set; }
 
+    /// <summary>Shown separately in Discord's member list.</summary>
+    public bool Hoist { get; set; }
+
+    /// <summary>Anyone can @mention the role.</summary>
+    public bool Mentionable { get; set; }
+
     /// <summary>D7c: the managed role of Discord's own Twitch integration.</summary>
     public bool SyncedWithTwitch { get; set; }
 }

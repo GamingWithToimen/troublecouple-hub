@@ -43,7 +43,7 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
     public async Task<IReadOnlyList<DiscordRoleInfo>> GetRolesAsync(string guildId, CancellationToken cancellationToken)
     {
         var roles = await GetAsync<List<RoleJson>>($"guilds/{guildId}/roles", cancellationToken);
-        return [.. roles.Select(r => new DiscordRoleInfo(r.Id, r.Name, r.Color, r.Position, r.Managed))];
+        return [.. roles.Select(Info)];
     }
 
     public async Task<IReadOnlyDictionary<string, int>?> GetRoleMemberCountsAsync(string guildId, CancellationToken cancellationToken)
@@ -124,6 +124,39 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
     {
         using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete, $"guilds/{guildId}/bans/{userId}"), cancellationToken);
     }
+
+    public async Task<DiscordRoleInfo> CreateRoleAsync(string guildId, DiscordRoleChange role, CancellationToken cancellationToken)
+    {
+        var body = RoleBody(role);
+        body["permissions"] = "0";
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Post, $"guilds/{guildId}/roles") { Content = JsonBody(body) }, cancellationToken);
+        return Info(await response.Content.ReadFromJsonAsync<RoleJson>(Json, cancellationToken) ?? throw new DiscordApiException(502, "Discord did not return the role"));
+    }
+
+    public async Task<DiscordRoleInfo> EditRoleAsync(string guildId, string roleId, DiscordRoleChange role, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Patch, $"guilds/{guildId}/roles/{roleId}") { Content = JsonBody(RoleBody(role)) }, cancellationToken);
+        return Info(await response.Content.ReadFromJsonAsync<RoleJson>(Json, cancellationToken) ?? throw new DiscordApiException(502, "Discord did not return the role"));
+    }
+
+    public async Task DeleteRoleAsync(string guildId, string roleId, CancellationToken cancellationToken)
+    {
+        using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete, $"guilds/{guildId}/roles/{roleId}"), cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<string>> GetBotRoleIdsAsync(string guildId, CancellationToken cancellationToken)
+    {
+        var me = await GetAsync<IdJson>("users/@me", cancellationToken);
+        var member = await GetAsync<MemberRolesJson>($"guilds/{guildId}/members/{me.Id}", cancellationToken);
+        return member.Roles ?? [];
+    }
+
+    private static DiscordRoleInfo Info(RoleJson r) => new(r.Id, r.Name, r.Color, r.Position, r.Managed, r.Hoist, r.Mentionable);
+
+    private static JsonObject RoleBody(DiscordRoleChange r) =>
+        new() { ["name"] = r.Name, ["color"] = r.Color, ["hoist"] = r.Hoist, ["mentionable"] = r.Mentionable };
+
+    private static StringContent JsonBody(JsonObject body) => new(body.ToJsonString(), Encoding.UTF8, "application/json");
 
     public async Task AddMemberRoleAsync(string guildId, string userId, string roleId, CancellationToken cancellationToken)
     {
@@ -521,7 +554,9 @@ public sealed class DiscordApi(HttpClient http, IOptions<DiscordOptions> options
 
     private sealed record ChannelJson(string Id, int Type, string? Name, string? ParentId, int Position);
 
-    private sealed record RoleJson(string Id, string Name, int Color, int Position, bool Managed);
+    private sealed record RoleJson(string Id, string Name, int Color, int Position, bool Managed, bool Hoist = false, bool Mentionable = false);
+
+    private sealed record MemberRolesJson(IReadOnlyList<string>? Roles);
 
     private sealed record UserGuildJson(string Id, string Name, string? Icon, bool Owner, string? Permissions);
 
