@@ -117,42 +117,20 @@ public sealed partial class DiscordGateway(TimeProvider clock, ILogger<DiscordGa
 
     private static string Id(ulong id) => id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>
-    /// Events go through one bounded queue with a single reader: the gateway never waits for the database, and a raid or
-    /// chat burst cannot start hundreds of database calls at once. When the queue is full the oldest event is dropped.
-    /// </summary>
-    private readonly System.Threading.Channels.Channel<DiscordGatewayEvent> _queue =
-        System.Threading.Channels.Channel.CreateBounded<DiscordGatewayEvent>(new System.Threading.Channels.BoundedChannelOptions(2000)
-        {
-            FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest,
-            SingleReader = true,
-        });
-
-    private Task? _reader;
+    /// <summary>Events (and, separately, button clicks) are handled off the gateway thread; see <see cref="GatewayEventQueue"/>.</summary>
+    private GatewayEventQueue? _queue;
+    private readonly Lock _queueGate = new();
 
     private Task RaiseAsync(DiscordGatewayEvent e)
     {
-        _reader ??= Task.Run(ReadAsync);
-        _queue.Writer.TryWrite(e);
-        return Task.CompletedTask;
-    }
-
-    private async Task ReadAsync()
-    {
-        await foreach (var e in _queue.Reader.ReadAllAsync())
+        GatewayEventQueue queue;
+        lock (_queueGate)
         {
-            if (Received is { } handler)
-            {
-                try
-                {
-                    await handler(e);
-                }
-                catch (Exception error)
-                {
-                    LogHandlerFailed(error);
-                }
-            }
+            queue = _queue ??= new GatewayEventQueue(x => Received is { } handler ? handler(x) : Task.CompletedTask, LogHandlerFailed);
         }
+
+        queue.Raise(e);
+        return Task.CompletedTask;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Handling a Discord event failed")]

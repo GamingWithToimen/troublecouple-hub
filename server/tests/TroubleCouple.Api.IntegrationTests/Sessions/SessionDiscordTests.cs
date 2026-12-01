@@ -190,6 +190,58 @@ public sealed class SessionDiscordTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_unexpected_failure_still_gets_an_answer()
+    {
+        // Review M4: anything other than a domain refusal must still answer the click, not leave "This interaction failed".
+        var id = await Create();
+        // A database failure while the player is stored (a DbUpdateException, as the review describes).
+        await Db(c => c.Database.ExecuteSqlRawAsync("""
+            CREATE OR REPLACE FUNCTION tc_test_refuse() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'refused for the test'; END $$ LANGUAGE plpgsql;
+            CREATE TRIGGER tc_test_refuse BEFORE INSERT ON session_participants FOR EACH ROW EXECUTE FUNCTION tc_test_refuse();
+            """));
+        try
+        {
+            await Press(id, "join");
+        }
+        finally
+        {
+            await Db(c => c.Database.ExecuteSqlRawAsync("DROP TRIGGER tc_test_refuse ON session_participants; DROP FUNCTION tc_test_refuse();"));
+        }
+
+        LastAnswer().ShouldBe("Something went wrong. Try again in a moment.");
+    }
+
+    [Fact]
+    public async Task Leave_from_someone_who_never_joined_stores_nobody()
+    {
+        // Review M5.
+        var id = await Create();
+
+        await Press(id, "leave", "999", "passerby");
+
+        LastAnswer().ShouldBe("You weren't in this session.");
+        (await Db(c => c.CommunityMembers.AsNoTracking().AnyAsync(m => m.DiscordUserId == "999"))).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_promotion_dm_is_skipped_when_the_player_left_before_it_was_sent()
+    {
+        // Review M6: promoted, then left again before the outbox ran.
+        var id = await Create(max: 2);
+        await Press(id, "join", "1", "a");
+        await Press(id, "join", "2", "b");
+        await Press(id, "join", "3", "waiting_wendy");
+        await RunOutbox();
+        _factory.Twitch.On(OpenDm, HttpStatusCode.OK, """{"id":"dm1"}""").On(DmPost, HttpStatusCode.OK, """{"id":"x"}""");
+
+        await Press(id, "leave", "1", "a");
+        await Press(id, "leave", "3", "waiting_wendy");
+        await RunOutbox();
+
+        _factory.Twitch.Calls.ShouldNotContain(c => c.Route == OpenDm);
+    }
+
+    [Fact]
     public async Task Closed_dms_are_logged_not_retried()
     {
         var id = await Create(max: 2);

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
@@ -84,5 +85,31 @@ public sealed class HubFactory(string connectionString, IReadOnlyDictionary<stri
         }
 
         return client;
+    }
+
+    /// <summary>
+    /// A client signed in as a moderator with no areas (review M11): the channel account signs in once, is made a moderator,
+    /// and signs in again, so the cookie carries a moderator's permissions. Dispose the returned scope to make it the owner again.
+    /// </summary>
+    public async Task<(HttpClient Client, IAsyncDisposable Restore)> CreateModeratorClientAsync()
+    {
+        using (await CreateSignedInClientAsync())
+        {
+        }
+
+        await SetOwnerRoleAsync("moderator");
+        return (await CreateSignedInClientAsync(), new RestoreOwner(this));
+    }
+
+    private async Task SetOwnerRoleAsync(string role)
+    {
+        await using var scope = Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TroubleCouple.Infrastructure.Persistence.AppDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE users SET team_role = {role}");
+    }
+
+    private sealed class RestoreOwner(HubFactory factory) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync() => await factory.SetOwnerRoleAsync("owner");
     }
 }

@@ -316,12 +316,44 @@ public sealed class SessionsEndpointsTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
-    public void Writing_needs_the_sessions_area_and_reading_only_a_sign_in()
+    public async Task Moderators_without_the_sessions_area_read_and_join_but_cannot_write()
     {
-        static string? Policy(string method) => typeof(SessionsController).GetMethod(method)!.GetCustomAttribute<AuthorizeAttribute>()?.Policy;
+        // Review M11: a real moderator request through the whole policy pipeline, not reflection.
+        var id = (await Create(Body(addMe: false))).GetProperty("id").GetGuid();
+        var (moderator, restore) = await _factory.CreateModeratorClientAsync();
+        await using (restore)
+        using (moderator)
+        {
+            (await moderator.GetAsync("/api/sessions?tab=upcoming")).StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await moderator.PostAsync($"/api/sessions/{id}/join", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await moderator.PostAsJsonAsync("/api/sessions", Body())).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await moderator.PostAsync($"/api/sessions/{id}/cancel", null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await moderator.PutAsJsonAsync($"/api/sessions/{id}/result", new { result = "x" })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+    }
 
-        (Policy("Create"), Policy("Update"), Policy("Cancel"), Policy("Result")).ShouldBe((Permissions.SessionsWrite, Permissions.SessionsWrite, Permissions.SessionsWrite, Permissions.SessionsWrite));
-        (Policy("List"), Policy("Get"), Policy("Join"), Policy("Leave")).ShouldBe(((string?)null, (string?)null, (string?)null, (string?)null));
-        typeof(SessionsController).GetCustomAttribute<AuthorizeAttribute>().ShouldNotBeNull();
+    [Fact]
+    public async Task The_session_lock_makes_a_second_join_wait_for_the_first()
+    {
+        // Review M12: deterministic. A join holds the lock for the last slot; a second join must wait and then be waitlisted.
+        var id = (await Create(Body(max: 2, addMe: false))).GetProperty("id").GetGuid();
+        await JoinAsMember(id, await Member("55", "first"));
+        var holderMember = await Member("56", "holder");
+        var racer = await Member("57", "racer");
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var holder = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var transaction = await holder.Database.BeginTransactionAsync();
+        await holder.LockSessionAsync(id, CancellationToken.None);
+        var locked = await holder.GamingSessions.Include(x => x.Participants).SingleAsync(x => x.Id == id);
+        locked.Join(holderMember, null, ParticipantSources.Discord, Now);
+        await holder.SaveChangesAsync();
+
+        var second = JoinAsMember(id, racer);
+        await Task.Delay(500);
+        second.IsCompleted.ShouldBeFalse();
+        await transaction.CommitAsync();
+
+        (await second).ShouldBe(new JoinResult(ParticipantStatuses.Waitlisted, 1, true));
     }
 }
