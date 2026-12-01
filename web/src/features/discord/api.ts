@@ -80,6 +80,8 @@ export interface DiscordNotifications {
   scheduleChannelId: string | null;
   clipChannelId: string | null;
   welcomeChannelId: string | null;
+  /** Where gaming sessions are posted (read-only here; defaults to #looking-for-group). */
+  sessionChannelId?: string | null;
   channels: DiscordOption[];
   roles: DiscordOption[];
 }

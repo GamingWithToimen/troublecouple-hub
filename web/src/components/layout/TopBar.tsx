@@ -45,7 +45,7 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
         <MenuItem icon="radio" shortcut="S" onSelect={() => navigate("/streams?new=1")}>
           Schedule a stream
         </MenuItem>
-        <MenuItem icon="pad" shortcut="G" onSelect={() => navigate("/sessions")}>
+        <MenuItem icon="pad" shortcut="G" onSelect={() => navigate("/sessions?new=1")}>
           Plan a gaming session
         </MenuItem>
         <MenuItem icon="cal" added onSelect={() => navigate("/community?event=new")}>

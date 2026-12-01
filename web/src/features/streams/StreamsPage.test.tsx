@@ -70,6 +70,18 @@ test("the calendar shows the month with chips by status and moves between months
   expect(await screen.findByRole("heading", { name: "November 2026" })).toBeInTheDocument();
 });
 
+test("the calendar shows sessions as links", async () => {
+  open("/streams", {
+    "GET /api/streams": () =>
+      jsonResponse({ streams: [SCHEDULED], sessions: [{ id: "g1", title: "Viewer crew #12", game: "Lethal Company", startsAt: "2026-11-28T22:15:00Z" }] }),
+  });
+
+  const link = await screen.findByRole("link", { name: /23:15\s*Lethal Company/ });
+  expect(link).toHaveClass("ev", "sess");
+  expect(link).toHaveAttribute("title", "Viewer crew #12");
+  expect(link).toHaveAttribute("href", "/sessions?session=g1");
+});
+
 test("clicking an empty future day opens the form on that date; a past day explains why not", async () => {
   open();
 

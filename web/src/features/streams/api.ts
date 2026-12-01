@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "../../lib/api/client";
 
+/** A gaming session on the stream calendar (api.md §6). */
+export interface CalendarSession {
+  id: string;
+  title: string;
+  game: string;
+  startsAt: string;
+}
+
 export interface Category {
   id: string;
   twitchId: string;
@@ -54,7 +62,7 @@ const whileSyncing = (streams: Stream[] | undefined) => (streams?.some((s) => s.
 export const useCalendar = (from: string, to: string) =>
   useQuery({
     queryKey: [...STREAMS, "range", from, to],
-    queryFn: ({ signal }) => apiGet<{ streams: Stream[]; sessions: unknown[] }>(`/api/streams?from=${from}&to=${to}`, signal),
+    queryFn: ({ signal }) => apiGet<{ streams: Stream[]; sessions: CalendarSession[] }>(`/api/streams?from=${from}&to=${to}`, signal),
     refetchInterval: (q) => whileSyncing(q.state.data?.streams),
   });
 

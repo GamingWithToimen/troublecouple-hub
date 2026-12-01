@@ -37,7 +37,7 @@ const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0);
 const average = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
 const QUICK_ACTIONS: [string, IconName, string][] = [
-  ["Plan a session", "pad", "/sessions"],
+  ["Plan a session", "pad", "/sessions?new=1"],
   ["Announce on Discord", "discord", "?announce=1"],
   ["Review clips", "scissors", "/clips"],
   ["Held messages", "shield", "/community"],

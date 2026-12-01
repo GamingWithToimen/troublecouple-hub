@@ -4,8 +4,13 @@ import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { Tabs } from "../../components/ui/Tabs";
-import { useSessions, type SessionTab } from "./api";
+import { useToast } from "../../components/ui/Toast";
+import { useSession } from "../auth/api";
+import { fd, ft } from "../streams/format";
+import { useSessionDetail, useSessions, type SessionCard as Card, type SessionTab } from "./api";
 import { PastSessions } from "./PastSessions";
+import { ResultModal } from "./ResultModal";
+import { SessionFormModal } from "./SessionFormModal";
 import { SessionCard } from "./SessionCard";
 import { SessionHero } from "./SessionHero";
 import { SessionModal } from "./SessionModal";
@@ -23,6 +28,14 @@ export function SessionsPage({ onSchedule }: { onSchedule?: () => void }) {
   const mine = useSessions("mine");
   const past = useSessions("past");
   const selected = params.get("session");
+  const editing = params.get("edit") === "1" && selected ? selected : null;
+  const creating = params.get("new") === "1";
+  const resultFor = params.get("result");
+  const editDetail = useSessionDetail(editing);
+  const me = useSession().data;
+  const toast = useToast();
+  const writer = !!me && (me.user.teamRole !== "moderator" || me.permissions.includes("sessions.write"));
+  const canManage = (s: Card) => writer || s.host.id === me?.user.id;
   const update = useCallback(
     (change: Record<string, string | null>) =>
       setParams((p) => {
@@ -37,6 +50,7 @@ export function SessionsPage({ onSchedule }: { onSchedule?: () => void }) {
   );
   const openSession = (id: string) => update({ session: id });
   const closeSession = useCallback(() => update({ session: null }), [update]);
+  const closeForm = useCallback(() => update({ new: null, edit: null, session: null }), [update]);
   const current = tab === "upcoming" ? upcoming : tab === "mine" ? mine : past;
   const list = current.data ?? [];
 
@@ -47,7 +61,7 @@ export function SessionsPage({ onSchedule }: { onSchedule?: () => void }) {
           <p>Play with your community. Sessions show up in Discord and players get a reminder 30 minutes before start.</p>
         </div>
         <div className="acts">
-          <Button variant="primary" icon="plus" onClick={onSchedule ?? (() => update({ new: "1" }))}>
+          <Button variant="primary" icon="plus" onClick={onSchedule ?? (() => update({ new: "1", edit: null, session: null }))}>
             Schedule session
           </Button>
         </div>
@@ -64,7 +78,16 @@ export function SessionsPage({ onSchedule }: { onSchedule?: () => void }) {
       {current.isPending ? (
         <Skeleton style={{ height: 320 }} />
       ) : tab === "past" ? (
-        <PastSessions sessions={list} />
+        <PastSessions
+          sessions={list}
+          action={(p) =>
+            p.status !== "cancelled" && canManage(p) ? (
+              <Button size="sm" onClick={() => update({ result: p.id })}>
+                Add result
+              </Button>
+            ) : null
+          }
+        />
       ) : list.length === 0 ? (
         tab === "mine" ? (
           <section className="card empty">
@@ -100,7 +123,44 @@ export function SessionsPage({ onSchedule }: { onSchedule?: () => void }) {
           ))}
         </div>
       )}
-      {selected && <SessionModal id={selected} onClose={closeSession} />}
+      {selected && !editing && (
+        <SessionModal
+          id={selected}
+          onClose={closeSession}
+          onEdit={me && (writer || (upcoming.data ?? []).concat(mine.data ?? []).some((s) => s.id === selected && s.host.id === me.user.id)) ? () => update({ edit: "1" }) : undefined}
+        />
+      )}
+      {(creating || (editing && editDetail.data)) && (
+        <SessionFormModal
+          key={editing ?? "new"}
+          existing={editing ? editDetail.data : undefined}
+          now={new Date()}
+          onClose={closeForm}
+          onSaved={(s, created, channel) => {
+            closeForm();
+            const at = new Date(s.startsAt);
+            toast(
+              created
+                ? { kind: "ok", title: "Session scheduled", body: `${s.game.name} · ${fd(at)} at ${ft(at)} · ${channel === null ? "Discord is not connected" : channel ? `posted in #${channel}` : "posted in Discord"}` }
+                : { kind: "ok", title: "Session saved", body: s.title },
+            );
+          }}
+          onCancelled={(s) => {
+            closeForm();
+            toast({ kind: "info", title: "Session cancelled", body: s.title });
+          }}
+        />
+      )}
+      {resultFor && (
+        <ResultModal
+          id={resultFor}
+          onClose={() => update({ result: null })}
+          onSaved={(s) => {
+            update({ result: null });
+            toast({ kind: "ok", title: "Result saved", body: s.title });
+          }}
+        />
+      )}
     </>
   );
 }

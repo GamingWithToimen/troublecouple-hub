@@ -1,7 +1,8 @@
+import { Link } from "react-router";
 import { Button } from "../../components/ui/Button";
 import { CardHeader } from "../../components/ui/Card";
 import { Skeleton } from "../../components/ui/Skeleton";
-import { categoryName, type Stream } from "./api";
+import { categoryName, type CalendarSession, type Stream } from "./api";
 import { DAY_LONG, MONTH_LONG, ft, isoD, monthGrid } from "./format";
 
 interface CalendarProps {
@@ -9,6 +10,7 @@ interface CalendarProps {
   month: number;
   today: string;
   streams: Stream[] | undefined;
+  sessions?: CalendarSession[];
   selectedId: string | undefined;
   onSelect: (stream: Stream) => void;
   onPlanDay: (day: string) => void;
@@ -16,12 +18,17 @@ interface CalendarProps {
 }
 
 /** The prototype's month calendar: Monday first, chips per stream, click an empty future day to plan one. */
-export function Calendar({ year, month, today, streams, selectedId, onSelect, onPlanDay, onNavigate }: CalendarProps) {
+export function Calendar({ year, month, today, streams, sessions = [], selectedId, onSelect, onPlanDay, onNavigate }: CalendarProps) {
   const days = monthGrid(year, month);
   const byDay = new Map<string, Stream[]>();
   for (const s of streams ?? []) {
     const day = isoD(new Date(s.startsAt));
     byDay.set(day, [...(byDay.get(day) ?? []), s]);
+  }
+  const sessionsByDay = new Map<string, CalendarSession[]>();
+  for (const s of sessions) {
+    const day = isoD(new Date(s.startsAt));
+    sessionsByDay.set(day, [...(sessionsByDay.get(day) ?? []), s]);
   }
 
   return (
@@ -93,6 +100,12 @@ export function Calendar({ year, month, today, streams, selectedId, onSelect, on
                   <b>{ft(new Date(s.startsAt))}</b>
                   {categoryName(s)}
                 </button>
+              ))}
+              {(sessionsByDay.get(day) ?? []).map((s) => (
+                <Link key={s.id} className="ev sess" to={`/sessions?session=${s.id}`} title={s.title}>
+                  <b>{ft(new Date(s.startsAt))}</b>
+                  {s.game}
+                </Link>
               ))}
             </div>
           );
