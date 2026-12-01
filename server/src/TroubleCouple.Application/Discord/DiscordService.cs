@@ -111,13 +111,14 @@ public sealed class DiscordService(IAppDbContext db, DiscordActivityTracker trac
 
     private const string Managed = "Discord manages this role.";
     private const string AboveBot = "TC Bot can only change roles below its own. Move TC Bot's role up in Discord.";
+    private const string NoManageRoles = "TC Bot needs the Manage Roles permission on the Discord server.";
 
     /// <summary>Creates a role on Discord at once (no permissions), stores it and writes the audit log.</summary>
     public async Task<DiscordRoleDto> CreateRoleAsync(DiscordRoleRequest request, Guid userId, CancellationToken cancellationToken)
     {
         var guild = await GuildAsync(cancellationToken);
         var change = ValidateRole(request);
-        var created = await CallAsync(() => api.CreateRoleAsync(guild.GuildId, change, cancellationToken));
+        var created = await CallAsync(() => api.CreateRoleAsync(guild.GuildId, change, cancellationToken), NoManageRoles);
         var row = new DiscordRole { RoleId = created.Id };
         db.DiscordRoles.Add(row);
         Apply(row, created);
@@ -144,10 +145,23 @@ public sealed class DiscordService(IAppDbContext db, DiscordActivityTracker trac
         var row = await ChangeableRoleAsync(guild.GuildId, roleId, cancellationToken);
         await CallAsync(async () =>
         {
-            await api.DeleteRoleAsync(guild.GuildId, roleId, cancellationToken);
+            try
+            {
+                await api.DeleteRoleAsync(guild.GuildId, roleId, cancellationToken);
+            }
+            catch (DiscordApiException e) when (e.Status == 404)
+            {
+                // Already deleted on Discord (Unknown Role): remove it here too (review M8).
+            }
+
             return true;
         });
+
         db.DiscordRoles.Remove(row);
+        // Settings that pointed at the role (the go-live mention) forget it now, not at the next refresh (review M8).
+        var channelIds = await db.DiscordChannels.AsNoTracking().Select(c => c.ChannelId).ToListAsync(cancellationToken);
+        var roleIds = await db.DiscordRoles.AsNoTracking().Where(r => r.RoleId != roleId).Select(r => r.RoleId).ToListAsync(cancellationToken);
+        (await db.DiscordNotificationSettings.SingleAsync(cancellationToken)).Forget(channelIds, roleIds);
         db.AuditLog.Add(AuditLogEntry.Record(userId, "discord.role_deleted", clock.GetUtcNow(), "discord_role", roleId, JsonSerializer.Serialize(new { row.Name })));
         await db.SaveChangesAsync(cancellationToken);
     }
@@ -199,8 +213,11 @@ public sealed class DiscordService(IAppDbContext db, DiscordActivityTracker trac
         row.Mentionable = r.Mentionable;
     }
 
-    /// <summary>Discord's own refusals reach the team as a sentence (409); a role over TC Bot's reach says how to fix it.</summary>
-    private static async Task<T> CallAsync<T>(Func<Task<T>> call)
+    /// <summary>
+    /// Discord's own refusals reach the team as a sentence (409). A 403 means role order for an existing role, and the
+    /// Manage Roles permission for a new one (review M9).
+    /// </summary>
+    private static async Task<T> CallAsync<T>(Func<Task<T>> call, string forbidden = AboveBot)
     {
         try
         {
@@ -209,7 +226,7 @@ public sealed class DiscordService(IAppDbContext db, DiscordActivityTracker trac
         catch (DiscordApiException e) when (!e.IsTransient)
         {
             const string prefix = "Discord refused the request: ";
-            throw new Common.ConflictException(e.Status == 403 ? AboveBot : e.Message.StartsWith(prefix, StringComparison.Ordinal) ? "Discord refused: " + e.Message[prefix.Length..] : e.Message);
+            throw new Common.ConflictException(e.Status == 403 ? forbidden : e.Message.StartsWith(prefix, StringComparison.Ordinal) ? "Discord refused: " + e.Message[prefix.Length..] : e.Message);
         }
     }
 

@@ -250,4 +250,50 @@ public sealed class DiscordHistoryTests(PostgresFixture db) : IAsyncLifetime
 
         await jobs.StartupWork;
     }
+
+    [Fact]
+    public async Task Recounts_never_run_at_the_same_time()
+    {
+        // Review M10: the 14-day startup recount and the 5-minute recount (and the counter flush) take turns.
+        QuietChannels();
+        var release = new TaskCompletionSource();
+        var inFlight = 0;
+        var most = 0;
+        _factory.Twitch.BeforeAnswer = async route =>
+        {
+            if (!route.EndsWith("/messages", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var now = Interlocked.Increment(ref inFlight);
+            InterlockedMax(ref most, now);
+            try
+            {
+                await release.Task;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref inFlight);
+            }
+        };
+        var jobs = _factory.Services.GetRequiredService<DiscordJobs>();
+
+        await jobs.RestartAsync(CancellationToken.None); // starts the 14-day recount, now waiting on Discord
+        var fiveMinute = jobs.RefreshNowAsync(CancellationToken.None);
+        await Task.Delay(500);
+        release.SetResult();
+        await jobs.StartupWork;
+        await fiveMinute;
+
+        most.ShouldBe(1);
+
+        static void InterlockedMax(ref int target, int value)
+        {
+            int seen;
+            while ((seen = Volatile.Read(ref target)) < value && Interlocked.CompareExchange(ref target, value, seen) != seen)
+            {
+            }
+        }
+    }
 }

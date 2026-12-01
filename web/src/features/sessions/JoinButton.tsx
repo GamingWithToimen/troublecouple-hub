@@ -18,11 +18,11 @@ export function JoinButton({ s, size }: { s: SessionCard; size?: "sm" | "lg" }) 
       {
         onSuccess: (r) =>
           r.status === "waitlisted"
-            ? toast({ kind: "info", title: "Added to the waitlist", body: `You are number ${r.position} for ${s.title}. We will DM you on Discord if a slot opens.` })
+            ? toast({ kind: "info", title: "Added to the waitlist", body: `You are number ${r.position} for ${s.title}. You move up by yourself when a slot opens.` })
             : toast({
                 kind: "ok",
                 title: "You joined the session",
-                body: `${s.game.name} · ${dayLabel(new Date(s.startsAt))} at ${ft(new Date(s.startsAt))}. Reminder 30 minutes before start.`,
+                body: `${s.game.name} · ${dayLabel(new Date(s.startsAt))} at ${ft(new Date(s.startsAt))}. You are on the player list.`,
                 undo: () => join.mutate({ id: s.id, join: false }),
               }),
         onError: fail,

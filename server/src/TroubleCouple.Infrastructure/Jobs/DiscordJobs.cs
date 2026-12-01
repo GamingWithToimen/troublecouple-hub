@@ -19,6 +19,12 @@ public sealed partial class DiscordJobs(
 {
     private static readonly TimeSpan Tick = TimeSpan.FromMinutes(1);
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>
+    /// Counter flushes and history recounts write the same daily rows: they take turns (review M10), so a long startup
+    /// recount and the minute flush or 5-minute recount never overwrite each other's counts.
+    /// </summary>
+    private readonly SemaphoreSlim _counts = new(1, 1);
     private bool _running;
     private bool _subscribed;
     private bool _toldNotConfigured;
@@ -46,7 +52,7 @@ public sealed partial class DiscordJobs(
                 continue;
             }
 
-            await SafelyAsync("counters", ct => WithScope<DiscordStatsService>(s => s.FlushAsync(ct)), stoppingToken);
+            await SafelyAsync("counters", ct => CountingAsync(() => WithScope<DiscordStatsService>(s => s.FlushAsync(ct)), ct), stoppingToken);
             await SafelyAsync("daily", async ct =>
             {
                 await using var scope = scopes.CreateAsyncScope();
@@ -121,7 +127,7 @@ public sealed partial class DiscordJobs(
             _startup = Task.Run(async () =>
             {
                 await SafelyAsync("refresh", RefreshAsync, stopping);
-                await SafelyAsync("history", ct => WithScope<DiscordHistoryService>(h => h.RecountAsync(14, ct)), stopping);
+                await SafelyAsync("history", ct => CountingAsync(() => WithScope<DiscordHistoryService>(h => h.RecountAsync(14, ct)), ct), stopping);
             }, CancellationToken.None);
         }
     }
@@ -170,7 +176,21 @@ public sealed partial class DiscordJobs(
         await SafelyAsync("history", RecountTodayAsync, cancellationToken);
     }
 
-    private Task RecountTodayAsync(CancellationToken cancellationToken) => WithScope<DiscordHistoryService>(h => h.RecountAsync(1, cancellationToken));
+    private Task RecountTodayAsync(CancellationToken cancellationToken) =>
+        CountingAsync(() => WithScope<DiscordHistoryService>(h => h.RecountAsync(1, cancellationToken)), cancellationToken);
+
+    private async Task CountingAsync(Func<Task> work, CancellationToken cancellationToken)
+    {
+        await _counts.WaitAsync(cancellationToken);
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            _counts.Release();
+        }
+    }
 
     private async Task OnReceivedAsync(DiscordGatewayEvent e)
     {

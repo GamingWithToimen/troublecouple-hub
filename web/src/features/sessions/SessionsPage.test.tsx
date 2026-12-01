@@ -120,7 +120,8 @@ test("joining says so and undo leaves again", async () => {
   await userEvent.click(within(cards[0] as HTMLElement).getByRole("button", { name: "Join" }));
 
   expect(await screen.findByText("You joined the session")).toBeInTheDocument();
-  expect(screen.getByText("Minecraft · Tomorrow at 15:00. Reminder 30 minutes before start.")).toBeInTheDocument();
+  // Review M7: hub users get no reminder (only Discord players are pinged), so the toast promises none.
+  expect(screen.getByText("Minecraft · Tomorrow at 15:00. You are on the player list.")).toBeInTheDocument();
   expect(joined).toBe(true);
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() => expect(joined).toBe(false));
@@ -134,7 +135,8 @@ test("a full session offers the waitlist and says the number", async () => {
   await userEvent.click(within(cards[1] as HTMLElement).getByRole("button", { name: "Join waitlist" }));
 
   expect(await screen.findByText("Added to the waitlist")).toBeInTheDocument();
-  expect(screen.getByText("You are number 3 for 5v5 customs: Clubhouse vs Mods. We will DM you on Discord if a slot opens.")).toBeInTheDocument();
+  // Review M7: hub users get no DM; the waitlist moves them up by itself.
+  expect(screen.getByText("You are number 3 for 5v5 customs: Clubhouse vs Mods. You move up by yourself when a slot opens.")).toBeInTheDocument();
 });
 
 test("joined by me is empty with a way back", async () => {

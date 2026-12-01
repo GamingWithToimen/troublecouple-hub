@@ -69,14 +69,25 @@ public sealed class SessionNotifications(IAppDbContext db, TimeProvider clock)
     }
 }
 
-public sealed class SessionDmHandler(IAppDbContext db, IDiscordApi discord) : IOutboxHandler
+public sealed class SessionDmHandler(IAppDbContext db, IDiscordApi discord, TimeProvider clock) : IOutboxHandler
 {
     public string Type => SessionNotifications.DmType;
 
     public async Task HandleAsync(OutboxMessage message, CancellationToken cancellationToken)
     {
         var p = JsonSerializer.Deserialize<SessionNotifications.DmPayload>(message.Payload)!;
-        if (await db.GamingSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == p.SessionId, cancellationToken) is not { } s || s.Status == SessionStatuses.Cancelled)
+        if (await db.GamingSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == p.SessionId, cancellationToken) is not { } s
+            || s.Status == SessionStatuses.Cancelled || s.StartsAt <= clock.GetUtcNow())
+        {
+            return;
+        }
+
+        // Still in? A player promoted and gone again before this ran gets no "You're in!" (review M6).
+        var stillJoined = await db.SessionParticipants.AsNoTracking()
+            .Where(x => x.SessionId == s.Id && x.Status == ParticipantStatuses.Joined)
+            .Join(db.CommunityMembers, x => x.MemberId, m => m.Id, (x, m) => m.DiscordUserId)
+            .AnyAsync(id => id == p.DiscordUserId, cancellationToken);
+        if (!stillJoined)
         {
             return;
         }

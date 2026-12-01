@@ -131,10 +131,44 @@ public sealed class DiscordRolesTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
-    public void Moderators_without_discord_write_cannot_change_roles()
+    public async Task Moderators_without_discord_write_cannot_change_roles()
     {
-        static string? Policy(string method) => typeof(DiscordController).GetMethod(method)!.GetCustomAttribute<AuthorizeAttribute>()?.Policy;
+        // Review M11: a real moderator request (no areas), through the whole policy pipeline.
+        var (moderator, restore) = await _factory.CreateModeratorClientAsync();
+        await using (restore)
+        using (moderator)
+        {
+            var body = new { name = "x", color = "#99aab5", hoist = false, mentionable = false };
+            (await moderator.PostAsJsonAsync(U("/api/discord/roles"), body)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await moderator.PutAsJsonAsync(U($"/api/discord/roles/{DiscordSeed.StreamPings}"), body)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await moderator.DeleteAsync(U($"/api/discord/roles/{DiscordSeed.StreamPings}"))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
 
-        (Policy("CreateRole"), Policy("SaveRole"), Policy("DeleteRole")).ShouldBe((Permissions.DiscordWrite, Permissions.DiscordWrite, Permissions.DiscordWrite));
+        _factory.Twitch.Calls.ShouldNotContain(c => c.Route.Contains("/roles", StringComparison.Ordinal) && !c.Route.StartsWith("GET", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Deleting_a_role_forgets_it_and_a_role_already_gone_from_discord_is_removed()
+    {
+        // Review M8: the go-live mention pointed at Stream Pings; a role deleted on Discord first answers 404 Unknown Role.
+        _factory.Twitch.On($"DELETE {Guild}/roles/{DiscordSeed.StreamPings}", HttpStatusCode.NotFound, """{"message":"Unknown Role","code":10011}""");
+
+        (await _client.DeleteAsync(U($"/api/discord/roles/{DiscordSeed.StreamPings}"))).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await Db(c => c.DiscordRoles.AsNoTracking().AnyAsync(r => r.RoleId == DiscordSeed.StreamPings))).ShouldBeFalse();
+        (await Db(c => c.DiscordNotificationSettings.AsNoTracking().SingleAsync())).Mention.ShouldBe("none");
+    }
+
+    [Fact]
+    public async Task A_refused_create_says_what_discord_said()
+    {
+        // Review M9: a 403 on create is not about role order.
+        _factory.Twitch.On($"POST {Guild}/roles", HttpStatusCode.Forbidden, """{"message":"Missing Permissions","code":50013}""");
+
+        var response = await _client.PostAsJsonAsync(U("/api/discord/roles"), new { name = "Lethal crew", color = "#ff6600", hoist = false, mentionable = false });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("title").GetString()
+            .ShouldBe("TC Bot needs the Manage Roles permission on the Discord server.");
     }
 }

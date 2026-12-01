@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Application.Community;
 using TroubleCouple.Application.Discord;
@@ -12,7 +13,7 @@ namespace TroubleCouple.Application.Sessions;
 /// The Join / Leave buttons on a session post (D15): the clicker is found or added as a Discord member, "Who can join" is
 /// checked against their Discord roles, and Discord gets an ephemeral answer within its 3 seconds.
 /// </summary>
-public sealed class SessionInteractionHandler(IAppDbContext db, IDiscordApi discord, SessionService sessions, TimeProvider clock)
+public sealed class SessionInteractionHandler(IAppDbContext db, IDiscordApi discord, SessionService sessions, TimeProvider clock, ILogger<SessionInteractionHandler> logger)
 {
     public const string Prefix = "session:";
 
@@ -32,6 +33,12 @@ public sealed class SessionInteractionHandler(IAppDbContext db, IDiscordApi disc
         catch (DomainConflictException e)
         {
             answer = e.Message;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Every click gets an answer, or Discord shows "This interaction failed" (review M4).
+            logger.LogError(e, "Answering a session button failed");
+            answer = "Something went wrong. Try again in a moment.";
         }
 
         await discord.RespondToInteractionAsync(b.InteractionId, b.Token, answer, cancellationToken);
@@ -60,6 +67,15 @@ public sealed class SessionInteractionHandler(IAppDbContext db, IDiscordApi disc
             return refused;
         }
 
+        if (!join)
+        {
+            // Leave never adds anyone: a passer-by is simply not in the session (review M5).
+            var known = await db.CommunityMembers.AsNoTracking().Where(m => m.DiscordUserId == b.UserId).Select(m => (Guid?)m.Id).FirstOrDefaultAsync(cancellationToken);
+            return known is { } leaver && (await sessions.LeaveCoreAsync(sessionId, leaver, null, cancellationToken)).Changed
+                ? "You left the session."
+                : "You weren't in this session.";
+        }
+
         Guid memberId = Guid.Empty;
         await CommunityMembers.SaveRetryingConflictAsync(db, async ct =>
         {
@@ -68,11 +84,6 @@ public sealed class SessionInteractionHandler(IAppDbContext db, IDiscordApi disc
             memberId = member.Id;
         }, cancellationToken);
         db.ChangeTracker.Clear();
-
-        if (!join)
-        {
-            return (await sessions.LeaveCoreAsync(sessionId, memberId, null, cancellationToken)).Changed ? "You left the session." : "You weren't in this session.";
-        }
 
         var r = await sessions.JoinCoreAsync(sessionId, memberId, null, ParticipantSources.Discord, cancellationToken);
         if (r.Status == ParticipantStatuses.Waitlisted)
