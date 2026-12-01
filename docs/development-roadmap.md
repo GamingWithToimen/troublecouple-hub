@@ -122,6 +122,12 @@ Status (30 Nov 2026): built on branch `phase-8/community` (plan `docs/superpower
 
 Exit: a community member can join from Discord and appears in the hub instantly.
 
+Status (1 Dec 2026): built on `phase-9/sessions` (ADR-015), with two owner requests from 30 Nov 2026: the Phase 8 review follow-ups, and Discord roles created, edited and deleted from the hub. Waiting for the owner's exit check in Discord.
+
+### Phase 9b: VODs and AI clip suggestions
+
+Owner request 30 Nov 2026; planned separately before it starts.
+
 ### Phase 10: Notifications and search
 
 1. In-app notifications (bell, unread dot, mark all read) with realtime delivery.

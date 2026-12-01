@@ -35,7 +35,10 @@ export const FULL_PAGE = `
 async function signedInApi(page: Page, extra: Record<string, unknown>) {
   const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
   await page.route("**/api/**", (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    // A key with a query (e.g. "/api/sessions?tab=past") wins over the bare path.
+    if (path + url.search in extra) return route.fulfill(json(extra[path + url.search]));
     if (path in extra) return route.fulfill(json(extra[path]));
     if (path === "/api/auth/session") {
       return route.fulfill(

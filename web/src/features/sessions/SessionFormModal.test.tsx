@@ -246,3 +246,31 @@ test("the overview quick action opens the form", async () => {
   open("/");
   expect(await screen.findByRole("link", { name: /Plan a session/ })).toHaveAttribute("href", "/sessions?new=1");
 });
+
+test("a server error for the start shows under the date", async () => {
+  open(
+    "/sessions?edit=1&session=g1",
+    {
+      "GET /api/sessions/g1": () => jsonResponse(detail(card())),
+      "PUT /api/sessions/g1": () => jsonResponse({ status: 400, title: "Check the form", errors: { startsAt: ["Pick a future date"] } }, 400),
+    },
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Edit session" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+  expect(await within(dialog).findByText("Pick a future date")).toBeInTheDocument();
+});
+
+test("a refused mvp shows under the mvp field", async () => {
+  const played = card({ id: "p1", title: "Operation: Snowball", startsAt: "2026-11-22T14:00:00Z" });
+  open(
+    "/sessions?tab=past&result=p1",
+    {
+      "GET /api/sessions/p1": () => jsonResponse(detail(played)),
+      "PUT /api/sessions/p1/result": () => jsonResponse({ status: 400, title: "Check the form", errors: { mvp: ["Pick one of the players"] } }, 400),
+    },
+    { past: [played] },
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Add result" });
+  await userEvent.click(await within(dialog).findByRole("button", { name: "Save result" }));
+  expect(await within(dialog).findByText("Pick one of the players")).toBeInTheDocument();
+});

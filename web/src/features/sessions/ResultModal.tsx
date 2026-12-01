@@ -13,7 +13,9 @@ export function ResultModal({ id, onClose, onSaved }: { id: string; onClose: () 
   const save = useSessionResult();
   const [result, setResult] = useState<string | null>(null);
   const [mvp, setMvp] = useState<string | null>(null);
-  const errors = save.error instanceof ApiError ? (save.error.errors ?? {}) : {};
+  const server = save.error instanceof ApiError ? (save.error.errors ?? {}) : {};
+  // The domain names the MVP field "mvp".
+  const errors = { result: server.result, mvpParticipantId: server.mvpParticipantId ?? server.mvp };
   const other = save.error instanceof ApiError && !save.error.errors ? save.error : null;
 
   if (!s) {

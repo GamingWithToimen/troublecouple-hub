@@ -58,7 +58,8 @@ function initial(existing: SessionDetail | undefined, now: Date): { input: Sessi
 const fieldErrors = (error: unknown): Record<string, string> => {
   if (!(error instanceof ApiError) || !error.errors) return {};
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(error.errors)) if (v[0]) out[k] = v[0];
+  // The domain names the start startsAt; the form shows it under the date.
+  for (const [k, v] of Object.entries(error.errors)) if (v[0]) out[k === "startsAt" ? "date" : k] = v[0];
   return out;
 };
 

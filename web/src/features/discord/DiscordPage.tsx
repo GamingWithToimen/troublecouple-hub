@@ -255,7 +255,7 @@ function RolesCard() {
         title="Roles"
         action={
           writer && (
-            <Button size="sm" variant="ghost" icon="plus" iconSize="sm" data-added="" onClick={() => setEditing("new")}>
+            <Button size="sm" variant="ghost" icon="plus" iconSize="sm" onClick={() => setEditing("new")}>
               New role
             </Button>
           )
@@ -270,14 +270,14 @@ function RolesCard() {
               <i style={{ background: r.color }} />
               <b>{r.name}</b>
               {r.syncedWithTwitch && <span className="bd acc">Synced with Twitch</span>}
-              <span className="dim num" style={{ fontSize: 13, minWidth: 44, textAlign: "right", marginLeft: "auto" }}>
+              <span className="dim num" style={{ fontSize: 13, minWidth: 44, textAlign: "right" }}>
                 {fmt(r.members)}
               </span>
             </>
           );
           // Managed roles (bots, Twitch Subscriber) belong to Discord: shown, not editable.
           return writer && !r.managed ? (
-            <button key={r.id} type="button" className="role" data-added="" style={{ width: "100%", background: "none", border: 0, color: "inherit", cursor: "pointer", textAlign: "left" }} onClick={() => setEditing(r)}>
+            <button key={r.id} type="button" className="role" onClick={() => setEditing(r)}>
               {body}
             </button>
           ) : (

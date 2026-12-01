@@ -146,8 +146,11 @@ Every endpoint answers 409 "Discord is not connected. Connect it in Settings." w
 | GET | `/api/discord/activity?days=14` | `{ days: [{ date, messages }], online, messagesToday }`; `days` 7–30, missing days are 0 | `discord.read` |
 | GET | `/api/discord/channels` | `[{ category, voice, channels: [{ id, name, type, messagesToday, share, inVoice }] }]`; `share` 0–100 relative to the busiest channel today. Channels without a category are grouped as "Text" / "Voice" | `discord.read` |
 | GET | `/api/discord/messages/recent` | Last 5 messages `[{ author, bot, channel, text, at }]`, held in memory only (D17); empty after a restart | `discord.read` |
-| GET | `/api/discord/roles` | `[{ id, name, color "#rrggbb", members, managed, syncedWithTwitch }]`, highest first; `syncedWithTwitch` only while the Subscriber role sync module is on (D7c) | `discord.read` |
-| GET | `/api/discord/notifications` | Switches, `goLiveChannelId`, `scheduleChannelId`, `clipChannelId`, `welcomeChannelId`, `logChannelId`, `mention`, `template`, `welcomeTemplate`, and the `channels` / `roles` to choose from. Empty channels are filled by name on connect and on every refresh; a choice the team made is never overwritten | `discord.read` |
+| GET | `/api/discord/roles` | `[{ id, name, color "#rrggbb", members, managed, syncedWithTwitch, hoist, mentionable }]`, highest first; `syncedWithTwitch` only while the Subscriber role sync module is on (D7c) | `discord.read` |
+| POST | `/api/discord/roles` | **Roles from the hub** (owner request 30 Nov 2026): `{ name 1–100, color "#rrggbb" (default #99aab5), hoist, mentionable }` → 201 role. Created on Discord at once without permissions (`permissions: "0"`), stored, audited | `discord.write` |
+| PUT | `/api/discord/roles/{id}` | Same body; never touches permissions | `discord.write` |
+| DELETE | `/api/discord/roles/{id}` | 204 | `discord.write` |
+| GET | `/api/discord/notifications` | Switches, `goLiveChannelId`, `scheduleChannelId`, `clipChannelId`, `welcomeChannelId`, `logChannelId`, `sessionChannelId` (read-only: where sessions are posted), `mention`, `template`, `welcomeTemplate`, and the `channels` / `roles` to choose from. Empty channels are filled by name on connect and on every refresh; a choice the team made is never overwritten | `discord.read` |
 | PUT | `/api/discord/notifications` | Saves; 400 `errors.template` "Unknown variable {x}. Use {streamer}, {title}, {game}, {role} or {link}.", `errors.goLiveChannelId` "Pick a channel" | `discord.write` |
 | POST | `/api/discord/notifications/test` | `{ template? }` (the unsaved text) → 202 `{ channel: "#mod-log" }`; posts with sample values in the bot log channel and never pings | `discord.write` |
 | POST | `/api/discord/announcements` | `{ channelId, mention, message, confirmEveryone? }` → 202 `{ id, status, channel }`, posted as an embed by the outbox. `Idempotency-Key` header: a repeat returns the first result. 10 per minute per user (429 + `Retry-After`) | `discord.write` |
@@ -158,20 +161,28 @@ Every endpoint answers 409 "Discord is not connected. Connect it in Settings." w
 | GET / PUT | `/api/discord/moderation` | `{ automodFilter, blockUnknownLinks, capsFilter, raidProtection, slowModeGeneral, verificationLevel: low|medium|high }`; a save queues `discord.moderation.apply` with only what changed (the caps filter and raid protection are bot-side; the server's slow mode and verification level are only touched when changed here) | `discord.write` |
 | ~~POST~~ | ~~New role~~ | "New role" opens the server in Discord (decision D13) | |
 
+Role refusals (409): "Discord manages this role." for managed roles and @everyone; "TC Bot can only change roles below its own. Move TC Bot's role up in Discord." for a role at or above TC Bot's highest role; "Discord refused: {message}" for anything else Discord turns down. A 400 says "Give the role a name" or "Pick a color like #99aab5".
+
 ## 10. Gaming sessions
 
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
-| GET | `/api/sessions?tab=upcoming\|mine\|past` | Lists | signed in |
-| GET | `/api/sessions/{id}` | Detail modal (players, waitlist, open slots) | signed in |
-| POST | `/api/sessions` | Create; posts in #game-night with Join/Leave buttons | `sessions.write` |
-| PUT | `/api/sessions/{id}` | **new:** edit (the design has no edit form yet, decision D12) | `sessions.write` |
-| POST | `/api/sessions/{id}/cancel` | **new:** cancel; updates the Discord post | `sessions.write` |
+| GET | `/api/sessions?tab=upcoming\|mine\|past` | `SessionCard[]`. Upcoming: scheduled and not started, soonest first. Mine: those I joined, am waitlisted for, or host. Past: started and not cancelled, newest first, the last 50 | signed in |
+| GET | `/api/sessions/{id}` | `SessionDetail` (players, waitlist, `etag`, `discordUrl`) | signed in |
+| POST | `/api/sessions` | Create (`SessionRequest` with `addMe`); posts in the session channel (#looking-for-group) with Join/Leave buttons. 201 `SessionDetail` | `sessions.write` |
+| PUT | `/api/sessions/{id}` | Edit (D12); needs `If-Match: "{etag}"` | `sessions.write` |
+| POST | `/api/sessions/{id}/cancel` | Cancel; marks the Discord post cancelled and removes its community event | `sessions.write` |
 | POST | `/api/sessions/{id}/join` | Current user joins or is waitlisted. Returns `{ status: "joined" \| "waitlisted", position? }` | signed in |
-| DELETE | `/api/sessions/{id}/join` | Leave; promotes the first waitlisted player and DMs them | signed in |
-| PUT | `/api/sessions/{id}/result` | **new, decision D12:** result text + MVP for past sessions | `sessions.write` |
+| DELETE | `/api/sessions/{id}/join` | Leave; promotes the first waitlisted player and DMs them. Returns `{ status: "left" }` | signed in |
+| PUT | `/api/sessions/{id}/result` | Result (≤ 200) and MVP (`mvpParticipantId`, one of the joined players) once the session has started (D12); sets `completed` | `sessions.write` |
 
 Community members join through the Discord buttons, handled by the bot, not this API (decision D15).
+
+**SessionCard:** `{ id, title, game { id, name, boxArtUrl }, startsAt, platform, maxPlayers, joined, waiting, status "scheduled"|"cancelled"|"completed", shownStatus "open"|"soon"|"full", host { id, name }, voice { id, name } | null, audience, notes, players [{ name, avatarUrl }], me "joined"|"waitlisted"|null, myPosition, result, mvp { name } | null }`. **SessionDetail** adds `etag`, `playersAll [{ participantId, name, avatarUrl, host, me, source "hub"|"discord" }]`, `waitlist [{ participantId, name, position }]` and `discordUrl` (the post, or null).
+
+**SessionRequest:** `{ categoryId, title, date "yyyy-MM-dd", time "HH:mm" (workspace time), platform, maxPlayers, voiceChannelId | null, audience, notes, addMe }` (`addMe` is read on create only).
+
+Refusals: 409 "This session was cancelled.", "This session already started.", "Add the result once the session has started."; 412 "This session changed in another tab. Reload to see the latest version" for a stale `If-Match`; 400 field errors, among them `maxPlayers` "{n} players already joined. Keep at least {n} slots.", `title` "Add a title for the session", `startsAt` / `date` "Pick a future date", `categoryId` "Choose a game", `voiceChannelId` "Pick a voice channel", `mvp` "Pick one of the players".
 
 ## 11. Analytics
 
