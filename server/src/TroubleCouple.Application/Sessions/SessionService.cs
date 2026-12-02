@@ -174,6 +174,13 @@ public sealed class SessionService(IAppDbContext db, IHubUsers users, ILiveNotif
             result = s.Join(memberId, userId, source, now);
             if (result.Changed)
             {
+                if (memberId is { } member && result.Status == ParticipantStatuses.Joined
+                    && await db.CommunityMembers.FirstOrDefaultAsync(m => m.Id == member, cancellationToken) is { } player)
+                {
+                    await Notifications.NotificationService.RaiseAsync(
+                        db, now, new("session_joined", "pad", [new(player.Name, true), new($" joined {s.Title}", false)], $"/sessions?session={s.Id}", $"join:{s.Id}:{member}"), cancellationToken);
+                }
+
                 await DiscordSessionPost.QueueAsync(db, s.Id, now, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
             }

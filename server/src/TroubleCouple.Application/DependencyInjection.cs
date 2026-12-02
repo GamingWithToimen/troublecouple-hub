@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<MeService>();
         services.AddScoped<TeamService>();
         services.AddScoped<Notifications.NotificationService>();
+        services.AddScoped<Notifications.NotificationJobService>();
         services.AddScoped<IntegrationsService>();
         services.AddScoped<TwitchIntegrationService>();
         services.AddMemoryCache();

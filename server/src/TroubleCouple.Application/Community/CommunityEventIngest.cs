@@ -1,5 +1,6 @@
 using System.Text.Json;
 using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Application.Notifications;
 using TroubleCouple.Domain.Community;
 
 namespace TroubleCouple.Application.Community;
@@ -26,6 +27,7 @@ public sealed class CommunityEventIngest(IAppDbContext db, ILiveNotifier notifie
         var now = clock.GetUtcNow();
         var broadcaster = await CommunityMembers.BroadcasterIdAsync(db, cancellationToken);
         ActivityEvent? activity = null;
+        NotificationDraft? notification = null;
         switch (subscriptionType)
         {
             case "channel.follow":
@@ -35,6 +37,7 @@ public sealed class CommunityEventIngest(IAppDbContext db, ILiveNotifier notifie
                     m.SetFollowed(at);
                     m.Seen(at);
                     activity = ActivityEvent.Create(ActivityTypes.Follow, m.Id, m.Name, null, at, messageId);
+                    notification = new NotificationDraft("new_follower", "heart", [new(m.Name, true), new(" followed", false)], $"/community?member={m.Id}", $"follow:{messageId}");
                     break;
                 }
 
@@ -46,6 +49,7 @@ public sealed class CommunityEventIngest(IAppDbContext db, ILiveNotifier notifie
                     if (!Bool(e, "is_gift"))
                     {
                         activity = ActivityEvent.Create(ActivityTypes.Subscribe, m.Id, m.Name, Json(new { tier }), now, messageId);
+                        notification = Subscriber(m.Name, " subscribed", messageId);
                     }
 
                     break;
@@ -58,6 +62,7 @@ public sealed class CommunityEventIngest(IAppDbContext db, ILiveNotifier notifie
                     var tier = Text(e, "tier") ?? "1000";
                     m.SetSubscription(true, tier, months);
                     activity = ActivityEvent.Create(ActivityTypes.Resubscribe, m.Id, m.Name, Json(new { months, tier }), now, messageId);
+                    notification = Subscriber(m.Name, $" resubscribed ({months} month{(months == 1 ? "" : "s")})", messageId);
                     break;
                 }
 
@@ -66,6 +71,7 @@ public sealed class CommunityEventIngest(IAppDbContext db, ILiveNotifier notifie
                     var anonymous = Bool(e, "is_anonymous") || Text(e, "user_id") is null;
                     var m = anonymous ? null : await UserAsync(e, "user", now, cancellationToken);
                     activity = ActivityEvent.Create(ActivityTypes.GiftSubs, m?.Id, m?.Name ?? "Anonymous", Json(new { count = Int(e, "total"), tier = Text(e, "tier") ?? "1000" }), now, messageId);
+                    notification = Subscriber(m?.Name ?? "Anonymous", Int(e, "total") == 1 ? " gifted 1 sub" : $" gifted {Int(e, "total")} subs", messageId);
                     break;
                 }
 
@@ -97,6 +103,11 @@ public sealed class CommunityEventIngest(IAppDbContext db, ILiveNotifier notifie
             await CommunityMembers.AddActivityAsync(db, activity, cancellationToken);
         }
 
+        if (notification is not null)
+        {
+            await NotificationService.RaiseAsync(db, now, notification, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await notifier.CommunityChangedAsync(cancellationToken);
         return true;
@@ -104,6 +115,9 @@ public sealed class CommunityEventIngest(IAppDbContext db, ILiveNotifier notifie
 
     private Task<CommunityMember> UserAsync(JsonElement e, string prefix, DateTimeOffset now, CancellationToken cancellationToken) =>
         CommunityMembers.TwitchAsync(db, Text(e, $"{prefix}_id") ?? throw new InvalidOperationException($"{prefix}_id is missing"), Text(e, $"{prefix}_login"), Text(e, $"{prefix}_name"), now, cancellationToken);
+
+    private static NotificationDraft Subscriber(string name, string what, string messageId) =>
+        new("new_subscriber", "star", [new(name, true), new(what, false)], "/community", $"sub:{messageId}");
 
     private static string Json(object data) => JsonSerializer.Serialize(data);
 
