@@ -18,6 +18,8 @@
   --ink3: #8484a0;
   --acc: #8b5cf6;
   --acc2: #a78bfa;
+  /* Under white button text: at least 4.5:1 (D36). */
+  --accb: #7c3aed;
   --blue: #3b82f6;
   --cyan: #38bdf8;
   --live: #f43f5e;
@@ -40,9 +42,9 @@
 }
 
 /* Accent themes (Settings → Appearance) */
-:root[data-accent="blue"] { --acc: #3b82f6; --acc2: #7cb0ff; }
-:root[data-accent="cyan"] { --acc: #0ea5e9; --acc2: #5cc8f7; }
-:root[data-accent="magenta"] { --acc: #c026d3; --acc2: #e47cf0; }
+:root[data-accent="blue"] { --acc: #3b82f6; --acc2: #7cb0ff; --accb: #2563eb; }
+:root[data-accent="cyan"] { --acc: #0ea5e9; --acc2: #5cc8f7; --accb: #0369a1; }
+:root[data-accent="magenta"] { --acc: #c026d3; --acc2: #e47cf0; --accb: #a21caf; }
 
 /* OLED background */
 :root[data-bg="oled"] { --bg: #000; --s1: #07070a; --s2: #0e0e13; --s3: #16161d; --line: #1b1b23; }

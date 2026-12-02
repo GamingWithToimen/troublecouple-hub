@@ -43,10 +43,16 @@ test("follows the prototype's layout with honest empty states before Twitch and 
     "GET /api/workspace": () => jsonResponse(WORKSPACE),
     "GET /api/analytics/summary": () => jsonResponse(EMPTY_SUMMARY),
     "GET /api/analytics/streams": () => jsonResponse([]),
+    "GET /api/live": () => jsonResponse(OFFLINE),
+    "GET /api/streams/upcoming": () => jsonResponse([]),
+    "GET /api/clips": () => jsonResponse({ items: [] }),
+    "GET /api/clips/to-review": () => jsonResponse({ count: 0 }),
+    "GET /api/events": () => jsonResponse([]),
   });
   renderWithProviders(<OverviewPage />);
   await screen.findByText("twitch.tv/troublecouple");
   await screen.findByRole("heading", { name: "No streams yet" });
+  await screen.findByText("Offline");
 
   const status = screen.getByRole("region", { name: "Stream status" });
   expect(within(status).getByText("Offline")).toBeInTheDocument();
@@ -116,8 +122,8 @@ test("with a scheduled stream the console counts down to it and links to its for
   });
   renderWithProviders(<OverviewPage />);
 
+  expect(await screen.findByRole("heading", { name: "Lethal Company with chat" })).toBeInTheDocument();
   const status = screen.getByRole("region", { name: "Stream status" });
-  expect(await within(status).findByRole("heading", { name: "Lethal Company with chat" })).toBeInTheDocument();
   expect(within(status).getByText("5h 10m")).toBeInTheDocument();
   expect(within(status).getByText("until go-live at 20:00")).toBeInTheDocument();
   expect(within(status).getByText("Next stream · Today, Sat 28 Nov")).toBeInTheDocument();
@@ -303,4 +309,123 @@ test("overview lists the next four community events", async () => {
   expect(within(card).getByText("Fri 20:30 · Gaming session")).toBeInTheDocument();
   expect(within(card).getByText("Raid party")).toBeInTheDocument();
   expect(within(card).queryByText("Too far away")).not.toBeInTheDocument();
+});
+
+const SESSION_USER = { user: { id: "u1", displayName: "TroubleCouple", twitchLogin: "troublecouple", avatarUrl: null, teamRole: "owner" }, permissions: [], integrations: { twitch: "connected", discord: "disconnected" } };
+const ALL_EMPTY = {
+  "GET /api/workspace": () => jsonResponse(WORKSPACE),
+  "GET /api/live": () => jsonResponse(OFFLINE),
+  "GET /api/streams/upcoming": () => jsonResponse([]),
+  "GET /api/analytics/summary": () => jsonResponse(EMPTY_SUMMARY),
+  "GET /api/analytics/streams": () => jsonResponse([]),
+  "GET /api/clips": () => jsonResponse({ items: [], page: 1, totalPages: 1, total: 0, matching: 0, facets: {} }),
+  "GET /api/clips/to-review": () => jsonResponse({ count: 0 }),
+  "GET /api/moderation/queue/count": () => jsonResponse({ count: 0 }),
+  "GET /api/events": () => jsonResponse([]),
+};
+const failed = () => jsonResponse({ status: 500, title: "Something went wrong on our side" }, 500);
+const showOverview = (routes: Parameters<typeof stubApi>[0] = {}) => {
+  stubApi({ ...ALL_EMPTY, ...routes });
+  return renderWithProviders(<OverviewPage />, { session: SESSION_USER as never });
+};
+
+test("while loading nothing claims to be offline or empty", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+  renderWithProviders(<OverviewPage />, { session: SESSION_USER as never });
+  for (const claim of ["Offline", "No stream planned yet", "No clips yet", "No events planned", "No streams yet"]) expect(screen.queryByText(claim)).toBeNull();
+  expect(screen.getByRole("region", { name: "Stream status" })).toHaveAttribute("aria-busy", "true");
+});
+
+test("an unknown live status is not shown as offline and can be retried", async () => {
+  let down = true;
+  showOverview({ "GET /api/live": () => (down ? failed() : jsonResponse(OFFLINE)) });
+  const status = screen.getByRole("region", { name: "Stream status" });
+  expect(await within(status).findByText("Could not load the stream status")).toBeInTheDocument();
+  expect(screen.queryByText("Offline")).toBeNull();
+  expect(screen.queryByText(/No stream planned yet/)).toBeNull();
+  down = false;
+  await userEvent.click(within(status).getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Offline")).toBeInTheDocument();
+});
+
+test("a known next stream stays visible when the live status is unknown", async () => {
+  const next = { id: "s1", title: "Ghost night", category: null, startsAt: new Date(Date.now() + 864e5).toISOString(), date: "", time: "", durationMin: 60, status: "scheduled", description: "", tags: [], postDiscordAlert: false, cancelReason: null, syncStatus: "synced", syncError: null, stats: null, etag: "1" };
+  showOverview({ "GET /api/live": failed, "GET /api/streams/upcoming": () => jsonResponse([next]) });
+  expect(await screen.findByRole("heading", { name: "Ghost night" })).toBeInTheDocument();
+  expect(screen.getByText(/Could not check whether you are live/)).toBeInTheDocument();
+  expect(screen.queryByText("Offline")).toBeNull();
+});
+
+test("Discord activity that fails can be retried", async () => {
+  stubApi({ ...ALL_EMPTY, "GET /api/discord/activity": failed });
+  renderWithProviders(<OverviewPage />, { session: { ...SESSION_USER, integrations: { twitch: "connected", discord: "connected" } } as never });
+  expect(await screen.findByText("Could not load Discord activity")).toBeInTheDocument();
+});
+
+test.each([
+  ["GET /api/streams/upcoming", "Could not load your streams", "No stream planned yet"],
+  ["GET /api/clips", "Could not load your clips", "No clips yet"],
+  ["GET /api/events", "Could not load your events", "No events planned"],
+  ["GET /api/analytics/streams", "Could not load your viewers", "No streams yet"],
+])("%s failing says so instead of showing nothing", async (route, message, claim) => {
+  showOverview({ [route]: failed, "GET /api/analytics/summary": failed });
+  const title = await screen.findByText(message);
+  expect(screen.queryByRole("heading", { name: claim })).toBeNull();
+  expect(within(title.parentElement as HTMLElement).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+test("the last 7 days can be retried", async () => {
+  let down = true;
+  showOverview({ "GET /api/analytics/summary": () => (down ? failed() : jsonResponse({ ...EMPTY_SUMMARY, current: { ...PERIOD, avgViewers: 12, streams: 1 } })) });
+  const week = screen.getByRole("region", { name: /Last 7 days/ });
+  await userEvent.click(await within(week).findByRole("button", { name: "Try again" }));
+  down = false;
+  await userEvent.click(await within(week).findByRole("button", { name: "Try again" }));
+  expect(await within(week).findByText("12")).toBeInTheDocument();
+});
+
+test("a failed refresh keeps the live numbers and says they are old", async () => {
+  const { queryClient } = (() => {
+    stubApi({ ...ALL_EMPTY, "GET /api/live": failed });
+    return renderOverview();
+  })();
+  await screen.findByText("Could not load the stream status");
+  act(() => applyRealtime(queryClient, "liveStats", { ...OFFLINE, live: true, title: "Quota night", viewers: 31 }));
+  expect(await screen.findByText("Quota night")).toBeInTheDocument();
+  const status = screen.getByRole("region", { name: "Stream status" });
+  expect(within(status).queryByText(/Not refreshing/)).toBeNull();
+  await act(() => queryClient.refetchQueries({ queryKey: ["live"] }));
+  expect(await within(status).findByText(/Not refreshing\. Last update \d\d:\d\d/)).toBeInTheDocument();
+  expect(within(status).getByText("Quota night")).toBeInTheDocument();
+});
+
+test("unknown counts show a dash, not zero", async () => {
+  showOverview({ "GET /api/clips/to-review": failed, "GET /api/moderation/queue/count": failed });
+  expect(await screen.findByLabelText("Held messages: could not load")).toHaveTextContent("–");
+  expect(screen.getByLabelText("Clips to review: could not load")).toHaveTextContent("–");
+  expect(screen.queryByText(/Nothing is waiting for you/)).toBeNull();
+});
+
+test("the greeting says what is waiting, with links", async () => {
+  showOverview({ "GET /api/clips/to-review": () => jsonResponse({ count: 2 }), "GET /api/moderation/queue/count": () => jsonResponse({ count: 1 }) });
+  expect(await screen.findByRole("link", { name: "2 clips" })).toHaveAttribute("href", "/clips?status=processing");
+  expect(screen.getByRole("link", { name: "1 held chat message" })).toHaveAttribute("href", "/community");
+  expect(screen.getByText(/are waiting for you\./)).toBeInTheDocument();
+});
+
+test("one waiting item is singular; none says so", async () => {
+  const first = showOverview({ "GET /api/clips/to-review": () => jsonResponse({ count: 1 }) });
+  expect(await screen.findByRole("link", { name: "1 clip" })).toBeInTheDocument();
+  expect(screen.getByText(/is waiting for you\./)).toBeInTheDocument();
+  first.unmount();
+  showOverview();
+  expect(await screen.findByText(/Nothing is waiting for you\./)).toBeInTheDocument();
+});
+
+test("while live, reviewing held messages sits in the console and scheduling steps back", async () => {
+  showOverview({ "GET /api/live": () => jsonResponse({ ...OFFLINE, live: true, title: "Quota night", viewers: 31 }), "GET /api/moderation/queue/count": () => jsonResponse({ count: 3 }) });
+  await screen.findByText("Quota night");
+  const status = screen.getByRole("region", { name: "Stream status" });
+  expect(await within(status).findByRole("link", { name: "Review held (3)" })).toHaveAttribute("href", "/community");
+  for (const link of screen.getAllByRole("link", { name: "Schedule stream" })) expect(link).not.toHaveClass("pri");
 });

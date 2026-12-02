@@ -29,7 +29,7 @@ export function IntegrationStatusPill({ name, connected, href }: { name: string;
   );
   const className = `istat ${connected ? "connected" : "disconnected"}`;
   return href ? (
-    <Link className={className} to={href} title={`${name}: ${connected ? "Connected" : "Not connected"}`}>
+    <Link className={className} to={href} data-short={name.slice(0, 2)} aria-label={`${name}: ${connected ? "Connected" : "Not connected"}`} title={`${name}: ${connected ? "Connected" : "Not connected"}`}>
       {content}
     </Link>
   ) : (

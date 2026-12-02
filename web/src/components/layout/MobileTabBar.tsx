@@ -1,4 +1,5 @@
 import { NavLink, useNavigate } from "react-router";
+import { CREATE_ACTIONS } from "../../app/createActions";
 import { Icon } from "../ui/Icon";
 import { Menu, MenuHeading, MenuItem } from "../ui/Menu";
 
@@ -19,10 +20,11 @@ export function MobileTabBar({ onOpenNav }: { onOpenNav: () => void }) {
       </NavLink>
       <Menu wrapperStyle={{ display: "contents" }} triggerClassName="fab" triggerLabel="Create" trigger={<Icon name="plus" />} menuStyle={{ bottom: 78, top: "auto", right: 12, position: "fixed" }}>
         <MenuHeading>Quick actions</MenuHeading>
-        <MenuItem icon="radio" onSelect={() => navigate("/streams")}>Schedule a stream</MenuItem>
-        <MenuItem icon="pad" onSelect={() => navigate("/sessions")}>Plan a gaming session</MenuItem>
-        <MenuItem icon="discord" onSelect={() => navigate("/discord")}>Post Discord announcement</MenuItem>
-        <MenuItem icon="scissors" onSelect={() => navigate("/clips")}>Review new clips</MenuItem>
+        {CREATE_ACTIONS.map((a) => (
+          <MenuItem key={a.label} icon={a.icon} added={a.added} onSelect={() => navigate(a.to)}>
+            {a.label}
+          </MenuItem>
+        ))}
       </Menu>
       <NavLink to="/sessions" className={tabClass}>
         <Icon name="pad" />
