@@ -19,4 +19,7 @@ public interface ILiveNotifier
 
     /// <summary>"sessionsChanged": a session, its players or its waitlist changed.</summary>
     Task SessionsChangedAsync(CancellationToken cancellationToken);
+
+    /// <summary>"notification": the bell has something new.</summary>
+    Task NotificationAsync(CancellationToken cancellationToken);
 }

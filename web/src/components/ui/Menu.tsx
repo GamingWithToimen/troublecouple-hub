@@ -4,6 +4,9 @@ import { Icon, type IconName } from "./Icon";
 
 const CloseMenu = createContext<() => void>(() => {});
 
+/** For menu content that is not a MenuItem (the notification list). */
+export const useCloseMenu = () => useContext(CloseMenu);
+
 interface MenuProps {
   trigger: ReactNode;
   children: ReactNode;

@@ -10,6 +10,7 @@ import { Icon, type IconName } from "../../components/ui/Icon";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { Switch } from "../../components/ui/Switch";
+import { Tag } from "../../components/ui/Tag";
 import { Select, TextField } from "../../components/ui/TextField";
 import { useToast } from "../../components/ui/Toast";
 import { usePreferences, type Accent, type Density } from "../../hooks/usePreferences";
@@ -22,6 +23,7 @@ import { IntegrationCard, PROVIDERS } from "./IntegrationCard";
 import {
   connectTwitch,
   useDisconnectTwitch,
+  useDmCandidates,
   useIntegrations,
   useRestoreTwitch,
   useSyncTwitch,
@@ -30,6 +32,7 @@ import {
   useSaveNotifications,
   useSaveProfile,
   useTeam,
+  type DmRecipient,
   type NotificationPreferences,
   type Profile,
   type ProfileInput,
@@ -334,6 +337,7 @@ function NotificationsTab() {
 function NotificationsForm({ prefs }: { prefs: NotificationPreferences }) {
   const [events, setEvents] = useState(prefs.events);
   const [quiet, setQuiet] = useState(prefs.quietHoursEnabled);
+  const [recipients, setRecipients] = useState(prefs.dmRecipients ?? []);
   const save = useSaveNotifications();
   const toast = useToast();
   const toggle = (event: string, channel: "inApp" | "discordDm", on: boolean) => setEvents(events.map((r) => (r.event === event ? { ...r, [channel]: on } : r)));
@@ -377,6 +381,8 @@ function NotificationsForm({ prefs }: { prefs: NotificationPreferences }) {
         Email notifications are not available yet.
       </p>
       <div className="sep" />
+      <DmRecipients value={recipients} onChange={setRecipients} />
+      <div className="sep" />
       <div className="setrow">
         <div className="tx">
           <b>Quiet hours</b>
@@ -396,13 +402,59 @@ function NotificationsForm({ prefs }: { prefs: NotificationPreferences }) {
           variant="primary"
           disabled={save.isPending}
           onClick={() =>
-            save.mutate({ events, quietHoursEnabled: quiet }, { onSuccess: () => toast({ kind: "ok", title: "Notification settings saved", body: "Changes apply to new notifications." }) })
+            save.mutate({ events, quietHoursEnabled: quiet, dmRecipientIds: recipients.map((r) => r.discordUserId) }, { onSuccess: () => toast({ kind: "ok", title: "Notification settings saved", body: "Changes apply to new notifications." }) })
           }
         >
           Save preferences
         </Button>
       </div>
     </Card>
+  );
+}
+
+/** D33: the hub has one shared account, so the team picks which server members get its DMs. */
+function DmRecipients({ value, onChange }: { value: DmRecipient[]; onChange: (v: DmRecipient[]) => void }) {
+  const [q, setQ] = useState("");
+  const found = useDmCandidates(q.trim());
+  const list = (found.data ?? []).filter((m) => !value.some((v) => v.discordUserId === m.discordUserId));
+  return (
+    <div data-added="dm-recipients">
+      <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+        {value.map((r) => (
+          <Tag key={r.discordUserId} onRemove={() => onChange(value.filter((v) => v !== r))}>
+            {r.name}
+          </Tag>
+        ))}
+        {value.length === 0 && <span className="dim">Nobody gets Discord DMs yet.</span>}
+      </div>
+      {value.length < 2 && (
+        <TextField label="Send Discord DMs to" type="search" icon="search" hint="At most 2 members of your Discord server" value={q} onChange={(e) => setQ(e.target.value)} />
+      )}
+      {value.length < 2 &&
+        q.trim() !== "" &&
+        (found.data && list.length === 0 ? (
+          <p className="mut">Nobody else called &quot;{q.trim()}&quot; on Discord.</p>
+        ) : (
+          list.map((m) => (
+            <div key={m.discordUserId} className="li">
+              <Avatar name={m.name} size="sm" />
+              <div className="tx">
+                <b>{m.name}</b>
+              </div>
+              <Button
+                size="sm"
+                aria-label={`Add ${m.name}`}
+                onClick={() => {
+                  onChange([...value, m]);
+                  setQ("");
+                }}
+              >
+                Add
+              </Button>
+            </div>
+          ))
+        ))}
+    </div>
   );
 }
 

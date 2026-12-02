@@ -354,3 +354,10 @@ test("Clip from VOD shows the server's message under the field", async () => {
 
   expect(await within(dialog).findByText("The stream lasted 3h, so the clip has to end before that")).toBeInTheDocument();
 });
+
+test("a link to a stream outside the shown month opens it in its own month", async () => {
+  const old = stream({ id: "old1", title: "Summer marathon", startsAt: "2026-08-10T18:00:00Z", date: "2026-08-10", status: "ended" });
+  const api = open("/streams?stream=old1", { "GET /api/streams/old1": () => jsonResponse(old) });
+  expect(await screen.findByRole("heading", { name: "Summer marathon" })).toBeInTheDocument();
+  await waitFor(() => expect(api.mock.calls.some(([u]) => String(u).startsWith("/api/streams?from=2026-07-27"))).toBe(true));
+});

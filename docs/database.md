@@ -80,11 +80,11 @@ Infrastructure: data_protection_keys, qrtz_* (Quartz job store)
 
 Unique partial index on (provider, lower(platform_login)) where accepted_at and revoked_at are null.
 
-**user_preferences** (1:1 users): `theme` (`midnight`, `oled`), `accent` (`purple`, `blue`, `cyan`, `magenta`), `density` (`comfortable`, `compact`), `sidebar_collapsed` bool, `quiet_hours_enabled` bool, `quiet_hours_start` time (01:00), `quiet_hours_end` time (09:00).
+**user_preferences** (1:1 users): `theme` (`midnight`, `oled`), `accent` (`purple`, `blue`, `cyan`, `magenta`), `density` (`comfortable`, `compact`), `sidebar_collapsed` bool, `quiet_hours_enabled` bool, `quiet_hours_start` time (01:00), `quiet_hours_end` time (09:00), `dm_recipient_ids` text[] (D33).
 
 **notification_preferences**: `user_id`, `event_type` (8 values: `stream_starts_soon`, `new_follower`, `new_subscriber`, `new_clip`, `automod_held`, `session_joined`, `integration_attention`, `weekly_report`), `channel` (`in_app`, `email`, `discord_dm`), `enabled`. PK (user_id, event_type, channel). Seeded with the prototype's defaults.
 
-**notifications**: `id`, `user_id` FK, `type`, `icon`, `title` (plain text with optional bold spans as structured `jsonb` rather than HTML), `link`, `created_at`, `read_at`. Index (user_id, created_at desc) and partial index where read_at is null.
+**notifications**: `id`, `user_id` FK, `type`, `icon`, `title` (plain text with optional bold spans as structured `jsonb` rather than HTML), `link`, `dedupe_key`, `in_app`, `created_at`, `read_at`. Index (user_id, created_at desc), partial index where read_at is null, unique (user_id, dedupe_key).
 
 **workspace** (1 row): `name` (TroubleCouple), `time_zone`, `twitch_channel_login`, `created_at`.
 

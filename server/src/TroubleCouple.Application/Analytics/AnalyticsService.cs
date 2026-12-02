@@ -36,6 +36,9 @@ public sealed class AnalyticsService(IAppDbContext db, TimeProvider clock)
     /// <param name="TimeKnown">False for a day from the Creator Dashboard CSV (D28): its start time was never known.</param>
     private sealed record Row(Guid Id, string Title, string Category, DateTimeOffset StartsAt, int DurationMin, decimal? Avg, int? Peak, int? Followers, bool TimeKnown = true);
 
+    /// <summary>The totals of streams that started in [from, to).</summary>
+    public async Task<PeriodDto> PeriodAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct) => Period(await RowsAsync(from, to, ct));
+
     public async Task<SummaryDto> SummaryAsync(string? range, CancellationToken ct)
     {
         var (from, to, days) = Range(range);

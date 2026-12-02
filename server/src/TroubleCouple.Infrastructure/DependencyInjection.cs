@@ -28,10 +28,11 @@ public static class DependencyInjection
         }
 
         services.AddSingleton<AuditableEntitiesInterceptor>();
+        services.AddSingleton<NotificationPushInterceptor>();
         services.AddDbContext<AppDbContext>((sp, options) => options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("ef_migrations_history"))
             .UseSnakeCaseNamingConvention()
-            .AddInterceptors(sp.GetRequiredService<AuditableEntitiesInterceptor>()));
+            .AddInterceptors(sp.GetRequiredService<AuditableEntitiesInterceptor>(), sp.GetRequiredService<NotificationPushInterceptor>()));
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
@@ -64,6 +65,7 @@ public static class DependencyInjection
         services.AddHostedService<ClipJobs>();
         services.AddHostedService<CommunityJobs>();
         services.AddHostedService<SessionJobs>();
+        services.AddHostedService<NotificationJobs>();
         services.AddSingleton<DiscordJobs>();
         services.AddHostedService(sp => sp.GetRequiredService<DiscordJobs>());
         services.AddSingleton<IDiscordBotControl>(sp => sp.GetRequiredService<DiscordJobs>());

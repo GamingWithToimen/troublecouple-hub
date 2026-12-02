@@ -14,9 +14,11 @@ public sealed record PreferencesDto(string Theme, string Accent, string Density,
 
 public sealed record NotificationRowDto(string Event, bool InApp, bool Email, bool DiscordDm);
 
-public sealed record NotificationPreferencesDto(IReadOnlyList<NotificationRowDto> Events, bool QuietHoursEnabled, string QuietHoursStart, string QuietHoursEnd);
+public sealed record NotificationPreferencesDto(IReadOnlyList<NotificationRowDto> Events, bool QuietHoursEnabled, string QuietHoursStart, string QuietHoursEnd, IReadOnlyList<DmRecipientDto> DmRecipients);
 
-public sealed record UpdateNotificationPreferencesRequest(IReadOnlyList<NotificationRowDto>? Events, bool QuietHoursEnabled);
+public sealed record DmRecipientDto(string DiscordUserId, string Name);
+
+public sealed record UpdateNotificationPreferencesRequest(IReadOnlyList<NotificationRowDto>? Events, bool QuietHoursEnabled, IReadOnlyList<string>? DmRecipientIds = null);
 
 /// <summary>Profile, appearance and notification matrix of the signed-in user (api.md §3).</summary>
 public sealed class MeService(IHubUsers users, IAppDbContext db)
@@ -73,16 +75,23 @@ public sealed class MeService(IHubUsers users, IAppDbContext db)
             [.. NotificationEvents.All.Select(e => new NotificationRowDto(e, Cell(e, NotificationChannels.InApp), Cell(e, NotificationChannels.Email), Cell(e, NotificationChannels.DiscordDm)))],
             p.QuietHoursEnabled,
             p.QuietHoursStart.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-            p.QuietHoursEnd.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture));
+            p.QuietHoursEnd.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            await RecipientsAsync(p.DmRecipientIds, cancellationToken));
     }
 
     public async Task<NotificationPreferencesDto> UpdateNotificationPreferencesAsync(Guid userId, UpdateNotificationPreferencesRequest request, CancellationToken cancellationToken)
     {
         var rows = request.Events ?? [];
+        var p = await LoadPreferencesAsync(userId, cancellationToken);
+        var recipients = request.DmRecipientIds?.Distinct().ToList();
+        var added = recipients?.Except(p.DmRecipientIds).ToList() ?? [];
+        var known = await db.CommunityMembers.CountAsync(m => m.DiscordUserId != null && m.LeftDiscordAt == null && added.Contains(m.DiscordUserId), cancellationToken);
         new FieldErrors()
             .Check(rows.Count == NotificationEvents.All.Count && rows.All(r => NotificationEvents.All.Contains(r.Event)), "events", "Send all eight events")
             // There is no email in v1 (D18b): the column is shown but disabled.
             .Check(rows.All(r => !r.Email), "email", "Email notifications are not available yet")
+            .Check(recipients is null || recipients.Count <= UserPreferences.MaxDmRecipients, "dmRecipientIds", "Choose at most 2 people")
+            .Check(known == added.Count, "dmRecipientIds", "Choose someone who is in the Discord server")
             .ThrowIfAny();
 
         var cells = await db.NotificationPreferences.Where(n => n.UserId == userId).ToListAsync(cancellationToken);
@@ -99,9 +108,28 @@ public sealed class MeService(IHubUsers users, IAppDbContext db)
             }
         }
 
-        (await LoadPreferencesAsync(userId, cancellationToken)).SetQuietHours(request.QuietHoursEnabled);
+        p.SetQuietHours(request.QuietHoursEnabled);
+        if (recipients is not null)
+        {
+            p.SetDmRecipients(recipients);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         return await GetNotificationPreferencesAsync(userId, cancellationToken);
+    }
+
+    /// <summary>D33: server members the DMs can go to, matching the search.</summary>
+    public async Task<IReadOnlyList<DmRecipientDto>> DmCandidatesAsync(string? q, CancellationToken cancellationToken)
+    {
+        var members = Community.MemberService.Search(db.CommunityMembers.AsNoTracking().Where(m => m.DiscordUserId != null), q);
+        return [.. (await members.OrderBy(m => m.DiscordUsername).Take(20).ToListAsync(cancellationToken)).Select(m => new DmRecipientDto(m.DiscordUserId!, m.DiscordUsername ?? m.Name))];
+    }
+
+    private async Task<IReadOnlyList<DmRecipientDto>> RecipientsAsync(List<string> ids, CancellationToken cancellationToken)
+    {
+        var names = await db.CommunityMembers.AsNoTracking().Where(m => m.DiscordUserId != null && ids.Contains(m.DiscordUserId))
+            .ToDictionaryAsync(m => m.DiscordUserId!, m => m.DiscordUsername ?? m.Name, cancellationToken);
+        return [.. ids.Select(id => new DmRecipientDto(id, names.GetValueOrDefault(id, "Unknown member")))];
     }
 
     private async Task<UserPreferences> LoadPreferencesAsync(Guid userId, CancellationToken cancellationToken)

@@ -195,8 +195,8 @@ textarea.in{height:auto;min-height:96px;padding:10px 12px;resize:vertical;line-h
 .mi.dng{color:#ff9a9a}
 .mh{font-size:12px;color:var(--ink3);padding:8px 10px 4px;font-weight:500}
 .msep{height:1px;background:var(--line2);margin:6px}
-.notif{width:min(380px,92cqw);padding:0}
-.notif .nh{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line2)}
+.notif{width:min(380px,92cqw);padding:0;max-height:min(560px,70vh);overflow-y:auto}
+.notif .nh{position:sticky;top:0;z-index:1;background:var(--s2);display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line2)}
 .notif .nh b{margin-right:auto}
 .nitem{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
 .nitem:last-child{border-bottom:0}
@@ -531,7 +531,7 @@ button.role{width:100%;background:none;border-width:1px 0 0;border-style:solid;b
  .ov3{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container app (max-width:860px){
- .search{width:44px}
+ .search{width:44px;height:40px}
  .search input{padding:0;color:transparent;cursor:pointer;width:40px;border-color:transparent;background:transparent}
  .search input::placeholder{color:transparent}
  .search input:focus{position:absolute;right:0;top:0;width:min(320px,70cqw);background:var(--s1);padding:0 12px 0 38px;color:var(--ink);border-color:var(--acc);z-index:3}
@@ -557,6 +557,10 @@ button.role{width:100%;background:none;border-width:1px 0 0;border-style:solid;b
  .app.navopen .scrim{display:block;position:absolute;inset:0;background:rgba(0,0,0,.6);z-index:84}
  .top .menu-btn{display:grid}
  .top{padding:0 12px;gap:4px;height:60px}
+ /* Phase 10: the bell and the search results span the phone's width instead of running off the left edge. */
+ .mw:has(>.notif){position:static}
+ .menu.notif{left:12px;right:12px;width:auto}
+ .search .menu{right:-112px;width:calc(100cqw - 40px)!important}
  .top h1{font-size:18px}
  .qa-top{display:none}
  .view{padding:16px 16px 96px;gap:16px}

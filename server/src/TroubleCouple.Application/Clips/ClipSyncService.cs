@@ -60,6 +60,7 @@ public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimePro
             added.Add(clip);
         }
 
+        await RaiseAsync(added, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await PushAsync(added, cancellationToken);
         return new ClipSyncResult(added.Count, found.Count - added.Count);
@@ -130,6 +131,11 @@ public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimePro
             added.Add(clip);
         }
 
+        if (push)
+        {
+            await RaiseAsync(added, now, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         if (push)
         {
@@ -189,6 +195,21 @@ public sealed class ClipSyncService(IAppDbContext db, ITwitchApi twitch, TimePro
         }
 
         return _games[gameId] = (known?.Id, known?.Name);
+    }
+
+    private Task RaiseAsync(List<Clip> added, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (added.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        IReadOnlyList<Notifications.NotificationSpan> title = added.Count > 1
+            ? [new($"{added.Count} new {(added[0].Kind == ClipKinds.Clip ? "clips" : "highlights")}", true), new(" to review", false)]
+            : added[0].Kind == ClipKinds.Clip
+                ? [new(added[0].CreatorName, true), new($" created a clip: \"{added[0].Title}\"", false)]
+                : [new("New highlight", true), new($": \"{added[0].Title}\"", false)];
+        return Notifications.NotificationService.RaiseAsync(db, now, new("new_clip", "scissors", title, "/clips", $"clip:{added[0].TwitchId}"), cancellationToken);
     }
 
     private Task PushAsync(List<Clip> added, CancellationToken cancellationToken) =>

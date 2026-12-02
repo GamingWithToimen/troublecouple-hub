@@ -23,6 +23,11 @@ public static class DependencyInjection
         services.AddScoped<SessionService>();
         services.AddScoped<MeService>();
         services.AddScoped<TeamService>();
+        services.AddScoped<Notifications.NotificationService>();
+        services.AddScoped<Notifications.NotificationJobService>();
+        services.AddScoped<Notifications.WeeklyReportService>();
+        services.AddScoped<Search.SearchService>();
+        services.AddScoped<IOutboxHandler, Notifications.NotificationDm.Handler>();
         services.AddScoped<IntegrationsService>();
         services.AddScoped<TwitchIntegrationService>();
         services.AddMemoryCache();

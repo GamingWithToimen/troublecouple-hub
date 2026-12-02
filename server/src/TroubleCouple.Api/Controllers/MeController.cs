@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TroubleCouple.Api.Auth;
+using TroubleCouple.Application.Authorization;
 using TroubleCouple.Application.Me;
 
 namespace TroubleCouple.Api.Controllers;
@@ -27,4 +29,9 @@ public sealed class MeController(MeService me) : ControllerBase
     [HttpPut("notification-preferences")]
     public Task<NotificationPreferencesDto> UpdateNotifications(UpdateNotificationPreferencesRequest request, CancellationToken ct) =>
         me.UpdateNotificationPreferencesAsync(User.UserId(), request, ct);
+
+    /// <summary>D33: who can receive the Discord DMs.</summary>
+    [HttpGet("dm-candidates")]
+    [Authorize(Policy = Permissions.CommunityRead)]
+    public Task<IReadOnlyList<DmRecipientDto>> DmCandidates([FromQuery] string? q, CancellationToken ct) => me.DmCandidatesAsync(q, ct);
 }

@@ -24,6 +24,13 @@ export interface NotificationPreferences {
   quietHoursEnabled: boolean;
   quietHoursStart: string;
   quietHoursEnd: string;
+  /** D33: who gets the Discord DMs. */
+  dmRecipients?: DmRecipient[];
+}
+
+export interface DmRecipient {
+  discordUserId: string;
+  name: string;
 }
 
 export interface IntegrationInfo {
@@ -48,6 +55,7 @@ const get = <T,>(path: string) => ({ queryKey: [path], queryFn: ({ signal }: { s
 
 export const useProfile = () => useQuery(get<Profile>("/api/me/profile"));
 export const useNotificationPreferences = () => useQuery(get<NotificationPreferences>("/api/me/notification-preferences"));
+export const useDmCandidates = (q: string) => useQuery({ ...get<DmRecipient[]>(`/api/me/dm-candidates?q=${encodeURIComponent(q)}`), enabled: q !== "" });
 export const useIntegrations = () => useQuery({ ...get<IntegrationInfo[]>("/api/integrations"), staleTime: 60_000 });
 
 /** The Twitch card state for banners, pills and badges; "unknown" while loading so nothing flashes. */
@@ -79,4 +87,4 @@ function useSave<TBody, TResult>(method: "PUT", path: string) {
 
 export const useSaveProfile = () => useSave<ProfileInput, Profile>("PUT", "/api/me/profile");
 export const useSaveNotifications = () =>
-  useSave<Pick<NotificationPreferences, "events" | "quietHoursEnabled">, NotificationPreferences>("PUT", "/api/me/notification-preferences");
+  useSave<Pick<NotificationPreferences, "events" | "quietHoursEnabled"> & { dmRecipientIds: string[] }, NotificationPreferences>("PUT", "/api/me/notification-preferences");

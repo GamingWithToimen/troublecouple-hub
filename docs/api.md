@@ -35,7 +35,8 @@ This builds on the endpoint list in the developer handoff and adjusts it where t
 | GET / PUT | `/api/me/profile` | Display name, bio, language, time zone, pronouns |
 | POST / DELETE | `/api/me/avatar` | Upload override (multipart, image, ≥ 256 px square, ≤ 5 MB) / revert to Twitch picture |
 | GET / PUT | `/api/me/preferences` | Theme, accent, density, sidebar collapsed |
-| GET / PUT | `/api/me/notification-preferences` | 8 × 3 matrix + quiet hours |
+| GET / PUT | `/api/me/notification-preferences` | 8 × 3 matrix + quiet hours + `dmRecipients` (D33); PUT takes `dmRecipientIds` (at most 2 server members; left out = unchanged) |
+| GET | `/api/me/dm-candidates?q=` | Server members the DMs can go to, max 20. Needs `community.read` |
 
 ## 4. Team and workspace
 
@@ -56,8 +57,8 @@ This builds on the endpoint list in the developer handoff and adjusts it where t
 | GET | `/api/shell` | **new:** sidebar data: nav badge counts, integration status pills, next stream card, unread notifications flag |
 | GET | `/api/live` | Current live status: `{ isLive, streamId, startedAt, viewers, chatPerMinute, newFollows }` |
 | POST | `/api/live/clip` | **D29:** "Clip it": Twitch clips the last 30 s of the live stream → `{ id, editUrl }`. 409 when offline, when the `clips:edit` permission is missing (sign in again), or when Twitch refuses (with its reason). Needs `clips.write` |
-| GET | `/api/search?q=` | Pages, streams, clips, members, sessions; max 8 results |
-| GET | `/api/notifications?page=` | Notification list |
+| GET | `/api/search?q=` | Streams, clips, members, sessions (title or game) → `[{kind, icon, label, sub, link}]`, max 8; the web app adds its pages in front. `q` at most 100 characters. Sources without read permission are skipped |
+| GET | `/api/notifications?page=` | 20 per page, newest first → `{items, page, totalPages, unread}`; `title` is `[{text, bold}]`, never HTML |
 | POST | `/api/notifications/read-all` | Mark all read |
 
 ## 6. Streams

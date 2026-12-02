@@ -21,6 +21,8 @@ public interface IAppDbContext
 
     DbSet<NotificationPreference> NotificationPreferences { get; }
 
+    DbSet<Notification> Notifications { get; }
+
     DbSet<Integration> Integrations { get; }
 
     DbSet<AuditLogEntry> AuditLog { get; }

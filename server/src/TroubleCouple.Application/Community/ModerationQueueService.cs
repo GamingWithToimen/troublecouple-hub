@@ -144,6 +144,10 @@ public sealed class ModerationQueueService(IAppDbContext db, ITwitchApi twitch, 
         var text = e.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.Object ? Text(message, "text") ?? string.Empty : string.Empty;
         db.ModerationQueueItems.Add(ModerationQueueItem.Hold(
             messageId, member?.Id, Text(e, "user_name") ?? Text(e, "user_login") ?? "Someone", text.Length > 1000 ? text[..1000] : text, Reason(e), heldAt, userId));
+        await Notifications.NotificationService.RaiseAsync(
+            db, now,
+            new("automod_held", "shield", [new("AutoMod held a message from ", false), new(Text(e, "user_name") ?? Text(e, "user_login") ?? "Someone", true)], "/community", $"hold:{messageId}"),
+            cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await notifier.CommunityChangedAsync(cancellationToken);
     }

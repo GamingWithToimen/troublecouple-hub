@@ -46,3 +46,12 @@ test("a sessionsChanged message refreshes the sessions and the calendar", () => 
 
   expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toEqual([["sessions"], ["streams"]]);
 });
+
+test("a notification message refreshes the bell", () => {
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+
+  applyRealtime(client, "notification");
+
+  expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toEqual([["notifications"]]);
+});
