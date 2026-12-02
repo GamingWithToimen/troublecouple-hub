@@ -57,7 +57,7 @@ This builds on the endpoint list in the developer handoff and adjusts it where t
 | GET | `/api/shell` | **new:** sidebar data: nav badge counts, integration status pills, next stream card, unread notifications flag |
 | GET | `/api/live` | Current live status: `{ isLive, streamId, startedAt, viewers, chatPerMinute, newFollows }` |
 | POST | `/api/live/clip` | **D29:** "Clip it": Twitch clips the last 30 s of the live stream → `{ id, editUrl }`. 409 when offline, when the `clips:edit` permission is missing (sign in again), or when Twitch refuses (with its reason). Needs `clips.write` |
-| GET | `/api/search?q=` | Streams, clips, members, sessions (title or game) → `[{kind, icon, label, sub, link}]`, max 8; the web app adds its pages in front. `q` at most 100 characters. Sources without read permission are skipped |
+| GET | `/api/search?q=` | Streams, clips, members, sessions (title or game) → `[{kind, icon, label, sub, link}]`, max 8; `sub` carries the day for streams, clips and sessions ("Stream · 24 Nov 2026"); the web app adds its pages in front. `q` at most 100 characters. Sources without read permission are skipped |
 | GET | `/api/notifications?page=` | 20 per page, newest first → `{items, page, totalPages, unread}`; `title` is `[{text, bold}]`, never HTML |
 | POST | `/api/notifications/read-all` | Mark all read |
 
