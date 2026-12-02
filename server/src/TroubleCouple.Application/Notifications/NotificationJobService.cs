@@ -8,12 +8,15 @@ using TroubleCouple.Domain.Streams;
 namespace TroubleCouple.Application.Notifications;
 
 /// <summary>Every minute: notifications that come from the clock or from stored states instead of from one event.</summary>
-public sealed class NotificationJobService(IAppDbContext db, TimeProvider clock)
+public sealed class NotificationJobService(IAppDbContext db, WeeklyReportService weekly, TimeProvider clock)
 {
     public static readonly TimeSpan StreamLead = TimeSpan.FromMinutes(30);
 
     /// <summary>Failures from before this are old news, for example after the hub was off.</summary>
     public static readonly TimeSpan FailureWindow = TimeSpan.FromHours(1);
+
+    /// <summary>database.md §6.</summary>
+    public static readonly TimeSpan Retention = TimeSpan.FromDays(90);
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -21,7 +24,11 @@ public sealed class NotificationJobService(IAppDbContext db, TimeProvider clock)
         var zone = await db.Workspaces.AsNoTracking().Select(w => w.TimeZone).FirstAsync(cancellationToken);
         await StreamsAsync(now, cancellationToken);
         await AttentionAsync(now, WorkspaceTime.ToLocal(now, zone).Date, cancellationToken);
+        await weekly.RaiseAsync(now, zone, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+
+        var expired = now - Retention;
+        await db.Notifications.Where(n => n.CreatedAt < expired).ExecuteDeleteAsync(cancellationToken);
     }
 
     private async Task StreamsAsync(DateTimeOffset now, CancellationToken cancellationToken)
