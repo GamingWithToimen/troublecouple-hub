@@ -4,6 +4,7 @@ import { Icon } from "../ui/Icon";
 import { Menu, MenuHeading, MenuItem, MenuSeparator } from "../ui/Menu";
 import { useToast } from "../ui/Toast";
 import { TEAM_ROLE_LABEL, useLogout, useSession } from "../../features/auth/api";
+import { GlobalSearch } from "../../features/search/GlobalSearch";
 import { NotificationsMenu } from "../../features/notifications/NotificationsMenu";
 
 const ACCOUNT_GRADIENT = "linear-gradient(135deg,#8b5cf6,#3b82f6)";
@@ -25,12 +26,7 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
         <Icon name="menu" />
       </button>
       <h1>{title}</h1>
-      <div className="search mw">
-        <Icon name="search" />
-        {/* Global search is wired in Phase 10; the field and its shortcut hint are already in place. */}
-        <input type="search" placeholder="Search streams, clips, members…" autoComplete="off" aria-label="Search" />
-        <span className="kbd">/</span>
-      </div>
+      <GlobalSearch />
       <Menu
         wrapperClassName="qa-top"
         triggerClassName="btn pri"

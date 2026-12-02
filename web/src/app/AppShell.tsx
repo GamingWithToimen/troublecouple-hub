@@ -7,6 +7,7 @@ import { cx } from "../components/ui/cx";
 import { AnnouncementHost } from "../features/discord/AnnouncementModal";
 import { usePreferences } from "../hooks/usePreferences";
 import { titleFor } from "./navigation";
+import { useShortcuts } from "./useShortcuts";
 
 /**
  * The app frame. `.app` is the container that every responsive rule queries (ADR-006), so the layout
@@ -15,6 +16,7 @@ import { titleFor } from "./navigation";
 export function AppShell() {
   const { preferences, update } = usePreferences();
   const location = useLocation();
+  useShortcuts();
   const title = titleFor(location.pathname);
   // The phone drawer belongs to the page it was opened on, so navigating closes it without an extra render.
   const [navOpenOn, setNavOpenOn] = useState<string | null>(null);
