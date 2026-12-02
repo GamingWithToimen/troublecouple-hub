@@ -35,9 +35,14 @@ public sealed class NotificationService(IAppDbContext db, TimeProvider clock)
                 continue;
             }
 
-            db.Notifications.Add(Notification.Create(
+            var notification = Notification.Create(
                 user.Key, draft.Type, draft.Icon, JsonSerializer.Serialize(draft.Title, Json), draft.Link, draft.DedupeKey,
-                user.Any(c => c.Channel == NotificationChannels.InApp), now));
+                user.Any(c => c.Channel == NotificationChannels.InApp), now);
+            db.Notifications.Add(notification);
+            if (user.Any(c => c.Channel == NotificationChannels.DiscordDm))
+            {
+                await NotificationDm.QueueAsync(db, notification, draft.Title, now, cancellationToken);
+            }
         }
     }
 

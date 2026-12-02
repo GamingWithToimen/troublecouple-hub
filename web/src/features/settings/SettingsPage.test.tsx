@@ -151,3 +151,34 @@ test("Connect Discord opens the connect flow (phase 7)", async () => {
 
   expect(await screen.findByRole("dialog", { name: "Connect Discord" })).toBeInTheDocument();
 });
+
+test("notifications: Discord DMs go to at most two chosen server members", async () => {
+  let saved: { dmRecipientIds: string[] } | undefined;
+  open("/settings/notifications", {
+    "GET /api/me/notification-preferences": () =>
+      jsonResponse({
+        events: EVENTS.map((event) => ({ event, inApp: true, email: false, discordDm: true })),
+        quietHoursEnabled: true,
+        quietHoursStart: "01:00",
+        quietHoursEnd: "09:00",
+        dmRecipients: [{ discordUserId: "501", name: "tijme" }],
+      }),
+    "GET /api/me/dm-candidates": () =>
+      jsonResponse([
+        { discordUserId: "501", name: "tijme" },
+        { discordUserId: "502", name: "partner" },
+      ]),
+    "PUT /api/me/notification-preferences": (init) => {
+      saved = JSON.parse(String(init?.body)) as typeof saved;
+      return jsonResponse({ ...saved, quietHoursStart: "01:00", quietHoursEnd: "09:00", dmRecipients: [{ discordUserId: "502", name: "partner" }] });
+    },
+  });
+
+  await userEvent.type(await screen.findByRole("searchbox", { name: "Send Discord DMs to" }), "part");
+  expect(screen.queryByRole("button", { name: "Add tijme" })).toBeNull();
+  await userEvent.click(await screen.findByRole("button", { name: "Add partner" }));
+  expect(screen.queryByRole("searchbox", { name: "Send Discord DMs to" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Remove tijme" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save preferences" }));
+  await waitFor(() => expect(saved?.dmRecipientIds).toEqual(["502"]));
+});

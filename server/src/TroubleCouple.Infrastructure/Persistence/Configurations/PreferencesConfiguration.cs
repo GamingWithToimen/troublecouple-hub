@@ -20,6 +20,7 @@ internal sealed class UserPreferencesConfiguration : IEntityTypeConfiguration<Us
         builder.Property(p => p.Theme).HasMaxLength(16);
         builder.Property(p => p.Accent).HasMaxLength(16);
         builder.Property(p => p.Density).HasMaxLength(16);
+        builder.Property(p => p.DmRecipientIds).HasColumnType("text[]").HasDefaultValueSql("'{}'");
     }
 
     internal static string In(string column, IEnumerable<string> values) => $"{column} IN ({string.Join(", ", values.Select(v => $"'{v}'"))})";

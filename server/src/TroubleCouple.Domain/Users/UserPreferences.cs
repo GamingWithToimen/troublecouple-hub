@@ -9,6 +9,8 @@ public sealed class UserPreferences : IAuditable
     public static readonly IReadOnlyList<string> Accents = ["purple", "blue", "cyan", "magenta"];
     public static readonly IReadOnlyList<string> Densities = ["comfortable", "compact"];
 
+    public const int MaxDmRecipients = 2;
+
     private UserPreferences(Guid userId) => UserId = userId;
 
     public Guid UserId { get; private set; }
@@ -27,6 +29,9 @@ public sealed class UserPreferences : IAuditable
 
     public TimeOnly QuietHoursEnd { get; private set; } = new(9, 0);
 
+    /// <summary>D33: the Discord users who get this user's notification DMs.</summary>
+    public List<string> DmRecipientIds { get; private set; } = [];
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
@@ -40,6 +45,8 @@ public sealed class UserPreferences : IAuditable
         Density = AllowedValues.OneOf(density, Densities, nameof(density));
         SidebarCollapsed = sidebarCollapsed;
     }
+
+    public void SetDmRecipients(IEnumerable<string> discordUserIds) => DmRecipientIds = [.. discordUserIds.Distinct()];
 
     public void SetQuietHours(bool enabled) => QuietHoursEnabled = enabled;
 }

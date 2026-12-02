@@ -2067,6 +2067,13 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("density");
 
+                    b.PrimitiveCollection<List<string>>("DmRecipientIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("dm_recipient_ids")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<bool>("QuietHoursEnabled")
                         .HasColumnType("boolean")
                         .HasColumnName("quiet_hours_enabled");
