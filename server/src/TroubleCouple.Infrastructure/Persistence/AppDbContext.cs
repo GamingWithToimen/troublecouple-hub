@@ -27,6 +27,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+
     public DbSet<Integration> Integrations => Set<Integration>();
 
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();

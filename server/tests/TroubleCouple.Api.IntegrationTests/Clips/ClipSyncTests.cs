@@ -34,6 +34,8 @@ public sealed class ClipSyncTests(PostgresFixture db) : IAsyncLifetime
 
         public Task SessionsChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
+        public Task NotificationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
         public Task ClipsChangedAsync(int added, string? title, string? creatorName, CancellationToken cancellationToken)
         {
             ClipPushes.Add((added, title, creatorName));

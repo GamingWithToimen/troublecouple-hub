@@ -4,6 +4,7 @@ import { Icon } from "../ui/Icon";
 import { Menu, MenuHeading, MenuItem, MenuSeparator } from "../ui/Menu";
 import { useToast } from "../ui/Toast";
 import { TEAM_ROLE_LABEL, useLogout, useSession } from "../../features/auth/api";
+import { NotificationsMenu } from "../../features/notifications/NotificationsMenu";
 
 const ACCOUNT_GRADIENT = "linear-gradient(135deg,#8b5cf6,#3b82f6)";
 
@@ -58,20 +59,7 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
           Review new clips
         </MenuItem>
       </Menu>
-      <Menu triggerClassName="ib" triggerLabel="Notifications" menuClassName="notif" trigger={<Icon name="bell" />}>
-        <div className="nh">
-          <b>Notifications</b>
-        </div>
-        <div className="nitem">
-          <span className="nico">
-            <Icon name="check" size="sm" />
-          </span>
-          <div>
-            <p>You&apos;re all caught up.</p>
-            <small>New follows, clips and alerts show up here.</small>
-          </div>
-        </div>
-      </Menu>
+      <NotificationsMenu />
       {/* One shared hub account (decision D2c): no "Switch account". */}
       <Menu
         triggerClassName="me"

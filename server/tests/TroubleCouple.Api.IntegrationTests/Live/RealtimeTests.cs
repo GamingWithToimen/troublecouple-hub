@@ -54,6 +54,27 @@ public sealed class RealtimeTests(PostgresFixture db) : IAsyncLifetime
             .Build();
 
     [Fact]
+    public async Task A_stored_notification_reaches_the_browser_only_after_the_commit()
+    {
+        await using var connection = Connect(await SessionCookie());
+        var heard = new TaskCompletionSource();
+        connection.On("notification", () => heard.TrySetResult());
+        await connection.StartAsync();
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var transaction = await ctx.Database.BeginTransactionAsync();
+        await TroubleCouple.Application.Notifications.NotificationService.RaiseAsync(
+            ctx, _factory.Clock.GetUtcNow(), new("new_follower", "heart", [new("Viewer9", true)], "/community", null), CancellationToken.None);
+        await ctx.SaveChangesAsync();
+        await Task.Delay(300);
+        heard.Task.IsCompleted.ShouldBeFalse();
+
+        await transaction.CommitAsync();
+        await heard.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
     public async Task A_signed_in_browser_hears_about_live_changes()
     {
         await using var connection = Connect(await SessionCookie());

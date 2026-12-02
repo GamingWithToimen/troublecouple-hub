@@ -32,4 +32,6 @@ public sealed class SignalRLiveNotifier(IHubContext<LiveHub> hub) : ILiveNotifie
     public Task CommunityChangedAsync(CancellationToken cancellationToken) => hub.Clients.All.SendAsync("communityChanged", cancellationToken);
 
     public Task SessionsChangedAsync(CancellationToken cancellationToken) => hub.Clients.All.SendAsync("sessionsChanged", cancellationToken);
+
+    public Task NotificationAsync(CancellationToken cancellationToken) => hub.Clients.All.SendAsync("notification", cancellationToken);
 }

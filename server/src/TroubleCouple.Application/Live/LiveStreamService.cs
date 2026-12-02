@@ -224,4 +224,6 @@ public sealed class NullLiveNotifier : ILiveNotifier
     public Task CommunityChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task SessionsChangedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task NotificationAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
