@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Application.Abstractions;
 using TroubleCouple.Application.Authorization;
@@ -27,6 +28,7 @@ public sealed class SearchService(IAppDbContext db)
         }
 
         var pattern = MemberService.LikePattern(term);
+        var zone = await db.Workspaces.AsNoTracking().Select(w => w.TimeZone).FirstAsync(ct);
         var results = new List<SearchResultDto>();
         if (may(Permissions.StreamsRead))
         {
@@ -37,8 +39,8 @@ public sealed class SearchService(IAppDbContext db)
                 where s.DeletedAt == null
                     && (EF.Functions.Like(s.Title.ToLower(), pattern, "\\") || (c != null && EF.Functions.Like(c.Name.ToLower(), pattern, "\\")))
                 orderby s.StartsAt descending
-                select new { s.Id, s.Title }).Take(Max).ToListAsync(ct);
-            results.AddRange(streams.Select(s => new SearchResultDto("stream", "radio", s.Title, "Stream", $"/streams?stream={s.Id}")));
+                select new { s.Id, s.Title, s.StartsAt }).Take(Max).ToListAsync(ct);
+            results.AddRange(streams.Select(s => new SearchResultDto("stream", "radio", s.Title, Dated("Stream", s.StartsAt, zone), $"/streams?stream={s.Id}")));
         }
 
         if (may(Permissions.ClipsRead) && results.Count < Max)
@@ -46,8 +48,8 @@ public sealed class SearchService(IAppDbContext db)
             var clips = await db.Clips.AsNoTracking()
                 .Where(c => c.HubStatus != ClipStatuses.Archived
                     && (EF.Functions.Like(c.Title.ToLower(), pattern, "\\") || (c.GameName != null && EF.Functions.Like(c.GameName.ToLower(), pattern, "\\"))))
-                .OrderByDescending(c => c.CreatedAtTwitch).Take(Max).Select(c => new { c.Id, c.Title }).ToListAsync(ct);
-            results.AddRange(clips.Select(c => new SearchResultDto("clip", "film", c.Title, "Clip", $"/clips?clip={c.Id}")));
+                .OrderByDescending(c => c.CreatedAtTwitch).Take(Max).Select(c => new { c.Id, c.Title, c.CreatedAtTwitch }).ToListAsync(ct);
+            results.AddRange(clips.Select(c => new SearchResultDto("clip", "film", c.Title, Dated("Clip", c.CreatedAtTwitch, zone), $"/clips?clip={c.Id}")));
         }
 
         if (may(Permissions.CommunityRead) && results.Count < Max)
@@ -64,10 +66,14 @@ public sealed class SearchService(IAppDbContext db)
                 join c in db.Categories on s.CategoryId equals c.Id
                 where EF.Functions.Like(s.Title.ToLower(), pattern, "\\") || EF.Functions.Like(c.Name.ToLower(), pattern, "\\")
                 orderby s.StartsAt descending
-                select new { s.Id, s.Title }).Take(Max).ToListAsync(ct);
-            results.AddRange(sessions.Select(s => new SearchResultDto("session", "pad", s.Title, "Session", $"/sessions?session={s.Id}")));
+                select new { s.Id, s.Title, s.StartsAt }).Take(Max).ToListAsync(ct);
+            results.AddRange(sessions.Select(s => new SearchResultDto("session", "pad", s.Title, Dated("Session", s.StartsAt, zone), $"/sessions?session={s.Id}")));
         }
 
         return [.. results.Take(Max)];
     }
+
+    /// <summary>"Stream · 24 Nov 2026": imported streams often share a title, the day tells them apart.</summary>
+    private static string Dated(string kind, DateTimeOffset at, string zone) =>
+        string.Create(CultureInfo.InvariantCulture, $"{kind} · {WorkspaceTime.ToLocal(at, zone).Date:d MMM yyyy}");
 }

@@ -95,6 +95,19 @@ public sealed class SearchEndpointTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Streams_clips_and_sessions_show_their_date_in_workspace_time()
+    {
+        var s = await Stream("Dated stream");
+        await Db(c => c.Database.ExecuteSqlInterpolatedAsync($"UPDATE streams SET starts_at = {new DateTimeOffset(2025, 12, 31, 23, 30, 0, TimeSpan.Zero)} WHERE id = {s.Id}"));
+        await Clip("A", "Dated clip");
+        await Add(CommunityMember.FromTwitch("9", "datedfan", "DatedFan", Now));
+        await Add(GamingSession.Create(_category, "Dated crew", Now.AddDays(2), "pc", 4, _user, null, "everyone", null, Now));
+
+        // 23:30 UTC on New Year's Eve is already 2026 in Amsterdam.
+        (await Search("dated")).Select(r => r.GetProperty("sub").GetString()).ShouldBe(["Stream · 1 Jan 2026", "Clip · 28 Nov 2026", "Member", "Session · 30 Nov 2026"]);
+    }
+
+    [Fact]
     public async Task Percent_and_underscore_are_literal()
     {
         await Stream("Plain");

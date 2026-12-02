@@ -83,7 +83,7 @@ export function GlobalSearch() {
                   >
                     <Icon name={r.icon} />
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.label}</span>
-                    <small>{r.sub}</small>
+                    <small className="nw">{r.sub}</small>
                   </div>
                 ))}
               </div>
