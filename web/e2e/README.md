@@ -23,6 +23,7 @@ integration pills, the notification dot and the account name.
 Known, intentional differences (within the tolerance):
 
 - Clip card: "views in first 24 h" instead of likes and engagement % (decision D5).
+- Primary buttons are darker for contrast (decision D36); the comparison uses the prototype's accent instead.
 - Responsive section: the Preview buttons open a window of that size instead of switching the prototype's device frame.
 
 On failure, the prototype screenshot, the app screenshot and a diff image are written to `test-results/` and attached

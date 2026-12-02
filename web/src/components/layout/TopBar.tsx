@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { CREATE_ACTIONS } from "../../app/createActions";
 import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
 import { Menu, MenuHeading, MenuItem, MenuSeparator } from "../ui/Menu";
@@ -7,7 +8,7 @@ import { TEAM_ROLE_LABEL, useLogout, useSession } from "../../features/auth/api"
 import { GlobalSearch } from "../../features/search/GlobalSearch";
 import { NotificationsMenu } from "../../features/notifications/NotificationsMenu";
 
-const ACCOUNT_GRADIENT = "linear-gradient(135deg,#8b5cf6,#3b82f6)";
+const ACCOUNT_GRADIENT = "linear-gradient(135deg,#7c3aed,#2563eb)";
 
 /** Sticky top bar: page title, search, Create, notifications and the account menu. */
 export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => void }) {
@@ -39,21 +40,11 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
         }
       >
         <MenuHeading>Quick actions</MenuHeading>
-        <MenuItem icon="radio" shortcut="S" onSelect={() => navigate("/streams?new=1")}>
-          Schedule a stream
-        </MenuItem>
-        <MenuItem icon="pad" shortcut="G" onSelect={() => navigate("/sessions?new=1")}>
-          Plan a gaming session
-        </MenuItem>
-        <MenuItem icon="cal" added onSelect={() => navigate("/community?event=new")}>
-          Create community event
-        </MenuItem>
-        <MenuItem icon="discord" onSelect={() => navigate({ search: "?announce=1" })}>
-          Post Discord announcement
-        </MenuItem>
-        <MenuItem icon="scissors" onSelect={() => navigate("/clips")}>
-          Review new clips
-        </MenuItem>
+        {CREATE_ACTIONS.map((a) => (
+          <MenuItem key={a.label} icon={a.icon} shortcut={a.shortcut} added={a.added} onSelect={() => navigate(a.to)}>
+            {a.label}
+          </MenuItem>
+        ))}
       </Menu>
       <NotificationsMenu />
       {/* One shared hub account (decision D2c): no "Switch account". */}

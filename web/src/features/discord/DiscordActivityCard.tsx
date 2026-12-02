@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { fmt, LineChart } from "../../components/data/LineChart";
 import { Card, CardHeader } from "../../components/ui/Card";
 import { Icon } from "../../components/ui/Icon";
+import { LoadError } from "../../components/ui/LoadError";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useDiscordActivity, useDiscordChannels, useDiscordConnected } from "./api";
 
@@ -10,7 +11,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** Overview "Discord activity" (prototype): online now, messages today, 14 days of messages and the busiest channels. */
 export function DiscordActivityCard() {
   const connected = useDiscordConnected();
-  const activity = useDiscordActivity(connected).data;
+  const query = useDiscordActivity(connected);
+  const activity = query.data;
   const groups = useDiscordChannels(connected).data;
   const top = (groups ?? [])
     .filter((g) => !g.voice)
@@ -42,7 +44,11 @@ export function DiscordActivityCard() {
           </Link>
         </div>
       ) : !activity ? (
-        <Skeleton style={{ height: 240 }} />
+        query.isError ? (
+          <LoadError title="Could not load Discord activity" onRetry={() => void query.refetch()} />
+        ) : (
+          <Skeleton style={{ height: 240 }} />
+        )
       ) : (
         <>
           <div className="row" style={{ gap: 24, marginBottom: 14 }}>

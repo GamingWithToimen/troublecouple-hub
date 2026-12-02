@@ -121,7 +121,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         {profile.avatarUrl ? (
           <img className="av lg" src={profile.avatarUrl} alt="" />
         ) : (
-          <Avatar name={profile.displayName} size="lg" background="linear-gradient(135deg,#8b5cf6,#3b82f6)" />
+          <Avatar name={profile.displayName} size="lg" background="linear-gradient(135deg,#7c3aed,#2563eb)" />
         )}
         <div>
           <b>Profile picture</b>

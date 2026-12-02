@@ -14,6 +14,7 @@ export const MAX_DIFF_RATIO = 0.02;
 
 /** CSS applied to both pages: drop the prototype bar, and hide parts that only differ because one side has sample data. */
 export const HIDE_SAMPLE_DATA = `
+  :root { --accb: var(--acc) !important; } /* D36: darker buttons are intended, not a difference to measure */
   .proto { display: none !important; }
   .stage { display: block !important; background: var(--bg) !important; }
   .ni .ct, .nextcard, .istats, .ib .dot, .me .who b, .me .who small { visibility: hidden !important; }

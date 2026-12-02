@@ -8,6 +8,7 @@ import { Button } from "../../components/ui/Button";
 import { Card, CardHeader } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Icon, type IconName } from "../../components/ui/Icon";
+import { LoadError } from "../../components/ui/LoadError";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../lib/api/client";
@@ -58,11 +59,14 @@ export function OverviewPage() {
   const workspace = useWorkspace();
   const ws = workspace.data;
   const channel = ws?.twitchChannelLogin ?? "troublecouple";
-  const next = useUpcoming().data?.find((s) => s.status === "scheduled");
-  const live = useLive().data;
+  const upcoming = useUpcoming();
+  const next = upcoming.data?.find((s) => s.status === "scheduled");
+  const liveQuery = useLive();
+  const live = liveQuery.data;
   const isLive = live?.live === true;
-  const toReview = useToReview().data?.count ?? 0;
-  const held = useQueueCount().data?.count ?? 0;
+  const toReview = useToReview();
+  const held = useQueueCount();
+  const heldUnknown = held.isError && !held.data;
 
   return (
     <>
@@ -77,14 +81,20 @@ export function OverviewPage() {
           )}
           <p>
             {isLive
-              ? `You are live. ${live.viewers.toLocaleString("en-US")} ${live.viewers === 1 ? "person is" : "people are"} watching.`
+              ? `You are live. ${live.viewers.toLocaleString("en-US")} ${live.viewers === 1 ? "person is" : "people are"} watching. `
+              : !live
+              ? ""
               : next
-              ? `Next stream ${rel(new Date(next.startsAt)).toLowerCase()} at ${ft(new Date(next.startsAt))}. Clips and community activity show up here as they arrive.`
-              : "No stream planned yet. Your next stream, clips and community will show up here."}
+              ? `Next stream ${rel(new Date(next.startsAt)).toLowerCase()} at ${ft(new Date(next.startsAt))}. `
+              : upcoming.data
+              ? "No stream planned yet. "
+              : ""}
+            <Waiting clips={toReview.data?.count} held={held.data?.count} />
           </p>
         </div>
         <div className="acts">
-          <Link className="btn pri" to="/streams?new=1">
+          {/* While live, Clip it is the one primary action (D35). */}
+          <Link className={isLive ? "btn" : "btn pri"} to="/streams?new=1">
             <Icon name="plus" />
             Schedule stream
           </Link>
@@ -109,7 +119,21 @@ export function OverviewPage() {
       )}
 
       <div className="g c84">
-        {isLive ? <LiveConsole live={live} channel={channel} /> : <StreamConsole next={next} channel={channel} />}
+        {isLive ? (
+          <LiveConsole live={live} channel={channel} held={held.data?.count} heldUnknown={heldUnknown} staleSince={liveQuery.isError ? liveQuery.dataUpdatedAt : null} />
+        ) : upcoming.data && (live || (liveQuery.isError && next)) ? (
+          <StreamConsole next={next} channel={channel} onRetryLive={live ? undefined : () => void liveQuery.refetch()} />
+        ) : (
+          <UnknownConsole
+            channel={channel}
+            offline={!!live}
+            failed={live ? upcoming.isError : liveQuery.isError}
+            onRetry={() => {
+              if (!live) void liveQuery.refetch();
+              if (!upcoming.data) void upcoming.refetch();
+            }}
+          />
+        )}
 
         <Card aria-label="Last 7 days">
           <CardHeader title="Last 7 days" subtitle="Compared with the 7 days before" action={<CardLink to="/analytics">Analytics</CardLink>} />
@@ -123,16 +147,8 @@ export function OverviewPage() {
                   <Icon name={icon} size="sm" />
                 </span>
                 <span style={{ flex: 1 }}>{label}</span>
-                {to === "/community" && held > 0 && (
-                  <b className="ct" aria-label={`${held} held messages to review`}>
-                    {held}
-                  </b>
-                )}
-                {to === "/clips" && toReview > 0 && (
-                  <b className="ct" aria-label={`${toReview} clips to review`}>
-                    {toReview}
-                  </b>
-                )}
+                {to === "/community" && <Count n={held.data?.count} failed={held.isError} what="held messages to review" name="Held messages" />}
+                {to === "/clips" && <Count n={toReview.data?.count} failed={toReview.isError} what="clips to review" name="Clips to review" />}
               </Link>
             ))}
           </div>
@@ -152,16 +168,66 @@ export function OverviewPage() {
   );
 }
 
+/** A badge on a quick action. A count that could not be loaded is a dash, never an absent zero. */
+function Count({ n, failed, what, name }: { n: number | undefined; failed: boolean; what: string; name: string }) {
+  if (n === undefined) {
+    return failed ? (
+      <b className="ct" role="img" aria-label={`${name}: could not load`}>
+        –
+      </b>
+    ) : null;
+  }
+  return n > 0 ? (
+    <b className="ct" aria-label={`${n} ${what}`}>
+      {n}
+    </b>
+  ) : null;
+}
+
+/** The prototype's greeting: what is waiting for the team, each count a link. Says nothing it does not know. */
+function Waiting({ clips, held }: { clips: number | undefined; held: number | undefined }) {
+  const parts: ReactNode[] = [];
+  if (clips) {
+    parts.push(
+      <Link key="clips" className="waiting" to="/clips?status=processing">
+        {clips} {clips === 1 ? "clip" : "clips"}
+      </Link>,
+    );
+  }
+  if (held) {
+    parts.push(
+      <Link key="held" className="waiting" to="/community">
+        {held} held chat {held === 1 ? "message" : "messages"}
+      </Link>,
+    );
+  }
+  if (parts.length === 0) return clips === 0 && held === 0 ? <>Nothing is waiting for you.</> : null;
+  const one = (clips ?? 0) + (held ?? 0) === 1;
+  return (
+    <>
+      {parts[0]}
+      {parts.length > 1 && <> and {parts[1]}</>} {one ? "is" : "are"} waiting for you.
+    </>
+  );
+}
+
 const MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** "Upcoming community events" (prototype evRow): the next four, with a date chip, weekday, time and type. */
 function UpcomingEvents() {
-  const events = (useEvents().data ?? []).slice(0, 4);
+  const query = useEvents();
+  const events = (query.data ?? []).slice(0, 4);
   return (
     <Card>
       <CardHeader title="Upcoming community events" action={<CardLink to="/sessions">Sessions</CardLink>} />
-      {events.length === 0 ? (
+      {!query.data ? (
+        query.isError ? (
+          <LoadError title="Could not load your events" onRetry={() => void query.refetch()} />
+        ) : (
+          <Skeleton style={{ height: 200 }} />
+        )
+      ) : events.length === 0 ? (
         <EmptyState icon="cal" title="No events planned">
           Community events and gaming sessions show up here.
         </EmptyState>
@@ -188,8 +254,44 @@ function UpcomingEvents() {
   );
 }
 
+/** The console before its data is known: never "Offline" or "No stream planned" on a guess. */
+function UnknownConsole({ channel, offline, failed, onRetry }: { channel: string; offline: boolean; failed: boolean; onRetry: () => void }) {
+  return (
+    <section className="card console" aria-label="Stream status" aria-busy={!failed}>
+      <div className="art">
+        <div className="th">
+          <GameArt game="Variety" seed={3} />
+        </div>
+        <div className="liveband">
+          <div className="row">
+            {offline && (
+              <Badge status="ended" style={{ background: "rgba(0,0,0,.55)", color: "#fff", borderColor: "transparent" }}>
+                Offline
+              </Badge>
+            )}
+          </div>
+          <span className="pill" style={{ background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 12, padding: "2px 8px", borderRadius: 6, fontWeight: 600, width: "fit-content" }}>
+            twitch.tv/{channel}
+          </span>
+        </div>
+      </div>
+      <div className="cbody">
+        {failed ? (
+          <LoadError title={offline ? "Could not load your streams" : "Could not load the stream status"} onRetry={onRetry} />
+        ) : (
+          <>
+            <Skeleton style={{ height: 18, width: 140 }} />
+            <Skeleton style={{ height: 28, width: "80%" }} />
+            <Skeleton style={{ height: 72 }} />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** The offline console (prototype overview): the next scheduled stream with a countdown, or how to plan one. */
-function StreamConsole({ next, channel }: { next: Stream | undefined; channel: string }) {
+function StreamConsole({ next, channel, onRetryLive }: { next: Stream | undefined; channel: string; /** Set when the hub does not know whether the channel is live. */ onRetryLive?: () => void }) {
   const start = next ? new Date(next.startsAt) : null;
   return (
     <section className="card console" aria-label="Stream status">
@@ -199,9 +301,11 @@ function StreamConsole({ next, channel }: { next: Stream | undefined; channel: s
         </div>
         <div className="liveband">
           <div className="row">
-            <Badge status="ended" style={{ background: "rgba(0,0,0,.55)", color: "#fff", borderColor: "transparent" }}>
-              Offline
-            </Badge>
+            {!onRetryLive && (
+              <Badge status="ended" style={{ background: "rgba(0,0,0,.55)", color: "#fff", borderColor: "transparent" }}>
+                Offline
+              </Badge>
+            )}
           </div>
           <div>
             <div className="gname">{next ? categoryName(next) : "TroubleCouple"}</div>
@@ -220,6 +324,15 @@ function StreamConsole({ next, channel }: { next: Stream | undefined; channel: s
             <Badge status="scheduled" />
           </div>
           <h3>{next.title}</h3>
+          {onRetryLive && (
+            <div className="stale" role="status">
+              <Icon name="warn" size="sm" />
+              Could not check whether you are live.
+              <Button size="sm" variant="ghost" onClick={onRetryLive}>
+                Try again
+              </Button>
+            </div>
+          )}
           <div className="countdown">
             <span className="big">{until(start)}</span>
             <span className="mut">until go-live at {ft(start)}</span>
@@ -281,6 +394,7 @@ function WeekKpis() {
   const prev = summary.data?.previous;
   const none = cur && prev && cur.streams === 0 && prev.streams === 0;
   return (
+    <>
     <div className="g c2 kpis" style={{ gap: "22px 18px" }}>
       {KPIS.map(([label, icon, key, format]) => (
         <div className="kpi" key={label}>
@@ -314,6 +428,12 @@ function WeekKpis() {
         </div>
       ))}
     </div>
+    {summary.isError && !summary.data && (
+      <Button size="sm" style={{ marginTop: 14 }} onClick={() => void summary.refetch()}>
+        Try again
+      </Button>
+    )}
+    </>
   );
 }
 
@@ -358,6 +478,8 @@ function ViewersCard() {
           ]}
           note={best >= 0 ? { index: best, text: `Best: ${fmt(last[best]?.avg ?? 0)} avg` } : undefined}
         />
+      ) : points.isError && !points.data ? (
+        <LoadError title="Could not load your viewers" onRetry={() => void points.refetch()} />
       ) : (
         <EmptyState icon="chart" title="No streams yet">
           Twitch keeps no viewer history, so this chart starts with your first stream after Twitch is connected.
@@ -368,7 +490,7 @@ function ViewersCard() {
 }
 
 /** The console while live (prototype live state): viewers, chat per minute and new follows, pushed by liveStats. */
-function LiveConsole({ live, channel }: { live: LiveStats; channel: string }) {
+function LiveConsole({ live, channel, held, heldUnknown, staleSince }: { live: LiveStats; channel: string; held: number | undefined; heldUnknown: boolean; staleSince: number | null }) {
   const clipIt = useClipIt();
   const toast = useToast();
   const lastClip = clipIt.data;
@@ -409,6 +531,12 @@ function LiveConsole({ live, channel }: { live: LiveStats; channel: string }) {
           <span className="bd live">Live</span>
         </div>
         <h3>{live.title ?? "Live on Twitch"}</h3>
+        {staleSince !== null && (
+          <p className="stale" role="status">
+            <Icon name="warn" size="sm" />
+            Not refreshing. Last update {ft(new Date(staleSince))}.
+          </p>
+        )}
         <div className="g c3" style={{ gap: 12 }}>
           {(
             [
@@ -443,6 +571,13 @@ function LiveConsole({ live, channel }: { live: LiveStats; channel: string }) {
           <Button variant="primary" icon="scissors" onClick={onClip} loading={clipIt.isPending}>
             Clip it
           </Button>
+          {/* Decision D35: held messages are live work, so they sit next to Clip it. */}
+          {(heldUnknown || (held ?? 0) > 0) && (
+            <Link className="btn" to="/community">
+              <Icon name="shield" />
+              Review held ({heldUnknown ? "–" : held})
+            </Link>
+          )}
           {live.streamId && (
             <Link className="btn" to={`/streams?stream=${live.streamId}`}>
               <Icon name="radio" />
@@ -465,11 +600,18 @@ const RECENT = { ...DEFAULT_FILTERS, status: "published" as const };
 
 /** The four newest published clips (prototype Overview "Recent clips"). */
 function RecentClips() {
-  const clips = useClips(RECENT).data?.items.slice(0, 4) ?? [];
+  const query = useClips(RECENT);
+  const clips = query.data?.items.slice(0, 4) ?? [];
   return (
     <Card>
       <CardHeader title="Recent clips" subtitle="Most recent published clips from your community" action={<CardLink to="/clips">All clips</CardLink>} />
-      {clips.length ? (
+      {!query.data ? (
+        query.isError ? (
+          <LoadError title="Could not load your clips" onRetry={() => void query.refetch()} />
+        ) : (
+          <Skeleton style={{ height: 200 }} />
+        )
+      ) : clips.length ? (
         <div className="mgrid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))" }}>
           {clips.map((c) => (
             <ClipCard key={c.id} clip={c} to={`/clips?clip=${c.id}`} />
