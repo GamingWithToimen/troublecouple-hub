@@ -84,3 +84,19 @@ test("an item opens its page and closes the menu", async () => {
   expect(screen.getByRole("status")).toHaveTextContent("/clips");
   expect(screen.queryByText("pixelpanda_")).toBeNull();
 });
+
+test("a failed load never claims there is nothing", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(jsonResponse({ status: 500, title: "Oops" }, 500))));
+  renderMenu();
+  await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  expect(await screen.findByText("Could not load your notifications.")).toBeInTheDocument();
+  expect(screen.queryByText("You're all caught up.")).toBeNull();
+});
+
+test("while loading the list says so", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+  renderMenu();
+  await userEvent.click(screen.getByRole("button", { name: "Notifications" }));
+  expect(screen.getByText("Loading notifications…")).toBeInTheDocument();
+  expect(screen.queryByText("You're all caught up.")).toBeNull();
+});

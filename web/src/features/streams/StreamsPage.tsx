@@ -6,7 +6,7 @@ import { Card } from "../../components/ui/Card";
 import { Icon } from "../../components/ui/Icon";
 import { useToast } from "../../components/ui/Toast";
 import { ApiError } from "../../lib/api/client";
-import { categoryName, useCalendar, useCancelStream, useImportFromTwitch, useImportCsv, useDeleteStream, usePast, usePublish, useRestoreStream, useRetrySync, useUpcoming, type Stream } from "./api";
+import { categoryName, useCalendar, useCancelStream, useImportFromTwitch, useImportCsv, useDeleteStream, usePast, usePublish, useRestoreStream, useRetrySync, useStream, useUpcoming, type Stream } from "./api";
 import { Calendar } from "./Calendar";
 import { fd, ft, isoD, monthGrid, zoned } from "./format";
 import { ClipFromVodModal } from "./ClipFromVodModal";
@@ -27,7 +27,10 @@ export function StreamsPage() {
   const [now] = useState(() => new Date());
   const today = isoD(now);
   const view = params.get("view") === "list" ? "list" : "cal";
-  const [year, month] = (params.get("month") ?? today.slice(0, 7)).split("-").map(Number) as [number, number];
+  const selectedId = params.get("stream");
+  // A link names only the stream: without a month the page opens on that stream's own month.
+  const linked = useStream(params.get("month") === null ? selectedId : null);
+  const [year, month] = (params.get("month") ?? (linked.data?.date ?? today).slice(0, 7)).split("-").map(Number) as [number, number];
   const grid = monthGrid(year, month - 1);
 
   const calendar = useCalendar(grid[0] ?? today, nextDay(grid.at(-1) ?? today));
@@ -73,8 +76,7 @@ export function StreamsPage() {
       onError: (e) => toast({ kind: "err", title: "Could not import the CSV", body: e instanceof ApiError ? (e.errors?.file?.[0] ?? e.message) : e.message }),
     });
 
-  const known = [...(calendar.data?.streams ?? []), ...(upcoming.data ?? []), ...(past.data?.items ?? [])];
-  const selectedId = params.get("stream");
+  const known = [...(calendar.data?.streams ?? []), ...(upcoming.data ?? []), ...(past.data?.items ?? []), ...(linked.data ? [linked.data] : [])];
   const selected = known.find((s) => s.id === selectedId) ?? (selectedId ? undefined : (upcoming.data?.[0] ?? calendar.data?.streams[0]));
 
   const [mode, setMode] = useState<StreamFormMode | null>(null);

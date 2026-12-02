@@ -267,10 +267,12 @@ public sealed class NotificationEventsTests(PostgresFixture db) : IAsyncLifetime
         (await All()).ShouldBe(["integration_attention|**Discord** needs attention: Missing Permissions|/settings/integrations"]);
     }
 
-    [Fact]
-    public async Task Failed_dm_outbox_message_does_not_raise_attention()
+    [Theory]
+    [InlineData("discord.notification.dm")]
+    [InlineData("discord.session.dm")]
+    public async Task Failed_dm_outbox_message_does_not_raise_attention(string type)
     {
-        await Failed("discord.notification.dm", TimeSpan.FromMinutes(1));
+        await Failed(type, TimeSpan.FromMinutes(1));
         await RunJobs();
         (await All()).ShouldBeEmpty();
     }

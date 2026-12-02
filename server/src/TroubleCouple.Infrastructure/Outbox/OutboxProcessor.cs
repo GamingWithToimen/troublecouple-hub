@@ -86,6 +86,13 @@ public sealed partial class OutboxProcessor(IServiceScopeFactory scopes, TimePro
         var message = await db.OutboxMessages.SingleAsync(m => m.Id == id, cancellationToken);
         var now = clock.GetUtcNow();
         var text = Truncate(error.Message);
+        if (error is OutboxPostponedException postponed)
+        {
+            message.Postpone(postponed.Until, text);
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
         if (error is DiscordRateLimitedException limited)
         {
             message.Postpone(now + limited.RetryAfter, text);

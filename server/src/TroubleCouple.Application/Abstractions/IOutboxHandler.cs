@@ -2,6 +2,12 @@ using TroubleCouple.Domain.Outbox;
 
 namespace TroubleCouple.Application.Abstractions;
 
+/// <summary>Not now: the outbox delivers the message at <see cref="Until"/> without counting an attempt.</summary>
+public sealed class OutboxPostponedException(DateTimeOffset until, string reason) : Exception(reason)
+{
+    public DateTimeOffset Until { get; } = until;
+}
+
 /// <summary>Delivers one kind of outbox message (ADR-003). Throw to retry; return to mark it done.</summary>
 public interface IOutboxHandler
 {

@@ -172,6 +172,45 @@ public sealed class NotificationDmTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Attention_retried_into_quiet_hours_also_waits()
+    {
+        await Choose("501");
+        await Raise("integration_attention");
+        _factory.Clock.SetUtcNow(new DateTimeOffset(2026, 11, 29, 0, 30, 0, TimeSpan.Zero));
+        await RunOutbox();
+        Sent().ShouldBeEmpty();
+
+        (await Dms()).Single().ShouldSatisfyAllConditions(
+            m => m.Status.ShouldBe(OutboxStatuses.Pending), m => m.Attempts.ShouldBe(0), m => m.NextAttemptAt.ShouldBe(new DateTimeOffset(2026, 11, 29, 8, 0, 0, TimeSpan.Zero)));
+        _factory.Clock.SetUtcNow(new DateTimeOffset(2026, 11, 29, 8, 0, 0, TimeSpan.Zero));
+        await RunOutbox();
+        Sent().Length.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_stream_reminder_is_not_sent_after_the_stream_started()
+    {
+        await Choose("501");
+        await Db(async c =>
+        {
+            var category = TroubleCouple.Domain.Streams.Category.Create("33", "Phasmophobia", "", Now);
+            c.Categories.Add(category);
+            c.Streams.Add(TroubleCouple.Domain.Streams.Broadcast.Create(
+                new("Ghost night", category.Id, Now.AddMinutes(30), 120, null, [], false), "scheduled", await c.Users.Select(u => u.Id).SingleAsync(), Now));
+            return await c.SaveChangesAsync();
+        });
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<NotificationJobService>().RunAsync(CancellationToken.None);
+        }
+
+        (await Dms()).Count.ShouldBe(1);
+        _factory.Clock.Advance(TimeSpan.FromMinutes(31));
+        await RunOutbox();
+        Sent().ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Sixth_follow_in_ten_minutes_sends_no_dm()
     {
         await Choose("501", "502");

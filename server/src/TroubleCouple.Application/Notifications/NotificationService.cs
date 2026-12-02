@@ -8,7 +8,8 @@ namespace TroubleCouple.Application.Notifications;
 public sealed record NotificationSpan(string Text, bool Bold);
 
 /// <param name="DedupeKey">The same key never notifies a user twice (a redelivered event, a job that runs again).</param>
-public sealed record NotificationDraft(string Type, string Icon, IReadOnlyList<NotificationSpan> Title, string Link, string? DedupeKey);
+/// <param name="ExpiresAt">A DM that could not be delivered before this is dropped.</param>
+public sealed record NotificationDraft(string Type, string Icon, IReadOnlyList<NotificationSpan> Title, string Link, string? DedupeKey, DateTimeOffset? ExpiresAt = null);
 
 public sealed record NotificationDto(Guid Id, string Type, string Icon, IReadOnlyList<NotificationSpan> Title, string Link, DateTimeOffset CreatedAt, bool Unread);
 
@@ -41,7 +42,7 @@ public sealed class NotificationService(IAppDbContext db, TimeProvider clock)
             db.Notifications.Add(notification);
             if (user.Any(c => c.Channel == NotificationChannels.DiscordDm))
             {
-                await NotificationDm.QueueAsync(db, notification, draft.Title, now, cancellationToken);
+                await NotificationDm.QueueAsync(db, notification, draft.Title, draft.ExpiresAt, now, cancellationToken);
             }
         }
     }

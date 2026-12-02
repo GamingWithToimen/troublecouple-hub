@@ -8,7 +8,7 @@ import { useNotifications, useReadAll, type HubNotification } from "./api";
 
 /** The bell in the top bar: unread dot, the latest notifications and "Mark all as read". */
 export function NotificationsMenu() {
-  const { data } = useNotifications();
+  const { data, isPending } = useNotifications();
   const readAll = useReadAll();
   const unread = data?.unread ?? 0;
   const items = data?.items ?? [];
@@ -37,11 +37,11 @@ export function NotificationsMenu() {
       ) : (
         <div className="nitem">
           <span className="nico">
-            <Icon name="check" size="sm" />
+            <Icon name={data ? "check" : isPending ? "clock" : "warn"} size="sm" />
           </span>
           <div>
-            <p>You&apos;re all caught up.</p>
-            <small>New follows, clips and alerts show up here.</small>
+            <p>{data ? "You're all caught up." : isPending ? "Loading notifications…" : "Could not load your notifications."}</p>
+            {data ? <small>New follows, clips and alerts show up here.</small> : !isPending && <small>We try again by ourselves in a few minutes.</small>}
           </div>
         </div>
       )}

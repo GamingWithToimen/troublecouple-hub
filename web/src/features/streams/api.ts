@@ -80,6 +80,10 @@ export const usePast = (enabled: boolean) =>
     enabled,
   });
 
+/** One stream by id, for links to a stream whose month is not shown yet (search, notifications). */
+export const useStream = (id: string | null) =>
+  useQuery({ queryKey: [...STREAMS, "one", id], queryFn: ({ signal }) => apiGet<Stream>(`/api/streams/${id}`, signal), enabled: id !== null });
+
 export const useCategories = (q: string) =>
   useQuery({
     queryKey: ["categories", q],

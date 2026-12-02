@@ -21,9 +21,9 @@ public static class NotificationDm
     /// <summary>The one event that waits for the end of quiet hours; the others are dropped.</summary>
     private const string Waits = "integration_attention";
 
-    public sealed record Payload(Guid UserId, string DiscordUserId, string Text, string EventType);
+    public sealed record Payload(Guid UserId, string DiscordUserId, string Text, string EventType, DateTimeOffset? ExpiresAt = null);
 
-    public static async Task QueueAsync(IAppDbContext db, Notification notification, IReadOnlyList<NotificationSpan> title, DateTimeOffset now, CancellationToken cancellationToken)
+    public static async Task QueueAsync(IAppDbContext db, Notification notification, IReadOnlyList<NotificationSpan> title, DateTimeOffset? expiresAt, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var p = await db.UserPreferences.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == notification.UserId, cancellationToken);
         if (p is null || p.DmRecipientIds.Count == 0
@@ -51,7 +51,7 @@ public static class NotificationDm
         foreach (var recipient in p.DmRecipientIds)
         {
             db.OutboxMessages.Add(OutboxMessage.Create(
-                Type, aggregate, notification.Id, JsonSerializer.Serialize(new Payload(notification.UserId, recipient, text, notification.Type)), now, quietUntil - now));
+                Type, aggregate, notification.Id, JsonSerializer.Serialize(new Payload(notification.UserId, recipient, text, notification.Type, expiresAt)), now, quietUntil - now));
         }
     }
 
@@ -97,10 +97,22 @@ public static class NotificationDm
             var payload = JsonSerializer.Deserialize<Payload>(message.Payload)!;
             var p = await db.UserPreferences.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == payload.UserId, cancellationToken);
 
-            // Taken off the list, or retried into quiet hours: drop it.
-            if (p is null || !p.DmRecipientIds.Contains(payload.DiscordUserId)
-                || (payload.EventType != Waits && await QuietUntilAsync(db, p, clock.GetUtcNow(), cancellationToken) is not null))
+            var now = clock.GetUtcNow();
+
+            // Taken off the list, or too late to be true ("starts in 30 minutes"): drop it.
+            if (p is null || !p.DmRecipientIds.Contains(payload.DiscordUserId) || payload.ExpiresAt <= now)
             {
+                return;
+            }
+
+            // Retried into quiet hours.
+            if (await QuietUntilAsync(db, p, now, cancellationToken) is { } until)
+            {
+                if (payload.EventType == Waits)
+                {
+                    throw new OutboxPostponedException(until, "Waiting for the end of quiet hours");
+                }
+
                 return;
             }
 

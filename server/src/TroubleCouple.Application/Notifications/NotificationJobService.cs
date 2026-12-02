@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using TroubleCouple.Application.Abstractions;
+using TroubleCouple.Application.Sessions;
 using TroubleCouple.Domain.Integrations;
 using TroubleCouple.Domain.Outbox;
 using TroubleCouple.Domain.Streams;
@@ -46,7 +47,7 @@ public sealed class NotificationJobService(IAppDbContext db, WeeklyReportService
                 db, now,
                 new NotificationDraft(
                     "stream_starts_soon", "radio", [new(s.Title, true), new($" starts in {minutes} minute{(minutes == 1 ? "" : "s")}", false)], $"/streams?stream={s.Id}",
-                    string.Create(CultureInfo.InvariantCulture, $"soon:{s.Id}:{s.StartsAt.ToUnixTimeSeconds()}")),
+                    string.Create(CultureInfo.InvariantCulture, $"soon:{s.Id}:{s.StartsAt.ToUnixTimeSeconds()}"), s.StartsAt),
                 cancellationToken);
         }
     }
@@ -59,10 +60,10 @@ public sealed class NotificationJobService(IAppDbContext db, WeeklyReportService
             await RaiseAttentionAsync(i.Provider, i.LastErrorMessage, $"attention:{i.Provider}:{i.LastErrorCode}:{today:yyyy-MM-dd}", now, cancellationToken);
         }
 
-        // A DM that could not be delivered must not raise another DM (plan, review focus 2).
+        // A DM that could not be delivered must not raise another DM (plan, review focus 2); a player's closed DMs are theirs to open.
         var since = now - FailureWindow;
         var gaveUp = await db.OutboxMessages.AsNoTracking()
-            .Where(m => m.Status == OutboxStatuses.Failed && m.ProcessedAt >= since && m.Type != NotificationDm.Type)
+            .Where(m => m.Status == OutboxStatuses.Failed && m.ProcessedAt >= since && m.Type != NotificationDm.Type && m.Type != SessionNotifications.DmType)
             .OrderBy(m => m.ProcessedAt)
             .Select(m => new { m.Type, m.LastError })
             .ToListAsync(cancellationToken);
