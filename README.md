@@ -107,6 +107,10 @@ The Community page (Phase 8, ADR-014) puts everyone who follows, subscribes, cha
 - **Community events**: **Create event** (or Create → Create community event). A Discord event also becomes a scheduled event on the Discord server.
 - **Export list** downloads the filtered member list as CSV.
 
+## Notifications and search
+
+The bell and the Discord DMs follow Settings → Notifications. Pick there which server members (at most two) get the DMs; quiet hours hold DMs back. The weekly report comes on Monday at 09:00. Press `/` to search, `S` to schedule a stream, `G` to plan a session.
+
 ## Gaming sessions
 
 Plan sessions with the community on **Gaming Sessions** (Phase 9, ADR-015): **Schedule session** (or Create → Plan a gaming session) posts the session in #looking-for-group with **Join** and **Leave** buttons. A community member joins from Discord and shows up in the hub at once; team members join in the hub. A full session has a waitlist that promotes itself and DMs the promoted player, and everyone joined gets a reminder 30 minutes before start. Hosts edit or cancel a session from its detail, and add the result and MVP once it has been played. Sessions also show on the stream calendar.

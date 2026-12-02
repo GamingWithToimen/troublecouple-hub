@@ -135,6 +135,8 @@ Owner request 30 Nov 2026; planned separately before it starts.
 3. Global search (`/`, Enter opens first result) over pages, streams, clips, members, sessions.
 4. Keyboard shortcuts S and G; shortcuts toast.
 
+Status (2 Dec 2026): built on `phase-10/notifications-search` (ADR-016, D33, D34). Waiting for the owner's exit check.
+
 ### Phase 10b: StreamElements (decided D4b c)
 
 1. Connect flow with the StreamElements JWT, token status and expiry warning, integration card states.

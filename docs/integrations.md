@@ -21,7 +21,7 @@ One Twitch developer application per environment (dev, prod). Client secret only
 | **Broadcaster token** | "Connect Twitch" (Settings, banners, first run), signed in as the `troublecouple` channel account | All channel reads/writes, EventSub WebSocket | `integrations` row, encrypted; refresh token rotated on every refresh |
 | **App access token** | Client credentials | Public reads (clips, videos, categories, users) | In memory, renewed before expiry |
 
-Twitch requires apps to validate user tokens hourly (`GET https://id.twitch.tv/oauth2/validate`). A Quartz job does this; a 401 or a failed refresh sets the integration to `error` ("Token expired on …"), raises an `integration_attention` notification and shows the amber banner.
+Twitch requires apps to validate user tokens hourly (`GET https://id.twitch.tv/oauth2/validate`). A Quartz job does this; a 401 or a failed refresh sets the integration to `error` ("Token expired on …"), raises an `integration_attention` notification (the minute job, ADR-016) and shows the amber banner.
 
 ### 1.2 Broadcaster scopes
 
