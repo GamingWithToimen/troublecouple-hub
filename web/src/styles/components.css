@@ -625,24 +625,24 @@ tbody tr.click:focus-visible,.cal .dc:focus-visible{outline:2px solid var(--acc2
 .isload .fig,.isload .kpi{background-image:linear-gradient(90deg,var(--s1) 0,var(--s2) 40%,var(--s1) 80%);background-size:300% 100%;animation:shim 1.2s linear infinite}
 /* The icon rail (user-collapsed, or 681–1100 px): labels stay for screen readers, counts stay visible on the icon. */
 @container app (min-width:681px){
- .app.collapsed .bname,.app.collapsed .ni>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
- .app.collapsed .ni .ct{position:absolute;top:-3px;right:-3px;margin:0;min-width:18px;padding:0 4px;font-size:10px;line-height:16px;text-align:center;font-weight:700;color:var(--ink);background:var(--s4);box-shadow:0 0 0 2px var(--s1)}
- .app.collapsed .ni .ct.live{background:#e11d48;color:#fff}
- .app.collapsed .ni .ct.warn{background:#5a431a;color:#ffc768}
- .app.collapsed .ni:hover::after,.app.collapsed .ni:focus-visible::after{content:attr(data-label) / "";position:fixed;left:82px;background:var(--s4);color:var(--ink);padding:6px 10px;border-radius:8px;font-size:13px;box-shadow:var(--sh2);z-index:50}
- .app.collapsed .istat{justify-content:center;gap:6px;padding:6px 0;font-size:0}
- .app.collapsed .istat span{display:none}
- .app.collapsed .istat::after{content:attr(data-short) / "";font-size:12px}
+ .app.collapsed .side .bname,.app.collapsed .side .ni>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .app.collapsed .side .ni .ct{position:absolute;top:-3px;right:-3px;margin:0;min-width:18px;padding:0 4px;font-size:10px;line-height:16px;text-align:center;font-weight:700;color:var(--ink);background:var(--s4);box-shadow:0 0 0 2px var(--s1)}
+ .app.collapsed .side .ni .ct.live{background:#e11d48;color:#fff}
+ .app.collapsed .side .ni .ct.warn{background:#5a431a;color:#ffc768}
+ .app.collapsed .side .ni:hover::after,.app.collapsed .ni:focus-visible::after{content:attr(data-label) / "";position:fixed;left:82px;background:var(--s4);color:var(--ink);padding:6px 10px;border-radius:8px;font-size:13px;box-shadow:var(--sh2);z-index:50}
+ .app.collapsed .side .istat{justify-content:center;gap:6px;padding:6px 0;font-size:0}
+ .app.collapsed .side .istat span{display:none}
+ .app.collapsed .side .istat::after{content:attr(data-short) / "";font-size:12px}
 }
 @container app (min-width:681px) and (max-width:1100px){
- .bname,.ni>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
- .ni .ct{position:absolute;top:-3px;right:-3px;margin:0;min-width:18px;padding:0 4px;font-size:10px;line-height:16px;text-align:center;font-weight:700;color:var(--ink);background:var(--s4);box-shadow:0 0 0 2px var(--s1)}
- .ni .ct.live{background:#e11d48;color:#fff}
- .ni .ct.warn{background:#5a431a;color:#ffc768}
- .ni:hover::after,.ni:focus-visible::after{content:attr(data-label) / "";position:fixed;left:82px;background:var(--s4);color:var(--ink);padding:6px 10px;border-radius:8px;font-size:13px;box-shadow:var(--sh2);z-index:50}
- .istat{justify-content:center;gap:6px;padding:6px 0;font-size:0}
- .istat span{display:none}
- .istat::after{content:attr(data-short) / "";font-size:12px}
+ .side .bname,.side .ni>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .side .ni .ct{position:absolute;top:-3px;right:-3px;margin:0;min-width:18px;padding:0 4px;font-size:10px;line-height:16px;text-align:center;font-weight:700;color:var(--ink);background:var(--s4);box-shadow:0 0 0 2px var(--s1)}
+ .side .ni .ct.live{background:#e11d48;color:#fff}
+ .side .ni .ct.warn{background:#5a431a;color:#ffc768}
+ .side .ni:hover::after,.ni:focus-visible::after{content:attr(data-label) / "";position:fixed;left:82px;background:var(--s4);color:var(--ink);padding:6px 10px;border-radius:8px;font-size:13px;box-shadow:var(--sh2);z-index:50}
+ .side .istat{justify-content:center;gap:6px;padding:6px 0;font-size:0}
+ .side .istat span{display:none}
+ .side .istat::after{content:attr(data-short) / "";font-size:12px}
 }
 .waiting{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .stale{display:flex;align-items:center;gap:6px;font-size:13px;color:#ffc768}
