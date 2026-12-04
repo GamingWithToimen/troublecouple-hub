@@ -1,0 +1,11 @@
+# Production reverse proxy (Phase 11). HTTPS certificates come from Let's Encrypt automatically; for a local smoke
+# test HUB_DOMAIN=localhost uses Caddy's own local CA.
+{$HUB_DOMAIN} {
+	encode zstd gzip
+
+	# Readiness reveals the database state; it is for Docker's health check on the internal network only.
+	@ready path /health/ready
+	respond @ready 404
+
+	reverse_proxy api:8080
+}
