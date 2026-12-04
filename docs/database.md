@@ -328,6 +328,9 @@ Display role (Moderator > VIP > Subscriber > Follower, Banned overrides; Discord
 | notifications | 90 days |
 | soft-deleted streams | 24 hours |
 
+Enforced by `RetentionJobs` once a day (Phase 11): held messages keep their row, only the text is erased, and only
+30 days after they were resolved; a pending message keeps its text.
+
 Nightly `pg_dump` (compressed, 14 daily + 8 weekly copies) to a volume outside the database container; restore tested once per release.
 
 ### Query plans (Phase 11, 4 Dec 2026)

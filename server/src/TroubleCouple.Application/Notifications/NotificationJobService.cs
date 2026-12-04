@@ -27,9 +27,6 @@ public sealed class NotificationJobService(IAppDbContext db, WeeklyReportService
         await AttentionAsync(now, WorkspaceTime.ToLocal(now, zone).Date, cancellationToken);
         await weekly.RaiseAsync(now, zone, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-
-        var expired = now - Retention;
-        await db.Notifications.Where(n => n.CreatedAt < expired).ExecuteDeleteAsync(cancellationToken);
     }
 
     private async Task StreamsAsync(DateTimeOffset now, CancellationToken cancellationToken)
