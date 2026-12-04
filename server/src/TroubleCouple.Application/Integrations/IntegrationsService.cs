@@ -23,9 +23,8 @@ public sealed class IntegrationsService(IAppDbContext db)
         [
             Row(Providers.Twitch),
             Row(Providers.Discord),
-            // YouTube upload is "coming later" (D4b); Kick is planned for 2027. Neither has a row.
+            // YouTube upload is "coming later" (D4b); Kick is planned for 2027. Neither has a row. StreamElements was dropped (D4b, 4 Dec 2026).
             new IntegrationDto(Providers.YouTube, "unavailable", null, null, 0, null),
-            Row(Providers.StreamElements),
             new IntegrationDto("kick", "unavailable", null, null, 0, null),
         ];
     }

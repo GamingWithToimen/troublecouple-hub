@@ -217,7 +217,7 @@ All accept `range=7d|30d|90d|12m`; each is compared with the equal period before
 | DELETE | `/api/integrations/{provider}` | Disconnect (revokes token at the provider) | `integrations.manage` |
 | POST | `/api/integrations/{provider}/restore` | **new:** Undo for disconnect is not possible once tokens are revoked. Proposal: delay revocation by the 7-second Undo window, then revoke (decision D16) | |
 
-YouTube and StreamElements endpoints are added in their own phase (decision D4b).
+YouTube endpoints are added in their own phase; StreamElements was dropped (decision D4b).
 
 ## 13. Realtime (SignalR)
 

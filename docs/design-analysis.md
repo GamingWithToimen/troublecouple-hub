@@ -162,7 +162,7 @@ Missing in the prototype (to add during build, using the existing components, no
 | **Twitch** (Helix API, EventSub, OAuth) | Connected | Sign-in, schedule, categories, live status, viewer counts, followers, subs, raids, clips, highlights (videos), chat counts, AutoMod queue, timeouts/bans/VIP |
 | **Discord** (OAuth, bot gateway, REST) | Connected | Optional sign-in for invited mods, server stats, channels, roles, go-live alerts, announcements, clip feed, welcome messages, role sync, scheduled events, AutoMod/safety settings, session posts, DMs |
 | YouTube | Not connected | Upload approved highlights |
-| StreamElements | Needs attention | Alerts, tips, loyalty points next to Twitch data |
+| StreamElements | Needs attention | Alerts, tips, loyalty points next to Twitch data. **Dropped 4 Dec 2026 (D4b)** |
 | Kick | Unavailable ("planned for 2027") | Nothing in v1 |
 | Email (not shown as an integration) | Notification matrix "Email" column, password reset, weekly report | An SMTP/transactional mail provider |
 

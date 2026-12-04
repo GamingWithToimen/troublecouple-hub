@@ -33,7 +33,7 @@ Everything in one place: Twitch, Discord and the community together, instead of 
 ## Capabilities and Constraints
 
 - Feature scope and status: `docs/development-roadmap.md`. Decisions: `docs/open-decisions.md`. Anything missing goes there before it is built.
-- No email in v1 (D18b). YouTube is "Coming later". StreamElements connects in Phase 10b; where tips and loyalty points appear is undecided.
+- No email in v1 (D18b). YouTube is "Coming later". StreamElements was dropped (D4b, 4 Dec 2026).
 - Chat text is not stored; held AutoMod texts are erased 30 days after they are resolved (D17).
 - Interface in English now, prepared for translation; Dutch later (D19).
 - The repository is public: no secrets and no personal account names in it.

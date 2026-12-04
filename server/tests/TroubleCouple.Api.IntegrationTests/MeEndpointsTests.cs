@@ -139,7 +139,6 @@ public sealed class MeEndpointsTests(PostgresFixture db) : IAsyncLifetime
             ["twitch"] = "connected",
             ["discord"] = "disconnected",
             ["youtube"] = "unavailable",
-            ["streamelements"] = "disconnected",
             ["kick"] = "unavailable",
         });
         list[0].GetProperty("accountName").GetString().ShouldBe("troublecouple");

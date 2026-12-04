@@ -96,7 +96,7 @@ Unique partial index on (provider, lower(platform_login)) where accepted_at and 
 
 | Column | Type | Notes |
 |---|---|---|
-| provider | text PK (`twitch`, `discord`, `youtube`, `streamelements`) | Kick is display-only, no row |
+| provider | text PK (`twitch`, `discord`, `youtube`) | Kick is display-only, no row. StreamElements was dropped (D4b, migration `DropStreamElements`) |
 | state | text (`connected`, `disconnected`, `error`) | `unavailable` is a UI constant |
 | external_account_id | text | Twitch broadcaster id / Discord guild id |
 | external_account_name | text | `troublecouple` / `TroubleCouple Clubhouse` |

@@ -87,7 +87,6 @@ public sealed class NotificationJobService(IAppDbContext db, WeeklyReportService
         Providers.Twitch => "Twitch",
         Providers.Discord => "Discord",
         Providers.YouTube => "YouTube",
-        Providers.StreamElements => "StreamElements",
         _ => provider,
     };
 }

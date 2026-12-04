@@ -7,10 +7,9 @@ public static class Providers
     public const string Twitch = "twitch";
     public const string Discord = "discord";
     public const string YouTube = "youtube";
-    public const string StreamElements = "streamelements";
 
     /// <summary>Kick is display-only ("Unavailable") and has no row (database.md §3.2).</summary>
-    public static readonly IReadOnlyList<string> All = [Twitch, Discord, YouTube, StreamElements];
+    public static readonly IReadOnlyList<string> All = [Twitch, Discord, YouTube];
 }
 
 public static class IntegrationStates
