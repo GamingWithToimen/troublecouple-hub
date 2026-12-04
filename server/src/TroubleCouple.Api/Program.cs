@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Api;
 using TroubleCouple.Api.Auth;
 using TroubleCouple.Api.Hubs;
 using TroubleCouple.Api.Middleware;
@@ -97,6 +98,19 @@ if (app.Environment.IsProduction())
 }
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+// Production (Phase 11): the image carries the built SPA in wwwroot (or Spa:Root). Hashed assets are cached for a
+// year; index.html is never cached so a new release shows at once. Development uses the Vite dev server instead.
+var spa = SpaHosting.Find(app);
+if (spa is not null)
+{
+    app.UseStaticFiles(spa.Assets);
+}
+
+// Routing after the static files: the static file middleware skips requests that already have an endpoint, and the
+// SPA's fallbacks would otherwise claim every built file.
+app.UseRouting();
+
 app.UseMiddleware<SignInRateLimitMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -120,6 +134,10 @@ app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnony
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 app.MapControllers();
 app.MapHub<LiveHub>("/hubs/live");
+if (spa is not null)
+{
+    spa.MapFallbacks(app);
+}
 
 await app.RunAsync();
 
