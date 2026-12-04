@@ -88,8 +88,8 @@ test("upcoming shows the next session as the hero and the rest as cards", async 
   expect(within(hero).getByText("Subscribers")).toBeInTheDocument();
   expect(within(hero).getByText("Starts in 8h 25m")).toBeInTheDocument();
   expect(screen.getAllByRole("article")).toHaveLength(2);
-  expect(screen.getByRole("tab", { name: "Upcoming, 3" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tab", { name: "Past sessions, 1" })).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: /^Upcoming,\s?3$/ })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: /^Past sessions,\s?1$/ })).toBeInTheDocument();
 });
 
 test("the status badge is full soon or open", async () => {
@@ -145,7 +145,7 @@ test("joined by me is empty with a way back", async () => {
   expect(await screen.findByText("You have not joined any sessions yet")).toBeInTheDocument();
   expect(screen.getByText("Pick a session from Upcoming, or schedule your own and invite the Clubhouse.")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Browse sessions" }));
-  expect(await screen.findByRole("tab", { name: "Upcoming, 3" })).toHaveAttribute("aria-selected", "true");
+  expect(await screen.findByRole("tab", { name: /^Upcoming,\s?3$/ })).toHaveAttribute("aria-selected", "true");
 });
 
 test("past sessions show result and mvp", async () => {

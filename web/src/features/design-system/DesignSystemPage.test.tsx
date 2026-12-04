@@ -51,8 +51,8 @@ test("demo controls work: stepper, tabs, click to load and toasts", async () => 
   await user.click(screen.getByRole("button", { name: "More" }));
   expect(screen.getByRole("status", { name: "Stepper" })).toHaveTextContent("5");
 
-  await user.click(screen.getByRole("tab", { name: "Past sessions, 5" }));
-  expect(screen.getByRole("tab", { name: "Past sessions, 5" })).toHaveAttribute("aria-selected", "true");
+  await user.click(screen.getByRole("tab", { name: /^Past sessions,\s?5$/ }));
+  expect(screen.getByRole("tab", { name: /^Past sessions,\s?5$/ })).toHaveAttribute("aria-selected", "true");
 
   const load = screen.getByRole("button", { name: "Click to load" });
   await user.click(load);

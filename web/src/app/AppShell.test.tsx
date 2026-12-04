@@ -85,7 +85,7 @@ test("integration pills link to Settings → Integrations and say nothing is con
 
 test("account menu follows decision D2c: one shared account, no Switch account", async () => {
   renderAt("/");
-  await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  await userEvent.click(screen.getByRole("button", { name: /Account menu/ }));
   const menu = screen.getByRole("menu");
   expect(within(menu).queryByText("Switch account")).not.toBeInTheDocument();
   expect(within(menu).getByRole("menuitem", { name: /Settings/ })).toBeInTheDocument();

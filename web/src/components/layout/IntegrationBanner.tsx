@@ -24,12 +24,14 @@ export function IntegrationStatusPill({ name, connected, href }: { name: string;
     <>
       <i />
       {name}
+      {/* Read as "Twitch: Connected"; the visible text is the name, so no aria-label that could differ from it (axe). */}
+      <span className="sr">: </span>
       <span>{connected ? "Connected" : "Not connected"}</span>
     </>
   );
   const className = `istat ${connected ? "connected" : "disconnected"}`;
   return href ? (
-    <Link className={className} to={href} data-short={name.slice(0, 2)} aria-label={`${name}: ${connected ? "Connected" : "Not connected"}`} title={`${name}: ${connected ? "Connected" : "Not connected"}`}>
+    <Link className={className} to={href} data-short={name.slice(0, 2)} title={`${name}: ${connected ? "Connected" : "Not connected"}`}>
       {content}
     </Link>
   ) : (
