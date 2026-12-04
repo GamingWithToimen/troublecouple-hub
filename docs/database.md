@@ -329,3 +329,18 @@ Display role (Moderator > VIP > Subscriber > Follower, Banned overrides; Discord
 | soft-deleted streams | 24 hours |
 
 Nightly `pg_dump` (compressed, 14 daily + 8 weekly copies) to a volume outside the database container; restore tested once per release.
+
+### Query plans (Phase 11, 4 Dec 2026)
+
+Checked with `EXPLAIN (ANALYZE, BUFFERS)` on a throwaway database seeded by `server/scripts/seed-year-of-samples.sql`
+(300 ended streams over two years, 72,000 viewer samples).
+
+| Query | Plan | Time |
+|---|---|---|
+| Analytics rows for 30 days (`AnalyticsService.RowsAsync`) | Index scan `ix_streams_starts_at`, hash joins to stats and categories | 0.2 ms |
+| Streams with samples, last 90 days (retention curve) | Index scan `ix_streams_starts_at` + index-only scan on the samples primary key | 0.3 ms |
+| Samples of the last 12 streams (retention curve) | Bitmap index scan on the samples primary key | 1.1 ms |
+| Retention delete of samples older than 13 months | Was a sequential scan of the whole table; **new index `ix_stream_viewer_samples_sampled_at`** (migration `ViewerSampleTimeIndex`) | 19.4 → 13.7 ms deleting 33,600 rows; a day with nothing to delete no longer reads the table |
+
+The analytics queries need no new indexes: the existing `(status, starts_at)` and filtered `starts_at` indexes on
+`streams` and the `(stream_id, sampled_at)` primary key on the samples cover them.
