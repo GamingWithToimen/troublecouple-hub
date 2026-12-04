@@ -25,6 +25,8 @@ public static class DependencyInjection
         services.AddScoped<TeamService>();
         services.AddScoped<Notifications.NotificationService>();
         services.AddScoped<Notifications.NotificationJobService>();
+        services.AddScoped<Retention.RetentionService>();
+        services.AddScoped<Workspaces.WorkspaceDeletionService>();
         services.AddScoped<Notifications.WeeklyReportService>();
         services.AddScoped<Search.SearchService>();
         services.AddScoped<IOutboxHandler, Notifications.NotificationDm.Handler>();

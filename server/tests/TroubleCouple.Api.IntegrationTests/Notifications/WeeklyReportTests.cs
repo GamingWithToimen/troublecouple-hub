@@ -123,17 +123,5 @@ public sealed class WeeklyReportTests(PostgresFixture db) : IAsyncLifetime
         (await Reports()).Single().ShouldStartWith("Last week: **10 average viewers**");
     }
 
-    [Fact]
-    public async Task Notifications_older_than_90_days_are_deleted()
-    {
-        async Task Old(int days) => await Db(async c =>
-        {
-            await NotificationService.RaiseAsync(c, MondayNine.AddDays(-days), new NotificationDraft("new_clip", "scissors", [new($"{days}", false)], "/clips", null), CancellationToken.None);
-            return await c.SaveChangesAsync();
-        });
-        await Old(91);
-        await Old(89);
-        await RunAt(MondayNine);
-        (await Db(c => c.Notifications.CountAsync())).ShouldBe(1);
-    }
+    // The 90-day cleanup moved to the daily retention job (Phase 11): RetentionServiceTests.
 }

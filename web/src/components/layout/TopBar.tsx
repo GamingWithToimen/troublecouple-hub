@@ -50,9 +50,10 @@ export function TopBar({ title, onOpenNav }: { title: string; onOpenNav: () => v
       {/* One shared hub account (decision D2c): no "Switch account". */}
       <Menu
         triggerClassName="me"
-        triggerLabel="Account menu"
         trigger={
           <>
+            {/* Named by its visible text, with this prefix for screen readers (axe label-content-name-mismatch). */}
+            <span className="sr">Account menu: </span>
             <Avatar name={name} size="sm" background={ACCOUNT_GRADIENT} initialOverride={name.charAt(0).toUpperCase()} />
             <span className="who">
               <b>{name}</b>

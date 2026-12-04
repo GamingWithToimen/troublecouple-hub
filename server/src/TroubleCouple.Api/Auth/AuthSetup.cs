@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -32,12 +33,25 @@ public static class AuthSetup
                 // An API answers 401/403; it never redirects to a login page.
                 o.Events.OnRedirectToLogin = ctx => Problem(ctx.HttpContext, StatusCodes.Status401Unauthorized, "Sign in to continue");
                 o.Events.OnRedirectToAccessDenied = ctx => Problem(ctx.HttpContext, StatusCodes.Status403Forbidden, "You don't have access to this");
+                // A cookie is only as good as the user behind it: after Delete workspace the user is gone and the
+                // cookie must stop working at once, not after 14 days (Phase 11, ASVS V3.3).
+                o.Events.OnValidatePrincipal = async ctx =>
+                {
+                    var id = ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                    var users = ctx.HttpContext.RequestServices.GetRequiredService<IHubUsers>();
+                    if (!Guid.TryParse(id, out var userId) || await users.FindByIdAsync(userId, ctx.HttpContext.RequestAborted) is null)
+                    {
+                        ctx.RejectPrincipal();
+                        await ctx.HttpContext.SignOutAsync(SessionScheme);
+                    }
+                };
             })
             .AddCookie(ExternalScheme, o =>
             {
                 o.Cookie.Name = ExternalScheme;
                 o.Cookie.HttpOnly = true;
                 o.Cookie.SameSite = SameSiteMode.Lax;
+                o.Cookie.SecurePolicy = environment.IsProduction() ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
                 o.ExpireTimeSpan = TimeSpan.FromMinutes(10);
             });
 
@@ -84,6 +98,7 @@ public static class AuthSetup
             o.HeaderName = "X-XSRF-TOKEN";
             o.Cookie.Name = "tc_af";
             o.Cookie.SameSite = SameSiteMode.Strict;
+            o.Cookie.SecurePolicy = environment.IsProduction() ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
         });
 
         services.AddAuthorizationBuilder()

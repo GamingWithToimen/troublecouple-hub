@@ -60,6 +60,8 @@ jobs:
         run: npm test
       - name: Type check and build
         run: npm run build
+      - name: Bundle budget (initial JavaScript, gzip)
+        run: npm run check:bundle
 
   e2e:
     name: Visual comparison with the prototype (Playwright)

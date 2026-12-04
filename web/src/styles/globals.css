@@ -41,3 +41,6 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The icon sprite in index.html: out of the flow without an inline style, so the CSP needs no unsafe-inline. */
+.sprite{position:absolute}

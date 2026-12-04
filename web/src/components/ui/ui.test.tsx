@@ -198,8 +198,8 @@ describe("Segmented control and tabs", () => {
     const onChange = vi.fn();
     render(<Tabs value="up" tabs={[{ value: "up", label: "Upcoming", count: 6 }, { value: "past", label: "Past sessions", count: 5 }]} onChange={onChange} />);
     expect(screen.getByRole("tablist")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Upcoming, 6" })).toHaveAttribute("aria-selected", "true");
-    await userEvent.click(screen.getByRole("tab", { name: "Past sessions, 5" }));
+    expect(screen.getByRole("tab", { name: /^Upcoming,\s?6$/ })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: /^Past sessions,\s?5$/ }));
     expect(onChange).toHaveBeenCalledWith("past");
   });
 });

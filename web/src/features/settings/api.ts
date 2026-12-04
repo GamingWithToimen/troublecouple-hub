@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiSend } from "../../lib/api/client";
+import { SESSION_KEY } from "../auth/api";
 import type { IntegrationState, Provider } from "./IntegrationCard";
 
 export interface Profile {
@@ -76,6 +77,18 @@ export const useRestoreTwitch = () => useIntegrationMutation(() => apiSend<Integ
 /** Reconnect is the same Twitch flow as sign-in: a full page navigation (OAuth + PKCE). */
 export const connectTwitch = () => window.location.assign("/api/integrations/twitch/connect");
 export const useTeam = () => useQuery(get<TeamMember[]>("/api/team"));
+
+/** Delete workspace (Phase 11): on success the session is gone, so every cached query is dropped. */
+export function useDeleteWorkspace() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (confirmName: string) => apiSend("DELETE", "/api/workspace", { confirmName }),
+    onSuccess: () => {
+      client.setQueryData(SESSION_KEY, null);
+      client.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
+    },
+  });
+}
 
 function useSave<TBody, TResult>(method: "PUT", path: string) {
   const client = useQueryClient();

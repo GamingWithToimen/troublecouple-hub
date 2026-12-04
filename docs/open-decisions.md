@@ -76,6 +76,7 @@ Information received:
 | D34 | Weekly report (2 Dec 2026, Phase 10) | **Monday 09:00 workspace time**, over the previous Monday–Sunday, compared with the week before. A week without streams sends nothing | Minute job; dedupe per week |
 | D35 | Live work first on the Overview (2 Dec 2026, after the design critique) | **"Review held (n)" in the live console**, shown when messages are held or the count is unknown; "Schedule stream" is a secondary button while live | Deviates from the prototype; the greeting again says what is waiting, as the prototype does |
 | D36 | Button contrast (2 Dec 2026, after the design critique) | **White text on primary buttons has at least 4.5:1 in every accent**, and on the account avatar | New token `--accb`; `--acc` itself does not change |
+| D37 | Signing out everywhere (4 Dec 2026, Phase 11 security review, **open**) | **Recommendation: store sessions in the database** so Logout ends that session on the server and Settings can offer "Sign out everywhere". Until then a copied session cookie stays valid until it expires (14 days, sliding). The cookie is HttpOnly and Secure, so copying it needs access to the device | Not built in Phase 11; ASVS 3.3.1 is "partly" in `docs/security/asvs-l2.md` |
 
 Also settled: no `mailpit` service in Docker Compose (D18b, no email in v1).
 

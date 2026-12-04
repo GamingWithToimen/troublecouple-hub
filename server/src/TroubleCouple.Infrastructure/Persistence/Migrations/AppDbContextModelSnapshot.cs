@@ -1940,6 +1940,9 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
                     b.HasIndex("CategoryId")
                         .HasDatabaseName("ix_stream_viewer_samples_category_id");
 
+                    b.HasIndex("SampledAt")
+                        .HasDatabaseName("ix_stream_viewer_samples_sampled_at");
+
                     b.ToTable("stream_viewer_samples", (string)null);
                 });
 

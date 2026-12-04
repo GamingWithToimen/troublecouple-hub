@@ -141,7 +141,12 @@ Status (2 Dec 2026): built on `phase-10/notifications-search` (ADR-016, D33, D34
 
 Cancelled on 4 Dec 2026: the owner has no use for StreamElements, so the card and provider were removed (D4b, changed).
 
-### Phase 11: Hardening and release
+### Phase 11: Hardening and release (built 4 Dec 2026)
+
+Status: security headers and CSP, sign-in rate limit, ASVS L2 checklist (`docs/security/asvs-l2.md`), axe and keyboard
+tests on every page (`docs/accessibility.md`), lazy routes with a bundle budget in CI, query plans (`docs/database.md`),
+retention jobs, Delete workspace, the production image, `docker-compose.prod.yml` with Caddy, nightly backups and a
+restore test, and the deploy guide (`docs/deploy.md`). Deploying to a server waits for the hosting choice (D1).
 
 1. Security review (OWASP ASVS level 2 checklist), CSP, headers, rate limits, dependency audit, secret scan.
 2. Accessibility pass (axe in Playwright, keyboard walkthrough, contrast already defined in tokens).

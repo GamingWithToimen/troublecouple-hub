@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { MobileTabBar } from "../components/layout/MobileTabBar";
 import { Sidebar } from "../components/layout/Sidebar";
 import { TopBar } from "../components/layout/TopBar";
 import { cx } from "../components/ui/cx";
+import { Skeleton } from "../components/ui/Skeleton";
 import { AnnouncementHost } from "../features/discord/AnnouncementModal";
 import { usePreferences } from "../hooks/usePreferences";
 import { titleFor } from "./navigation";
@@ -35,12 +36,24 @@ export function AppShell() {
         <div className="main">
           <TopBar title={title} onOpenNav={() => setNavOpen(true)} />
           <div className="view">
-            <Outlet />
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
           </div>
         </div>
         <MobileTabBar onOpenNav={() => setNavOpen(true)} />
         <AnnouncementHost />
       </div>
+    </div>
+  );
+}
+
+/** While a page's code loads (lazy routes, Phase 11). */
+function PageLoading() {
+  return (
+    <div role="status" aria-label="Loading page" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <Skeleton style={{ height: 32, width: "40%" }} />
+      <Skeleton style={{ height: 240 }} />
     </div>
   );
 }

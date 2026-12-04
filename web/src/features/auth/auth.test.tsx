@@ -68,7 +68,7 @@ test("signed in: the account menu shows the real account and signs out with the 
     </>,
   );
 
-  await userEvent.click(await screen.findByRole("button", { name: "Account menu" }));
+  await userEvent.click(await screen.findByRole("button", { name: /Account menu/ }));
   const menu = screen.getByRole("menu");
   expect(within(menu).getAllByText("TroubleCouple").length).toBeGreaterThan(0);
   await userEvent.click(within(menu).getByRole("menuitem", { name: /Sign out/ }));

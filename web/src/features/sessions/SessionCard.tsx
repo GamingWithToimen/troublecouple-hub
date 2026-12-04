@@ -47,7 +47,9 @@ export function SessionCard({ s, seed, onOpen }: { s: Session; seed: number; onO
   const at = new Date(s.startsAt);
   return (
     <article className="card gcard">
-      <button type="button" style={{ textAlign: "left", display: "block" }} aria-label={`Open ${s.title}`} onClick={() => onOpen(s.id)}>
+      <button type="button" style={{ textAlign: "left", display: "block" }} onClick={() => onOpen(s.id)}>
+        {/* Named by its content (badge, game) with this prefix; an aria-label would hide the visible text (axe). */}
+        <span className="sr">Open {s.title}: </span>
         <div className="th">
           <GameArt game={s.game.name} seed={seed} />
           <div className="tl">

@@ -46,7 +46,9 @@ export function GameCard({ session, now, me }: { session: SessionCardData; now: 
   const waiting = session.waitlist?.length ?? 0;
   return (
     <article className="card gcard">
-      <button type="button" style={{ textAlign: "left", display: "block" }} aria-label={`Open ${session.title}`}>
+      <button type="button" style={{ textAlign: "left", display: "block" }}>
+        {/* Named by its content (badge, game) with this prefix; an aria-label would hide the visible text (axe). */}
+        <span className="sr">Open {session.title}: </span>
         <div className="th">
           <GameArt game={session.game} seed={session.artSeed} />
           <div className="tl">

@@ -47,7 +47,7 @@ This builds on the endpoint list in the developer handoff and adjusts it where t
 | DELETE | `/api/team/invitations/{id}` | Revoke | `team.manage` |
 | PATCH | `/api/team/{userId}` | Change role/areas | `team.manage` |
 | DELETE | `/api/team/{userId}` | Remove member (signs them out) | `team.manage` |
-| DELETE | `/api/workspace` | Body `{ "confirm": "TroubleCouple" }`; deletes hub data, disconnects integrations, signs out | `workspace.delete` (owner) |
+| DELETE | `/api/workspace` | Body `{ "confirmName": "<workspace name>" }` (trimmed, case-sensitive; 400 on `confirmName` otherwise). Empties every table but keeps seeded rows, deletes uploaded clips, revokes the Twitch token, TC Bot leaves the server, signs out; 204. Built in Phase 11 | `workspace.delete` (owner) |
 
 ## 5. Overview and shell
 

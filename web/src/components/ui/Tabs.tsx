@@ -8,8 +8,10 @@ export function Tabs<T extends string>({ value, tabs, onChange }: { value: T; ta
   return (
     <div className="tabs" role="tablist">
       {tabs.map((t) => (
-        <button key={t.value} type="button" role="tab" className={t.value === value ? "on" : undefined} aria-selected={t.value === value} aria-label={t.count === undefined ? undefined : `${t.label}, ${t.count}`} onClick={() => onChange(t.value)}>
+        <button key={t.value} type="button" role="tab" className={t.value === value ? "on" : undefined} aria-selected={t.value === value} onClick={() => onChange(t.value)}>
           {t.label}
+          {/* Read as "Upcoming, 6": the visible text names the tab, so no aria-label that differs from it (axe). */}
+          {t.count !== undefined && <span className="sr">, </span>}
           {t.count !== undefined && <span className="ct">{t.count}</span>}
         </button>
       ))}

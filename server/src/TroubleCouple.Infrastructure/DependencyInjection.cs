@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.Configure<KeyEncryptionOptions>(keySection);
         services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));
         services.AddSingleton<IMediaStore, FileMediaStore>();
+        services.AddScoped<IWorkspaceWipe, WorkspaceWipe>();
         services.AddDataProtection()
             .SetApplicationName("TroubleCouple.Hub")
             .PersistKeysToDbContext<AppDbContext>()
@@ -66,6 +67,7 @@ public static class DependencyInjection
         services.AddHostedService<CommunityJobs>();
         services.AddHostedService<SessionJobs>();
         services.AddHostedService<NotificationJobs>();
+        services.AddHostedService<RetentionJobs>();
         services.AddSingleton<DiscordJobs>();
         services.AddHostedService(sp => sp.GetRequiredService<DiscordJobs>());
         services.AddSingleton<IDiscordBotControl>(sp => sp.GetRequiredService<DiscordJobs>());

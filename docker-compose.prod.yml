@@ -1,0 +1,128 @@
+# Production (Phase 11, docs/deploy.md). Standalone: run with
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+# or ./dev.ps1 prod-up / make prod-up. Only Caddy publishes ports; the API and database stay on the internal network.
+name: troublecouple-hub-prod
+
+x-hub-env: &hub-env
+  env_file: .env.production
+  environment:
+    ASPNETCORE_ENVIRONMENT: Production
+    ConnectionStrings__Default: Host=db;Database=${POSTGRES_DB:-troublecouple};Username=${POSTGRES_USER:-troublecouple};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+    # Caddy is the only proxy; forwarded headers are trusted from this network only (Phase 11, Task 2).
+    Proxy__KnownNetwork: 172.30.0.0/24
+    Media__Root: /data/media
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-troublecouple}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+      POSTGRES_DB: ${POSTGRES_DB:-troublecouple}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-off: applies the EF Core migrations bundle from the image, then exits (database.md §1).
+  migrate:
+    image: troublecouple-hub:${HUB_VERSION:-latest}
+    build: .
+    <<: *hub-env
+    entrypoint: ["/app/efbundle"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: troublecouple-hub:${HUB_VERSION:-latest}
+    build: .
+    <<: *hub-env
+    restart: unless-stopped
+    volumes:
+      - media:/data/media
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      HUB_DOMAIN: ${HUB_DOMAIN:?Set HUB_DOMAIN in .env.production}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Nightly pg_dump + media archive at 03:30 server time; 14 daily and 8 weekly kept (docs/deploy.md §Backups).
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-troublecouple}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+      PGDATABASE: ${POSTGRES_DB:-troublecouple}
+      TZ: ${TZ:-Europe/Amsterdam}
+    entrypoint: ["bash", "/scripts/backup.sh"]
+    command: ["loop"]
+    volumes:
+      - ./scripts:/scripts:ro
+      - media:/data/media:ro
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Manual jobs: ./dev.ps1 backup | restore <date> | restore-test (or make). Not started by "up".
+  ops:
+    image: postgres:17
+    profiles: ["ops"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-troublecouple}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.production}
+      PGDATABASE: ${POSTGRES_DB:-troublecouple}
+      TZ: ${TZ:-Europe/Amsterdam}
+    entrypoint: ["bash"]
+    volumes:
+      - ./scripts:/scripts:ro
+      - media:/data/media
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  pgdata:
+  media:
+  backups:
+  caddy-data:
+  caddy-config:

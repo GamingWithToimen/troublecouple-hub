@@ -77,6 +77,8 @@ internal sealed class ViewerSampleConfiguration : IEntityTypeConfiguration<Viewe
     {
         builder.ToTable("stream_viewer_samples");
         builder.HasKey(s => new { s.StreamId, s.SampledAt });
+        // The daily retention job deletes samples older than 13 months; without this it reads the whole table (Phase 11).
+        builder.HasIndex(s => s.SampledAt);
         builder.HasOne<Broadcast>().WithMany().HasForeignKey(s => s.StreamId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Category>().WithMany().HasForeignKey(s => s.CategoryId).OnDelete(DeleteBehavior.SetNull);
     }

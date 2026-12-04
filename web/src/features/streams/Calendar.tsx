@@ -77,22 +77,9 @@ export function Calendar({ year, month, today, streams, sessions = [], selectedI
           const label = `${DAY_LONG[date.getUTCDay()]} ${date.getUTCDate()} ${MONTH_LONG[date.getUTCMonth()]}: plan a stream`;
           const plan = () => onPlanDay(day);
           return (
-            <div
-              key={day}
-              className={["dc", inMonth ? "" : "out", day === today ? "today" : ""].filter(Boolean).join(" ")}
-              role="button"
-              tabIndex={0}
-              aria-label={label}
-              onClick={(e) => {
-                if (e.target === e.currentTarget) plan();
-              }}
-              onKeyDown={(e) => {
-                if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
-                  e.preventDefault();
-                  plan();
-                }
-              }}
-            >
+            <div key={day} className={["dc", inMonth ? "" : "out", day === today ? "today" : ""].filter(Boolean).join(" ")}>
+              {/* The day itself is a button behind its streams, not around them: a button may not contain buttons (axe nested-interactive, Phase 11). */}
+              <button type="button" className="dc-plan" aria-label={label} onClick={plan} />
               <span className="dn">{date.getUTCDate()}</span>
               {streams === undefined && inMonth && day === today && <Skeleton style={{ height: 18 }} />}
               {(byDay.get(day) ?? []).map((s) => (

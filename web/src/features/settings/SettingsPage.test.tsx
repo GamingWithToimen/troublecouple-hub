@@ -16,7 +16,7 @@ const open = (path: string, extra: Parameters<typeof signedIn>[0] = {}) => {
 
 test("the sub navigation has the five sections and follows the address", async () => {
   open("/settings/appearance");
-  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
   expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Profile", "Integrations", "Notifications", "Appearance", "Account"]);
   expect(within(nav).getByRole("link", { name: "Appearance" })).toHaveAttribute("aria-current", "page");
 });
@@ -111,6 +111,38 @@ test("account: Twitch sign-in instead of email and password, and the team list f
   expect(screen.getByText(/Signed in with Twitch as troublecouple/)).toBeInTheDocument();
   expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Invite/ })).not.toBeInTheDocument();
+});
+
+test("delete workspace: the name must be typed, then everything goes and the app returns to sign-in", async () => {
+  const api = open("/settings/account", {
+    "GET /api/team": () => jsonResponse([]),
+    "GET /api/workspace": () => jsonResponse({ name: "TroubleCouple", timeZone: "Europe/Amsterdam", twitchChannelLogin: "troublecouple" }),
+    "DELETE /api/workspace": () => new Response(null, { status: 204 }),
+  });
+
+  const zone = (await screen.findByRole("heading", { name: "Danger zone" })).closest(".card") as HTMLElement;
+  await userEvent.click(within(zone).getByRole("button", { name: "Delete" }));
+  const dialog = await screen.findByRole("dialog", { name: "Delete workspace?" });
+  const confirm = within(dialog).getByRole("button", { name: "Delete workspace" });
+  expect(confirm).toBeDisabled();
+
+  await userEvent.type(within(dialog).getByLabelText(/Type TroubleCouple to confirm/), "Trouble");
+  expect(confirm).toBeDisabled();
+  await userEvent.type(within(dialog).getByLabelText(/Type TroubleCouple to confirm/), "Couple");
+  await userEvent.click(confirm);
+
+  await waitFor(() =>
+    expect(api.mock.calls.some(([url, init]) => url === "/api/workspace" && init?.method === "DELETE" && init.body === JSON.stringify({ confirmName: "TroubleCouple" }))).toBe(true),
+  );
+  expect(await screen.findByText("Continue with Twitch")).toBeInTheDocument();
+});
+
+test("delete workspace is not offered without the permission", async () => {
+  signedIn({ "GET /api/team": () => jsonResponse([]) });
+  renderWithProviders(<AppRoutes />, { path: "/settings/account", session: { ...SESSION, permissions: [] } });
+
+  expect(await screen.findByText(/Signed in with Twitch/)).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
 });
 
 const TWITCH_CONNECTED = { provider: "twitch", state: "connected", accountName: "troublecouple2418", connectedAt: "2026-11-28T17:00:00Z", permissionCount: 10, lastErrorMessage: null, lastSyncAt: null };

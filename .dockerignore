@@ -1,0 +1,14 @@
+# Keep the build context small and free of secrets (Phase 11).
+.git
+.github
+.env
+.env.*
+**/bin
+**/obj
+**/node_modules
+web/dist
+web/test-results
+web/playwright-report
+server/tests
+troublecouple-hub-design
+docs

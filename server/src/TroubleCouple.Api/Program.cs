@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TroubleCouple.Api;
 using TroubleCouple.Api.Auth;
 using TroubleCouple.Api.Hubs;
 using TroubleCouple.Api.Middleware;
@@ -67,11 +68,50 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("database", tags: ["ready"])
     .AddCheck<PendingMigrationsHealthCheck>("migrations", tags: ["ready"]);
 
+// Behind Caddy (docker-compose.prod.yml) the client IP and scheme come from X-Forwarded-*, trusted only from the proxy's
+// network. Empty trust lists would mean "trust everyone" in ASP.NET Core, so without Proxy:KnownNetwork the forwarded
+// headers are not read at all and a visitor cannot spoof an address (Phase 11).
+var proxyNetwork = builder.Configuration["Proxy:KnownNetwork"];
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+    if (!string.IsNullOrWhiteSpace(proxyNetwork))
+    {
+        o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(proxyNetwork));
+    }
+});
+
 var app = builder.Build();
 
+if (!string.IsNullOrWhiteSpace(proxyNetwork))
+{
+    app.UseForwardedHeaders();
+}
+
 app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
+if (app.Environment.IsProduction())
+{
+    app.UseHsts();
+}
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+
+// Production (Phase 11): the image carries the built SPA in wwwroot (or Spa:Root). Hashed assets are cached for a
+// year; index.html is never cached so a new release shows at once. Development uses the Vite dev server instead.
+var spa = SpaHosting.Find(app);
+if (spa is not null)
+{
+    app.UseStaticFiles(spa.Assets);
+}
+
+// Routing after the static files: the static file middleware skips requests that already have an endpoint, and the
+// SPA's fallbacks would otherwise claim every built file.
+app.UseRouting();
+
+app.UseMiddleware<SignInRateLimitMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -94,6 +134,10 @@ app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnony
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 app.MapControllers();
 app.MapHub<LiveHub>("/hubs/live");
+if (spa is not null)
+{
+    spa.MapFallbacks(app);
+}
 
 await app.RunAsync();
 
