@@ -52,6 +52,21 @@ public sealed class SignInTests(PostgresFixture db) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_session_of_a_user_that_no_longer_exists_is_refused()
+    {
+        using var client = Browser();
+        await ReturnFromTwitch(client, HubFactory.OwnerTwitchUserId);
+        (await client.GetAsync(new Uri("/api/workspace", UriKind.Relative))).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // What Delete workspace (Phase 11) leaves behind: the browser still holds a cookie for a user that is gone.
+        await Db(c => c.Database.ExecuteSqlRawAsync("TRUNCATE user_roles, user_logins, users CASCADE"));
+
+        var response = await client.GetAsync(new Uri("/api/workspace", UriKind.Relative));
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        response.Headers.GetValues("Set-Cookie").ShouldContain(c => c.StartsWith("tc_session=;", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task The_channel_account_signs_in_the_first_time_and_lands_on_the_setup_step()
     {
         using var client = Browser();
