@@ -16,9 +16,10 @@ COPY server/dotnet-tools.json server/Directory.Build.props server/Directory.Pack
 COPY server/src/ ./src/
 RUN dotnet tool restore
 RUN dotnet publish src/TroubleCouple.Api -c Release -o /app --no-self-contained
-# Building the bundle starts the host to find the DbContext; it never connects, so placeholders are enough here.
+# Building the bundle starts the host to find the DbContext; it never connects, so placeholders (an all-zero key)
+# are enough here.
 RUN ConnectionStrings__Default="Host=build;Database=build;Username=build;Password=build" \
-    DataProtection__KeyEncryptionKey="YnVpbGQtb25seS1wbGFjZWhvbGRlci1ub3Qtc2VjcmU=" \
+    DataProtection__KeyEncryptionKey="$(head -c 32 /dev/zero | base64)" \
     dotnet ef migrations bundle --project src/TroubleCouple.Infrastructure --startup-project src/TroubleCouple.Api \
     --configuration Release --output /app/efbundle --force
 
