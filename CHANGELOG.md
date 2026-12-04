@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 – unreleased (set to the merge date)
+## 1.0.0 – 2026-12-04
 
 The first complete version of TroubleCouple Hub, built in phases (docs/development-roadmap.md).
 
