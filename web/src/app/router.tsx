@@ -1,17 +1,21 @@
-import { DiscordPage } from "../features/discord/DiscordPage";
+import { lazy } from "react";
 import { Route, Routes } from "react-router";
 import { SignInPage } from "../features/auth/SignInPage";
-import { DesignSystemPage } from "../features/design-system/DesignSystemPage";
 import { OverviewPage } from "../features/overview/OverviewPage";
 import { NotFoundPage } from "../features/placeholder/NotFoundPage";
 import { AppShell } from "./AppShell";
 import { AuthGuard } from "./AuthGuard";
-import { SettingsPage } from "../features/settings/SettingsPage";
-import { StreamsPage } from "../features/streams/StreamsPage";
-import { ClipsPage } from "../features/clips/ClipsPage";
-import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
-import { CommunityPage } from "../features/community/CommunityPage";
-import { SessionsPage } from "../features/sessions/SessionsPage";
+
+// Phase 11: pages load when first opened. Sign-in and the Overview stay in the first bundle; the shell shows a
+// skeleton while a page loads (AppShell).
+const DiscordPage = lazy(() => import("../features/discord/DiscordPage").then((m) => ({ default: m.DiscordPage })));
+const DesignSystemPage = lazy(() => import("../features/design-system/DesignSystemPage").then((m) => ({ default: m.DesignSystemPage })));
+const SettingsPage = lazy(() => import("../features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const StreamsPage = lazy(() => import("../features/streams/StreamsPage").then((m) => ({ default: m.StreamsPage })));
+const ClipsPage = lazy(() => import("../features/clips/ClipsPage").then((m) => ({ default: m.ClipsPage })));
+const AnalyticsPage = lazy(() => import("../features/analytics/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
+const CommunityPage = lazy(() => import("../features/community/CommunityPage").then((m) => ({ default: m.CommunityPage })));
+const SessionsPage = lazy(() => import("../features/sessions/SessionsPage").then((m) => ({ default: m.SessionsPage })));
 
 // Every page exists as a placeholder in Phase 1; each phase replaces its placeholder with the real page.
 export function AppRoutes() {

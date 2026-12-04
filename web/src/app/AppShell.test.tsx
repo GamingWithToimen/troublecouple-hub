@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SESSION, jsonResponse, renderWithProviders, signedIn, signedOut } from "../test/render";
 import { AppRoutes } from "./router";
@@ -37,7 +37,8 @@ test.each([
 test("navigating with the sidebar changes the page", async () => {
   renderAt("/");
   await userEvent.click(screen.getByRole("link", { name: "Gaming Sessions" }));
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Gaming Sessions");
+  // Pages load lazily (Phase 11): wait for the navigation to land.
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Gaming Sessions"));
 });
 
 test("collapse switches to the icon rail and is remembered", async () => {
@@ -63,7 +64,7 @@ test("the phone drawer opens from the menu button and More, and closes on the sc
   await userEvent.click(within(tabbar).getByRole("button", { name: "More" }));
   expect(frame()).toHaveClass("navopen");
   await userEvent.click(within(screen.getByRole("navigation", { name: "Main navigation" })).getByRole("link", { name: "Analytics" }));
-  expect(frame()).not.toHaveClass("navopen");
+  await waitFor(() => expect(frame()).not.toHaveClass("navopen"));
 });
 
 test("mobile tab bar: Home, Streams, Create, Sessions, More", () => {

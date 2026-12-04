@@ -16,7 +16,7 @@ const open = (path: string, extra: Parameters<typeof signedIn>[0] = {}) => {
 
 test("the sub navigation has the five sections and follows the address", async () => {
   open("/settings/appearance");
-  const nav = screen.getByRole("navigation", { name: "Settings sections" });
+  const nav = await screen.findByRole("navigation", { name: "Settings sections" });
   expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Profile", "Integrations", "Notifications", "Appearance", "Account"]);
   expect(within(nav).getByRole("link", { name: "Appearance" })).toHaveAttribute("aria-current", "page");
 });
