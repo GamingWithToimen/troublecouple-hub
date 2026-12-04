@@ -67,7 +67,27 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("database", tags: ["ready"])
     .AddCheck<PendingMigrationsHealthCheck>("migrations", tags: ["ready"]);
 
+// Behind Caddy (docker-compose.prod.yml) the client IP and scheme come from X-Forwarded-*, trusted only from the proxy's
+// network. Empty trust lists would mean "trust everyone" in ASP.NET Core, so without Proxy:KnownNetwork the forwarded
+// headers are not read at all and a visitor cannot spoof an address (Phase 11).
+var proxyNetwork = builder.Configuration["Proxy:KnownNetwork"];
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+    if (!string.IsNullOrWhiteSpace(proxyNetwork))
+    {
+        o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(proxyNetwork));
+    }
+});
+
 var app = builder.Build();
+
+if (!string.IsNullOrWhiteSpace(proxyNetwork))
+{
+    app.UseForwardedHeaders();
+}
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -77,6 +97,7 @@ if (app.Environment.IsProduction())
 }
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseMiddleware<SignInRateLimitMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();

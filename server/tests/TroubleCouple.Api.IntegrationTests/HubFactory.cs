@@ -56,8 +56,12 @@ public sealed class HubFactory(string connectionString, IReadOnlyDictionary<stri
             // Discord (discord.com/api/v10) answers from the same stub; routes include the host.
             services.AddHttpClient<IDiscordApi, DiscordApi>().ConfigurePrimaryHttpMessageHandler(() => Twitch);
             services.Replace(ServiceDescriptor.Singleton<IDiscordGateway>(DiscordGateway));
+            ExtraServices?.Invoke(services);
         });
     }
+
+    /// <summary>Extra services for one test (for example a startup filter that sets the client IP).</summary>
+    public Action<IServiceCollection>? ExtraServices { get; init; }
 
     /// <summary>Where this test host stores uploaded clips (D31); a fresh folder per host.</summary>
     public string MediaRoot { get; } = Path.Combine(Path.GetTempPath(), $"tc-media-{Guid.NewGuid():N}");
