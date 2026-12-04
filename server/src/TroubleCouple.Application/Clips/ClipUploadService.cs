@@ -23,6 +23,9 @@ public interface IMediaStore
 
     void Delete(Guid clipId);
 
+    /// <summary>Every uploaded clip, for Delete workspace (Phase 11).</summary>
+    void DeleteAll();
+
     /// <summary>The file on disk, or null when it is missing.</summary>
     string? PathOf(Guid clipId);
 }

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { NavLink, Navigate, useParams, useSearchParams } from "react-router";
+import { NavLink, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert } from "../../components/ui/Alert";
 import { Avatar } from "../../components/ui/Avatar";
 import { Badge } from "../../components/ui/Badge";
@@ -19,9 +19,12 @@ import { TEAM_ROLE_LABEL, useSession } from "../auth/api";
 import { useDisconnectDiscord, useSyncDiscord } from "../discord/api";
 import { ConnectDiscordFlow, type ConnectStep } from "../discord/ConnectDiscordFlow";
 import { DisconnectDiscord } from "../discord/DisconnectDiscord";
+import { useWorkspace } from "../workspace/api";
+import { DeleteWorkspaceModal } from "./DeleteWorkspaceModal";
 import { IntegrationCard, PROVIDERS } from "./IntegrationCard";
 import {
   connectTwitch,
+  useDeleteWorkspace,
   useDisconnectTwitch,
   useDmCandidates,
   useIntegrations,
@@ -541,6 +544,38 @@ function AppearanceTab() {
   );
 }
 
+/** Delete workspace (Phase 11): only for whoever holds workspace.delete; the modal asks for the workspace name. */
+function DangerZone() {
+  const workspace = useWorkspace();
+  const remove = useDeleteWorkspace();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const fieldError = remove.error instanceof ApiError ? remove.error.errors?.confirmName?.[0] ?? remove.error.title : remove.error?.message;
+  return (
+    <Card style={{ borderColor: "color-mix(in srgb,var(--err) 35%,var(--line))" }}>
+      <CardHeader title="Danger zone" />
+      <div className="setrow">
+        <div className="tx">
+          <b>Delete workspace</b>
+          <span>Removes all schedules, sessions and settings. Twitch and Discord data stay on those platforms.</span>
+        </div>
+        <Button variant="danger" icon="trash" disabled={!workspace.data} onClick={() => setOpen(true)}>
+          Delete
+        </Button>
+      </div>
+      {open && workspace.data && (
+        <DeleteWorkspaceModal
+          name={workspace.data.name}
+          busy={remove.isPending}
+          error={fieldError}
+          onClose={() => setOpen(false)}
+          onConfirm={(typed) => remove.mutate(typed, { onSuccess: () => navigate("/sign-in", { replace: true }) })}
+        />
+      )}
+    </Card>
+  );
+}
+
 function AccountTab() {
   const { data: session } = useSession();
   const team = useTeam();
@@ -574,18 +609,7 @@ function AccountTab() {
           <Loading error={team.error} onRetry={() => void team.refetch()} />
         )}
       </Card>
-      <Card style={{ borderColor: "color-mix(in srgb,var(--err) 35%,var(--line))" }}>
-        <CardHeader title="Danger zone" />
-        <div className="setrow">
-          <div className="tx">
-            <b>Delete workspace</b>
-            <span>Removes all schedules, sessions and settings. Twitch and Discord data stay on those platforms.</span>
-          </div>
-          <Button variant="danger" icon="trash" disabled>
-            Delete
-          </Button>
-        </div>
-      </Card>
+      {session?.permissions.includes("workspace.delete") && <DangerZone />}
     </>
   );
 }

@@ -29,6 +29,20 @@ public sealed class FileMediaStore(IOptions<MediaOptions> options) : IMediaStore
         }
     }
 
+    public void DeleteAll()
+    {
+        if (!Directory.Exists(Root))
+        {
+            return;
+        }
+
+        // Files only: the folder may be a mounted volume (docker-compose.prod.yml) that cannot be removed itself.
+        foreach (var file in Directory.EnumerateFiles(Root))
+        {
+            File.Delete(file);
+        }
+    }
+
     public string? PathOf(Guid clipId) => File.Exists(FileOf(clipId)) ? FileOf(clipId) : null;
 
     private string FileOf(Guid clipId) => Path.Combine(Root, $"{clipId:N}.mp4");

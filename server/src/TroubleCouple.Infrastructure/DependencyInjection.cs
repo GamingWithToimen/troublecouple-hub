@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.Configure<KeyEncryptionOptions>(keySection);
         services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));
         services.AddSingleton<IMediaStore, FileMediaStore>();
+        services.AddScoped<IWorkspaceWipe, WorkspaceWipe>();
         services.AddDataProtection()
             .SetApplicationName("TroubleCouple.Hub")
             .PersistKeysToDbContext<AppDbContext>()
