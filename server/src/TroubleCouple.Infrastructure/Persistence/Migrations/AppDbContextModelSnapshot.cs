@@ -1414,7 +1414,7 @@ namespace TroubleCouple.Infrastructure.Persistence.Migrations
 
                     b.ToTable("integrations", null, t =>
                         {
-                            t.HasCheckConstraint("ck_integrations_provider", "provider IN ('twitch', 'discord', 'youtube', 'streamelements')");
+                            t.HasCheckConstraint("ck_integrations_provider", "provider IN ('twitch', 'discord', 'youtube')");
 
                             t.HasCheckConstraint("ck_integrations_state", "state IN ('connected', 'disconnected', 'error')");
                         });

@@ -137,10 +137,9 @@ Owner request 30 Nov 2026; planned separately before it starts.
 
 Status (2 Dec 2026): built on `phase-10/notifications-search` (ADR-016, D33, D34). Waiting for the owner's exit check.
 
-### Phase 10b: StreamElements (decided D4b c)
+### Phase 10b: StreamElements (cancelled)
 
-1. Connect flow with the StreamElements JWT, token status and expiry warning, integration card states.
-2. Tips and loyalty data shown where decided (open follow-up).
+Cancelled on 4 Dec 2026: the owner has no use for StreamElements, so the card and provider were removed (D4b, changed).
 
 ### Phase 11: Hardening and release
 

@@ -3,14 +3,13 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Icon, type IconName } from "../../components/ui/Icon";
 
-export type Provider = "twitch" | "discord" | "youtube" | "streamelements" | "kick";
+export type Provider = "twitch" | "discord" | "youtube" | "kick";
 export type IntegrationState = "connected" | "disconnected" | "error" | "unavailable";
 
 export const PROVIDERS: Record<Provider, { name: string; color: string; icon: IconName; account?: string; description: string }> = {
   twitch: { name: "Twitch", color: "#9146ff", icon: "radio", account: "troublecouple", description: "Stream status, schedule, clips, followers and chat moderation." },
   discord: { name: "Discord", color: "#5865f2", icon: "discord", account: "TroubleCouple Clubhouse", description: "Server stats, roles, TC Bot alerts and moderation." },
   youtube: { name: "YouTube", color: "#ff0033", icon: "play", description: "Upload highlights to your YouTube channel automatically." },
-  streamelements: { name: "StreamElements", color: "#1e2a5a", icon: "zap", description: "Alerts, tips and loyalty points shown alongside Twitch data." },
   kick: { name: "Kick", color: "#2b2b36", icon: "radio", description: "Multistream support is not available yet. Planned for 2027." },
 };
 
@@ -84,7 +83,7 @@ export function IntegrationCard({ provider, state, accountName, permissionCount,
         {state === "error" && (
           <div style={{ marginTop: 10 }}>
             <Alert tone="warning" title={errorMessage ?? "Token expired on 27 Nov"}>
-              {example ? `Alerts from ${p.name} are paused until you reconnect.` : `${p.name} features are paused until you reconnect.`}
+              {`${p.name} features are paused until you reconnect.`}
             </Alert>
           </div>
         )}

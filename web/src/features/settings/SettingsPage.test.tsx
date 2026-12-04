@@ -58,7 +58,6 @@ test("integrations show the real state and account, without invented sync times"
         { provider: "twitch", state: "connected", accountName: "troublecouple", connectedAt: "2026-11-28T17:00:00Z", permissionCount: 10, lastErrorMessage: null },
         { provider: "discord", state: "disconnected", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null },
         { provider: "youtube", state: "unavailable", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null },
-        { provider: "streamelements", state: "disconnected", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null },
         { provider: "kick", state: "unavailable", accountName: null, connectedAt: null, permissionCount: 0, lastErrorMessage: null },
       ]),
   });

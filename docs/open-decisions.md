@@ -1,6 +1,6 @@
 # TroubleCouple Hub: open decisions and missing information
 
-Status: all decisions answered on 28 Nov 2026 (see section 0). StreamElements display is deferred to Phase 10b by choice
+Status: all decisions answered on 28 Nov 2026 (see section 0). StreamElements was dropped on 4 Dec 2026 (D4b, changed)
 
 Each decision has a recommendation. "Approve all recommendations" is a valid answer; then only the missing information in section B is needed before Phase 1 starts.
 
@@ -13,7 +13,7 @@ Each decision has a recommendation. "Approve all recommendations" is a valid ans
 | D3 | Permissions | Yes | With one shared account and no moderators (B7), v1 has a single Owner role. The permission model stays in code so moderators can be added later |
 | D14 | Tailwind | v4 | |
 | D4 | New highlight | a) open Twitch's highlighter | |
-| D4b | YouTube / StreamElements | **c) build StreamElements now**, YouTube "Coming later" | StreamElements connect + token status in v1. No screen shows tips or loyalty points yet, so where that data appears still needs a design choice (follow-up) |
+| D4b | YouTube / StreamElements | ~~c) build StreamElements now~~ **Changed 4 Dec 2026: StreamElements is dropped.** The owner has no use for it. YouTube stays "Coming later" | No StreamElements card, provider or endpoints; Phase 10b is cancelled. Migration `DropStreamElements` removes it from the `ck_integrations_provider` check |
 | D5 | Clip likes | **b) replace with "views in first 24 h"** | Clip sync stores a 24 h view snapshot; "Best engagement" sort becomes "Fastest start" (views in first 24 h) |
 | D6 | Clip statuses | "no" (needs clarification) | See open question below |
 | D7 | Twitch ↔ Discord linking | **b) manual only** | Link/unlink in the member drawer; no `/link` command |
@@ -59,7 +59,7 @@ Information received:
 | # | Question | Answer | Consequence for the build |
 |---|---|---|---|
 | D6 | Clip statuses | **Statuses reach Twitch where the API allows it.** Twitch has no API to delete or change clips, so for clips the status stays hub-only. For **highlights**, setting **Archived** deletes the highlight on Twitch (`DELETE /helix/videos`, scope `channel:manage:videos`), after a confirmation and the 7-second Undo window (same pattern as D16). "Processing" keeps its name | Highlight archive is an outbox write; `channel:manage:videos` is added to the broadcaster scopes in Phase 4; clip rows never call Twitch |
-| D4b follow-up | Where StreamElements tips and loyalty points appear | **Decide later.** v1 builds connect + token status only | Phase 10b item 2 waits for a design choice |
+| D4b follow-up | Where StreamElements tips and loyalty points appear | **No longer applies:** StreamElements was dropped on 4 Dec 2026 (D4b) | None |
 | D21 | Repository and CI | **Public GitHub repository** `troublecouple-hub` with **GitHub Actions** | Nothing secret may ever be committed: `.env.example` only, gitleaks in pre-commit and CI. Personal account names are kept out of the docs |
 | D22 | Background work and desktop app | **As in the architecture:** background services run in-process in the API host (ADR-001). No separate Worker Service and no MAUI/WPF desktop app in v1 | Module boundaries stay in code so a Worker host can be split off later |
 | D23 | Local tooling on Windows | Makefile for Linux/VPS plus `dev.ps1` with the same commands for Windows | README documents both |

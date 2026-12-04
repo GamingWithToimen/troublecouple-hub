@@ -394,7 +394,7 @@ export function DesignSystemPage() {
           </div>
           <div className="statebox" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
             <Alert tone="error" title="Could not load analytics">Twitch returned an error (503). Your data is safe; try again in a minute.</Alert>
-            <Alert tone="warning" title="StreamElements needs attention">Token expired on 27 Nov.</Alert>
+            <Alert tone="warning" title="Twitch needs attention">Token expired on 27 Nov.</Alert>
             <Alert tone="info" title="Draft streams are hidden">Publish to show them on Twitch.</Alert>
             <Spinner label="Connecting to Twitch…" size={24} />
           </div>
@@ -405,7 +405,7 @@ export function DesignSystemPage() {
         <div className="stackc" style={{ gap: 12 }}>
           <IntegrationCard provider="twitch" state="connected" />
           <IntegrationCard provider="discord" state="disconnected" />
-          <IntegrationCard provider="streamelements" state="error" />
+          <IntegrationCard provider="twitch" state="error" />
           <IntegrationCard provider="kick" state="unavailable" />
         </div>
         <Label style={{ marginTop: 16 }}>Sidebar status pills</Label>

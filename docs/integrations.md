@@ -208,7 +208,7 @@ Needed for the "Email" column of the notification matrix and the weekly performa
 | Provider | Prototype | Finding | Recommendation |
 |---|---|---|---|
 | YouTube | "Upload highlights to your YouTube channel automatically" | YouTube Data API `videos.insert` needs the video file, and Twitch offers **no official API to download highlight/VOD files**. Automatic upload is therefore not possible with official APIs | Keep the card visible but mark it not available in v1, or drop it (decision D4b) |
-| StreamElements (**decided D4b c: build in v1**) | "Alerts, tips and loyalty points shown alongside Twitch data", shown in error state | No page in the design displays tips or loyalty points, so there is nothing to build against yet | Defer until a screen uses the data (decision D4b) |
+| StreamElements (**dropped 4 Dec 2026, D4b**) | "Alerts, tips and loyalty points shown alongside Twitch data", shown in error state | No page in the design displays tips or loyalty points, and the owner has no use for it | Not built; the card was removed |
 | Kick | "Unavailable · planned for 2027" | Display only | Show the static card as designed |
 
 ---

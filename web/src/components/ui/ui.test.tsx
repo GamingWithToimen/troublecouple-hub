@@ -307,7 +307,7 @@ describe("States", () => {
     render(
       <>
         <Alert tone="error" title="Could not load analytics">Twitch returned an error (503).</Alert>
-        <Alert tone="warning" title="StreamElements needs attention">Token expired on 27 Nov.</Alert>
+        <Alert tone="warning" title="Twitch needs attention">Token expired on 27 Nov.</Alert>
       </>,
     );
     expect(screen.getByRole("alert")).toHaveClass("errbox");
