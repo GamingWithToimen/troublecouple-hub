@@ -2,7 +2,7 @@
 
 A private control room for the `troublecouple` Twitch channel and the TroubleCouple Clubhouse Discord server: stream schedule, clips, community, Discord bot, gaming sessions and analytics.
 
-Status: Phase 1 (foundations) in progress. See [`docs/development-roadmap.md`](docs/development-roadmap.md).
+Status: version 1.0 (Phases 1–11 built). See [`docs/development-roadmap.md`](docs/development-roadmap.md).
 
 - Design: [`troublecouple-hub-design/`](troublecouple-hub-design/) is the visual source of truth (open `index.html`).
 - Docs: [`docs/`](docs/) (architecture, database, API, integrations, decisions, ADRs).
@@ -136,6 +136,17 @@ PostgreSQL 17 runs in the `db` service; data lives in the `pgdata` volume.
 - The API logs one JSON object per line outside Development (built-in JSON console formatter); Development keeps the
   readable console. Every response carries `X-Correlation-Id`, and every log entry of that request contains it.
 - Errors are RFC 7807 problems (`application/problem+json`) with a `traceId`; exception details never reach the client.
+
+## Production
+
+One Docker image serves the API and the site; Caddy adds HTTPS; backups run every night. The full guide, from an empty
+server to a tested restore, is [`docs/deploy.md`](docs/deploy.md). Short version:
+
+```bash
+cp .env.production.example .env.production   # fill in; never commit
+make prod-up                                 # ./dev.ps1 prod-up on Windows
+make backup && make restore-test             # PASS means the backup restores
+```
 
 ## Troubleshooting
 

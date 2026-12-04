@@ -317,7 +317,7 @@ Notes:
 - OAuth redirect URIs `http://localhost:5173/api/auth/...` are allowed by Twitch and Discord for development apps, and EventSub over WebSocket needs no tunnel, so no ngrok is required.
 - Developers use their own Twitch/Discord **development** applications and a test Discord server; credentials go in `.env`, which is git-ignored.
 - `make` (or `just`) targets: `up`, `down`, `migrate`, `seed` (loads the prototype's sample data for UI work), `test`, `e2e`.
-- Production: a single `api` image that also serves the built SPA, plus `db`, behind a TLS reverse proxy (Caddy or Traefik). Nightly `pg_dump` backup. Hosting target is decision D1.
+- Production (built in Phase 11, `docs/deploy.md`): `Dockerfile` builds one image (SPA in `wwwroot`, API, EF migrations bundle) that runs as a non-root user. `docker-compose.prod.yml` runs `db`, a one-off `migrate`, `api`, `caddy` (HTTPS via Let's Encrypt, the only published ports) and `backup` (nightly `pg_dump` + media archive at 03:30, 14 daily and 8 weekly kept). `scripts/restore-test.sh` proves a backup restores. Deep links fall back to `index.html`; `/api`, `/hubs`, `/health` and missing `/assets` stay 404. Hosting target is decision D1.
 
 ## 11. Architectural decision records
 
